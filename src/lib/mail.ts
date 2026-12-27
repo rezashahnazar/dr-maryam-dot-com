@@ -76,9 +76,13 @@ export async function digest(q: Q, day = today()) {
 
 /* handing them over */
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Gmail and others keep only what is inside the body, so the direction is written on every part that holds words. */
+const RTL = 'dir="rtl" style="direction:rtl;text-align:right;margin:0 0 16px';
 export function html(subject: string, body: string) {
-  const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, (_, words: string | undefined, u: string) => `<a href="${u}" style="color:#651d32">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`).split("\n\n").map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`).join("");
-  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body style="margin:0;background:#fffdfc"><div style="max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p style="margin:0 0 24px;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;
+  const link = (_: string, words: string | undefined, u: string) => `<a href="${u}" style="color:#651d32">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`;
+  const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, link).split("\n\n")
+    .map((p) => (/^\d{6}$/.test(p) ? `<p ${RTL};font-size:30px;line-height:1.4;font-weight:bold;color:#651d32"><span dir="ltr" style="letter-spacing:6px">${p}</span></p>` : `<p ${RTL}">${p.replace(/\n/g, "<br>")}</p>`)).join("");
+  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body dir="rtl" style="margin:0;background:#fffdfc"><div dir="rtl" style="direction:rtl;text-align:right;max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p ${RTL};margin-bottom:24px;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;
 }
 const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 export function calendarFile(v: V) {
@@ -87,6 +91,14 @@ export function calendarFile(v: V) {
 }
 type Letter = { id: string; kind: string; visit_id: string | null; email: string; subject: string; body: string; send_at: Date; tries: number; provider_id: string | null };
 export const resend = (path: string, init: RequestInit) => fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...init.headers }, signal: AbortSignal.timeout(15_000) });
+
+/** A letter that cannot wait and must not be written down, such as one with a code in it. */
+export async function sendNow(to: string, subject: string, body: string) {
+  const res = await resend("/emails", { method: "POST", body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, text: body, html: html(subject, body) }) }).catch((e: Error) => e);
+  if (res instanceof Response && res.ok) return true;
+  console.error("A letter was not taken", res instanceof Response ? res.status : res.message);
+  return false;
+}
 
 /** Hands over what is waiting, and takes back reminders for visits that changed. Safe to run at any time, by several at once. */
 export async function flush(db: Db, now = new Date()) {

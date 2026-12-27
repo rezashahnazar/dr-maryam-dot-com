@@ -610,3 +610,7 @@ form[data-busy]{cursor:progress}
 .reply .aim{margin-inline-end:7px;vertical-align:-3px}
 .f>.with{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .with .text{min-height:0;padding:0}
+.door .code{height:64px;text-align:center;font-size:28px;font-weight:600;letter-spacing:.42em;padding-inline-start:.42em;font-variant-numeric:tabular-nums}
+.door .else{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:18px}
+.door .else form{margin:0}
+.door .else .text{display:inline-flex;align-items:center;min-height:36px;padding:0;line-height:1.6}

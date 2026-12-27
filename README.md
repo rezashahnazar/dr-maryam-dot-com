@@ -50,11 +50,16 @@ opens a patient only after writing a reason, which the doctor reads in the log.
 1. In the Vercel project, open **Storage** and connect a Neon Postgres database. This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 2. In **Settings → Environment Variables**, add `CLINIC_SETUP_KEY`: any phrase of at least 12 characters.
 3. Redeploy. The build creates the tables.
-4. Open `/clinic`, give the phrase, and make the first account. Invite everyone else from **Settings → Staff**. Each person chooses their own password.
+4. Open `/clinic`, give the phrase, and make the first account. Invite everyone else from **Settings → Staff**; the link goes to their email. Each person chooses their own password.
+
+Everyone's email is their user name, and nobody gets inside before it is proved with a six-digit code (`src/lib/codes.ts`).
+Signing in takes the password, and a code on any browser that has not shown one in thirty days. A forgotten password is
+replaced with a code to the same email, which signs every other browser out. A face or a fingerprint needs no code. Where
+no email can be sent (without `RESEND_API_KEY`, and on the office computer), the password alone is asked.
 
 Online booking on the site opens by itself once every office has someone who can read its requests.
 
-**Settings → This device** also turns on signing in with a face or a fingerprint (`src/lib/passkeys.ts`). The device keeps
+**Settings → My account and device** also turns on signing in with a face or a fingerprint (`src/lib/passkeys.ts`). The device keeps
 the secret half of the key. Closing an account, or a new password, removes its devices.
 
 ### Clinical records are a separate switch
@@ -68,7 +73,7 @@ database, before it is stored.
 
 ### Without internet
 
-**Settings → This device** keeps a week of names, numbers and times on that device, encrypted. When the connection
+**Settings → My account and device** keeps a week of names, numbers and times on that device, encrypted. When the connection
 drops, any `/clinic` address opens that list with the device's PIN. New visits, arrivals, payments and notes wait
 there and are sent when the connection returns. For a whole office that keeps working together without internet, put
 a copy on a computer there: see [office/README.md](office/README.md).

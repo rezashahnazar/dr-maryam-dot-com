@@ -1,7 +1,7 @@
 import { hasDb, pool } from "@/lib/db";
 import { demo } from "@/lib/mode";
 import { invited, MIN_PASSWORD, roleName } from "@/lib/staff";
-import { accept } from "../../actions";
+import { accept } from "../../door";
 import { Act } from "../../ui/client";
 import { Door } from "../../ui/door";
 

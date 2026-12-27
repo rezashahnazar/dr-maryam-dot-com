@@ -6,6 +6,7 @@ import { faDigits, shortDay, today, when } from "@/lib/days";
 import { many, pool } from "@/lib/db";
 import { everyPair } from "@/lib/gallery";
 import { lastExam, parts } from "@/lib/exam";
+import { codesOn } from "@/lib/codes";
 import { asked, guideChannels, stageOf, TRIAL, trial } from "@/lib/guide";
 import { conflicts, hubs, isHub } from "@/lib/hub";
 import { hubState } from "@/lib/hub-run";
@@ -19,7 +20,7 @@ import { bookingRules, closuresFrom, hoursOf, hoursText } from "@/lib/schedule";
 import { passkeysOf } from "@/lib/passkeys";
 import { reviewRules } from "@/lib/reviews";
 import { members, roleName } from "@/lib/staff";
-import { aiExam, aiSwitches, channelConnect, channelsSave, closureAdd, closureEnd, conflictOk, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, keyDrop, notifySave, pairDrop, pricesSave, reviewsSave, staffActive, staffAgain, staffInvite } from "../../actions";
+import { aiExam, aiSwitches, channelConnect, channelsSave, closureAdd, closureEnd, conflictOk, emailChange, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, keyDrop, notifySave, pairDrop, pricesSave, reviewsSave, staffActive, staffAgain, staffInvite } from "../../actions";
 import { need } from "../../session";
 import { Act, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
@@ -35,7 +36,7 @@ export const maxDuration = 300;
 const did: Record<string, string> = {
   "patient.open": "پرونده را باز کرد", "patient.reason": "دلیل باز کردن پرونده", "patient.add": "پرونده ساخت", "patient.edit": "مشخصات را تغییر داد", "treatment.add": "درمان ثبت کرد", "treatments.void": "درمان را خط زد", "notes.void": "یادداشت را خط زد",
   "photo.add": "عکس اضافه کرد", "photo.remove": "عکس را پاک کرد", "consent.given": "رضایت ثبت کرد", "consent.withdrawn": "پس گرفتن رضایت را ثبت کرد", "payment.add": "پرداخت ثبت کرد", "payments.void": "پرداخت را خط زد", "charges.void": "هزینه را خط زد", "expenses.void": "هزینه‌ی مطب را خط زد",
-  "stock.in": "بسته به انبار اضافه کرد", "stock.waste": "دور ریختن ثبت کرد", "stock.count": "موجودی را اصلاح کرد", "product.add": "کالا تعریف کرد", "day.close": "حساب روز را بست", "prices.save": "قیمت‌ها را ذخیره کرد", "staff.invite": "دعوت فرستاد", "staff.join": "حسابش را فعال کرد", "staff.first": "حساب اول را ساخت", "staff.on": "حساب را باز کرد", "staff.off": "حساب را بست",
+  "stock.in": "بسته به انبار اضافه کرد", "stock.waste": "دور ریختن ثبت کرد", "stock.count": "موجودی را اصلاح کرد", "product.add": "کالا تعریف کرد", "day.close": "حساب روز را بست", "prices.save": "قیمت‌ها را ذخیره کرد", "staff.email": "ایمیلش را تأیید کرد", "staff.reset": "رمزش را با کد عوض کرد", "staff.invite": "دعوت فرستاد", "staff.join": "حسابش را فعال کرد", "staff.first": "حساب اول را ساخت", "staff.on": "حساب را باز کرد", "staff.off": "حساب را بست",
   "plan.sign": "برنامه‌ی بیمار را امضا کرد", "ai.switch": "کارهای هوش مصنوعی را تغییر داد", "ai.exam": "از مدل آزمون گرفت", "passkey.add": "ورود با چهره یا اثر انگشت را روشن کرد", "passkey.drop": "یک دستگاه را از ورود با چهره برداشت", "reviews.save": "درخواست نظر را تغییر داد", "piece.post": "نوشته‌ای به کانال فرستاد",
   "piece.publish": "نوشته‌ای در سایت منتشر کرد", "piece.withdraw": "نوشته‌ای را از سایت برداشت", "followup.heard": "احوال بیمار را پرسید",
   "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "راهنمای سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
@@ -51,7 +52,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     ["هوش مصنوعی", [["ai", "چه کارهایی بکند", s.role === "doctor"], ["guide", "پاسخ به سؤال‌های سایت", s.role === "doctor"]]],
     ["سایت", [["gallery", "قبل و بعد", s.role === "doctor"]]],
     ["خبر و پیام", [["mail", "ایمیل", boss], ["channels", "پیام‌های رسیده", boss]]],
-    ["سیستم", [["device", "این دستگاه"], ["hub", "رایانه‌ی مطب", boss], ["backup", "نسخه‌ی پشتیبان", s.role === "doctor"], ["log", "گزارش کارها", boss], ["system", "وضعیت", boss]]],
+    ["سیستم", [["device", "حساب و دستگاه من"], ["hub", "رایانه‌ی مطب", boss], ["backup", "نسخه‌ی پشتیبان", s.role === "doctor"], ["log", "گزارش کارها", boss], ["system", "وضعیت", boss]]],
   ];
   const menu = groups.map(([g, list]) => [g, list.filter(([, , may]) => may !== false)] as const).filter(([, l]) => l.length), all = menu.flatMap(([, l]) => l);
   const [view, title] = all.find(([k]) => k === q.view) ?? all[0]!;
@@ -85,6 +86,16 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     const keys = demo() ? [] : await passkeysOf(db, s.id);
     return (
       <div className="two">
+        {codesOn() && (
+          <Panel title="ایمیل و رمز">
+            <div className="stack">
+              <p><bdi dir="ltr">{s.email}</bdi></p>
+              <p className="hint">با این ایمیل وارد می‌شوید. روی دستگاه تازه، و روی هر دستگاه ماهی یک بار، کدی هم به آن می‌آید.</p>
+              <Sheet label="تغییر ایمیل" title="تغییر ایمیل" className="btn ghost wide"><Act action={emailChange} className="stack"><label className="f"><span>ایمیل تازه</span><input name="email" type="email" dir="ltr" required autoComplete="email" /></label><label className="f"><span>رمز فعلی شما</span><input name="password" type="password" dir="ltr" required autoComplete="current-password" /></label><button className="btn wide" type="submit">فرستادن کد به نشانی تازه</button></Act></Sheet>
+              <a className="btn ghost wide" href="/clinic/forgot">تغییر رمز</a>
+            </div>
+          </Panel>
+        )}
         <Panel title="کار بدون اینترنت روی این دستگاه"><DeviceSetup /></Panel>
         <Panel title="ورود با چهره یا اثر انگشت">
           {keys.length > 0 && <ul className="plain">{keys.map((k) => <li key={k.id}><span>{k.label}<small>{k.used_at ? `آخرین ورود ${when(k.used_at)}` : `ثبت ${shortDay(today(k.created_at))}`}</small></span><Act action={keyDrop}><Hidden id={k.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
@@ -100,7 +111,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Panel title="کارکنان" className="flush">
           <ul className="people">{all.map((m) => (
             <li key={m.id} className={m.active ? "" : "void"}>
-              <div><b>{m.name}</b><small>{roleName[m.role]}{m.role === "assistant" && `، ${m.offices.map((o) => offices[o].name).join(" و ")}`}{!m.joined && (m.invited ? "، هنوز وارد نشده" : "، دعوتش تمام شده")}{!m.active && "، بسته"}</small></div>
+              <div><b>{m.name}</b><small>{roleName[m.role]}{m.role === "assistant" && `، ${m.offices.map((o) => offices[o].name).join(" و ")}`}{!m.joined && (m.invited ? "، هنوز وارد نشده" : "، دعوتش تمام شده")}{!m.active && "، بسته"}</small>{m.email && <small><bdi dir="ltr">{m.email}</bdi>{m.joined && !m.verified && "، هنوز تأیید نشده"}</small>}</div>
               <Phone mobile={m.mobile} />
               {m.id !== s.id && (m.role !== "doctor" || s.role === "doctor") ? (
                 <Sheet label="تغییر" title={m.name} className="btn ghost small">
@@ -114,10 +125,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Panel title="دعوت همکار">
           <Act action={staffInvite} className="stack" stay>
             <label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} autoComplete="off" /></label>
-            <label className="f"><span>موبایل (نام کاربری)</span><input name="mobile" type="tel" dir="ltr" required autoComplete="off" /></label>
+            <label className="f"><span>ایمیل (نام کاربری)</span><input name="email" type="email" dir="ltr" required={codesOn()} autoComplete="off" /></label>
+            <label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" required autoComplete="off" /></label>
             <label className="f"><span>نقش</span><select name="role"><option value="assistant">دستیار: نوبت، پرداخت، انبار و پیام مطب خودش</option><option value="doctor">پزشک: همه چیز</option><option value="admin">مدیر سیستم: تنظیمات و گزارش، پرونده فقط با دلیل</option></select></label>
             <div className="f"><span>مطب دستیار</span><div className="seg">{officeIds.map((o) => <label key={o}><input type="checkbox" name="offices" value={o} /><span>{offices[o].name}</span></label>)}</div></div>
-            <button className="btn wide" type="submit">ساختن لینک دعوت</button>
+            <button className="btn wide" type="submit">فرستادن دعوت</button>
           </Act>
         </Panel>
       </div>

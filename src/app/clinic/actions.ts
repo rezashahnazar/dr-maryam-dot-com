@@ -9,7 +9,8 @@ import { giveReason } from "@/lib/access";
 import { brief, closeLoose, draftPiece, draftPlan, draftReply, endPlan, fillVisit, kept, may, setSwitches, signPlan, sortMessage } from "@/lib/ai";
 import { addReturn, closeReturn, recordTreatment, voidTreatment, type Area, type Point } from "@/lib/care";
 import { addDays, fromPersian, latinDigits, shortDay, today } from "@/lib/days";
-import { hasDb, pool } from "@/lib/db";
+import { askEmail, codesOn } from "@/lib/codes";
+import { pool } from "@/lib/db";
 import { heard, readDays } from "@/lib/followups";
 import { newPiece, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
@@ -18,7 +19,7 @@ import { saveReviews } from "@/lib/reviews";
 import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
-import { flush, mailOn, type Notify } from "@/lib/mail";
+import { flush, mailOn, sendNow, type Notify } from "@/lib/mail";
 import { withdraw } from "@/lib/gallery";
 import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
@@ -34,10 +35,10 @@ import { savePrices } from "@/lib/pricebook";
 import { priceGroups } from "@/content/price-list";
 import { Refused } from "@/lib/refused";
 import { HOST } from "@/lib/site";
-import { allow, firstAccount, HOURS, invite, join, reinvite, setActive, signIn, signOut, visitorKey, type Role, type Staff } from "@/lib/staff";
+import { allow, invite, knownBy, reinvite, roleName, setActive, type Role, type Staff } from "@/lib/staff";
 import { addProduct, adjust, receive } from "@/lib/stock";
 import { createRequest, isClock, joinPatient, move, reschedule, visitOf, type Status } from "@/lib/visits";
-import { COOKIE, cookieOptions, DEMO_COOKIE, me, token } from "./session";
+import { cookieOptions, DEMO_COOKIE, need, setStep } from "./session";
 
 export type State = { ok?: string; error?: string; go?: string; link?: string; text?: string; id?: string; n?: number; data?: unknown };
 
@@ -51,8 +52,7 @@ const said = (ok: string, more: Omit<State, "ok" | "n"> = {}): State => ({ ok, n
 /** Runs an action for whoever is signed in. A refusal becomes a sentence next to the form. */
 function act(work: (s: Staff, f: FormData) => Promise<State>) {
   return async (_: State, f: FormData): Promise<State> => {
-    const s = await me();
-    if (!s) redirect("/clinic/login");
+    const s = await need();
     try {
       const out = await work(s, f);
       revalidatePath("/clinic", "layout");
@@ -66,53 +66,8 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
     }
   };
 }
-async function open(session: string) {
-  (await cookies()).set(COOKIE, session, { ...cookieOptions, maxAge: HOURS * 3600 });
-}
 
-/* the door */
-export async function login(_: State, f: FormData): Promise<State> {
-  if (demo() || !hasDb()) redirect("/clinic");
-  const db = pool(), mobile = normalMobile(text(f, "mobile"));
-  const near = await allow(db, `login:${visitorKey(await headers())}`, 10, 15), same = mobile ? await allow(db, `login:${mobile}`, 10, 15) : true;
-  if (!near || !same) return { error: "تلاش‌های زیادی انجام شد. پانزده دقیقه بعد دوباره امتحان کنید.", n: ++turn };
-  const t = await signIn(db, mobile, text(f, "password"));
-  if (!t) return { error: "شماره یا رمز درست نیست.", n: ++turn };
-  await open(t);
-  redirect("/clinic");
-}
-export async function logout() {
-  const t = await token();
-  if (t && !demo()) await signOut(pool(), t);
-  (await cookies()).set(COOKIE, "", { ...cookieOptions, maxAge: 0 });
-  redirect(demo() ? "/clinic" : "/clinic/login");
-}
-export async function setup(_: State, f: FormData): Promise<State> {
-  if (demo() || !hasDb()) redirect("/clinic");
-  const db = pool(), name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile"));
-  try {
-    if (!(await allow(db, `setup:${visitorKey(await headers())}`, 8, 15))) throw new Refused("تلاش‌های زیادی انجام شد. پانزده دقیقه بعد دوباره امتحان کنید.");
-    if (!validName(name) || !mobile) throw new Refused("نام و شماره‌ی موبایل را درست وارد کنید.");
-    await open(await firstAccount(db, text(f, "key"), { name, mobile, role: text(f, "role") === "admin" ? "admin" : "doctor", offices: [] }, text(f, "password")));
-  } catch (e) {
-    if (e instanceof Refused) return { error: e.message, n: ++turn };
-    throw e;
-  }
-  revalidatePath("/", "layout");
-  redirect("/clinic");
-}
-export async function accept(_: State, f: FormData): Promise<State> {
-  if (demo() || !hasDb()) redirect("/clinic");
-  try {
-    if (text(f, "password") !== text(f, "again")) throw new Refused("دو رمز یکی نیستند.");
-    await open(await join(pool(), text(f, "token"), text(f, "password")));
-  } catch (e) {
-    if (e instanceof Refused) return { error: e.message, n: ++turn };
-    throw e;
-  }
-  revalidatePath("/", "layout");
-  redirect("/clinic");
-}
+/* the demo */
 export async function pretend(f: FormData) {
   if (demo()) (await cookies()).set(DEMO_COOKIE, text(f, "as"), { ...cookieOptions, maxAge: 86400 });
   redirect("/clinic");
@@ -297,13 +252,30 @@ export const pieceSave = act(async (s, f) => {
 });
 
 /* the practice */
+/** The link goes to the person's own email. It is shown too, for when that does not arrive. */
+async function inviteBy(who: { name: string; role: Role; email: string | null; token: string }) {
+  const link = `${await host()}/clinic/join/${who.token}`;
+  const sent = mailOn() && who.email ? await sendNow(who.email, "دعوت به برنامه‌ی مطب", `سلام ${who.name}،\n\nبرای شما در برنامه‌ی مطب دکتر مریم حاجی‌بابایی حساب ${roleName[who.role]} ساخته شده است.\n\nگذاشتن رمز و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند. بعد از آن، کدی به همین ایمیل می‌آید.`) : false;
+  return said(sent ? "دعوت به ایمیلش فرستاده شد. اگر نرسید، این لینک را فقط برای خودش بفرستید." : "این لینک را فقط برای خودش بفرستید. دو روز اعتبار دارد و یک بار باز می‌شود.", { link });
+}
 export const staffInvite = act(async (s, f) => {
-  const name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile")), role = text(f, "role") as Role;
+  const name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile")), role = text(f, "role") as Role, email = readEmail(text(f, "email"));
   if (!validName(name) || !mobile || !["doctor", "assistant", "admin"].includes(role)) throw new Refused("نام، موبایل و نقش را درست وارد کنید.");
-  const { token: t } = await invite(pool(), s, { name, mobile, role, offices: officeIds.filter((o) => f.getAll("offices").includes(o)) });
-  return said("این لینک را فقط برای خودش بفرستید. دو روز اعتبار دارد و یک بار باز می‌شود.", { link: `${await host()}/clinic/join/${t}` });
+  if (!email && (codesOn() || text(f, "email").trim())) throw new Refused("نشانی ایمیل درست نیست.");
+  const { token } = await invite(pool(), s, { name, mobile, role, email, offices: officeIds.filter((o) => f.getAll("offices").includes(o)) });
+  return inviteBy({ name, role, email, token });
 });
-export const staffAgain = act(async (s, f) => said("لینک تازه ساخته شد. دو روز اعتبار دارد.", { link: `${await host()}/clinic/join/${await reinvite(pool(), s, text(f, "id"))}` }));
+export const staffAgain = act(async (s, f) => inviteBy(await reinvite(pool(), s, text(f, "id"))));
+/** A new address needs the password, and then the code sent to it. */
+export const emailChange = act(async (s, f) => {
+  const db = pool(), email = readEmail(text(f, "email"));
+  if (!codesOn()) throw new Refused("ایمیل را در سایت عوض کنید، نه در این رایانه.");
+  if (!email) throw new Refused("نشانی ایمیل درست نیست.");
+  if (email === s.email) throw new Refused("همین ایمیل ثبت است.");
+  if (!(await allow(db, `login:${s.email}`, 10, 15)) || (await knownBy(db, s.email ?? null, text(f, "password")))?.id !== s.id) throw new Refused("رمز درست نیست.");
+  await setStep("email", await askEmail(db, s, email));
+  return said("کد به نشانی تازه فرستاده شد.", { go: "/clinic/code" });
+});
 export const staffActive = act(async (s, f) => (await setActive(pool(), s, text(f, "id"), text(f, "on") === "yes"), refreshSite(), said("ذخیره شد.")));
 export const pricesSave = act(async (s, f) => {
   const next: Record<string, [number | null, number | null]> = {};

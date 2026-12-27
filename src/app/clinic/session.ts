@@ -2,20 +2,30 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { codesOn, DEVICE_DAYS, kinds, STEP_MINUTES, type Kind } from "@/lib/codes";
 import { hasDb, pool } from "@/lib/db";
 import { demoStaff } from "@/lib/demo";
 import { demo } from "@/lib/mode";
-import { staffOf, type Staff } from "@/lib/staff";
+import { HOURS, staffOf, type Staff } from "@/lib/staff";
 
 const secure = process.env.NODE_ENV === "production";
 export const COOKIE = secure ? "__Host-clinic" : "clinic";
+/** While a code is awaited, and for a browser that has shown one. */
+export const STEP = secure ? "__Host-clinic-step" : "clinic-step", DEVICE = secure ? "__Host-clinic-device" : "clinic-device";
 export const cookieOptions = { httpOnly: true, sameSite: "strict", secure, path: "/" } as const;
 export const DEMO_COOKIE = "demo-role";
 
-export const token = async () => (await cookies()).get(COOKIE)?.value;
+const read = async (name: string) => (await cookies()).get(name)?.value;
+export const token = () => read(COOKIE), deviceToken = () => read(DEVICE);
+/** What the awaited code is for, and the secret half of it. */
+export async function stepHere() { const [kind, t] = ((await read(STEP)) ?? "").split(":"); return t && kinds.includes(kind as Kind) ? { kind: kind as Kind, token: t } : null; }
+const put = async (name: string, value: string, maxAge: number) => { (await cookies()).set(name, value, { ...cookieOptions, maxAge }); };
+export const endSession = () => put(COOKIE, "", 0);
+export const open = (session: string) => put(COOKIE, session, HOURS * 3600);
+export const setStep = (kind: Kind, t: string) => put(STEP, `${kind}:${t}`, STEP_MINUTES * 2 * 60), endStep = () => put(STEP, "", 0), setDevice = (t: string) => put(DEVICE, t, DEVICE_DAYS * 86400);
 
-/** Who is signed in, asked once per request. In the demo, whoever was picked. */
-export const me = cache(async (): Promise<Staff | null> => {
+/** Who holds this session, also before their email is proved. Only the pages at the door use it. */
+export const holder = cache(async (): Promise<Staff | null> => {
   if (demo()) {
     const as = (await cookies()).get(DEMO_COOKIE)?.value;
     return demoStaff[as && Object.hasOwn(demoStaff, as) ? (as as keyof typeof demoStaff) : "doctor"];
@@ -24,8 +34,10 @@ export const me = cache(async (): Promise<Staff | null> => {
   const t = await token();
   return t ? ((await staffOf(pool(), t)) ?? null) : null;
 });
+/** Who is signed in, asked once per request. In the demo, whoever was picked. Without a proved email, nobody. */
+export const me = cache(async (): Promise<Staff | null> => { const s = await holder(); return s && (demo() || !codesOn() || s.verified) ? s : null; });
 export async function need(): Promise<Staff> {
   const s = await me();
-  if (!s) redirect("/clinic/login");
+  if (!s) redirect((await holder()) ? "/clinic/email" : "/clinic/login");
   return s;
 }

@@ -1,10 +1,9 @@
-import { cookies } from "next/headers";
 import { hasDb, pool } from "@/lib/db";
 import { demo } from "@/lib/mode";
 import { addKey, askNew, askSignIn, signInWithKey } from "@/lib/passkeys";
 import { Refused } from "@/lib/refused";
-import { allow, HOURS, visitorKey } from "@/lib/staff";
-import { COOKIE, cookieOptions, me } from "../session";
+import { allow, visitorKey } from "@/lib/staff";
+import { me, open } from "../session";
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 /** One address for the four steps: ask for a new key, save it, ask to sign in, sign in. */
@@ -17,8 +16,8 @@ export async function POST(req: Request) {
       if (!(await allow(db, `passkey:${visitorKey(req.headers)}`, 30, 15))) return reply({ why: "کمی بعد دوباره امتحان کنید." }, 429);
       if (b.step === "ask") return reply(await askSignIn(db, origin));
       const t = b.response ? await signInWithKey(db, origin, b.response) : null;
-      if (!t) return reply({ why: "وارد نشد. با موبایل و رمز وارد شوید." }, 401);
-      (await cookies()).set(COOKIE, t, { ...cookieOptions, maxAge: HOURS * 3600 });
+      if (!t) return reply({ why: "وارد نشد. با ایمیل و رمز وارد شوید." }, 401);
+      await open(t);
       return reply({ ok: true });
     }
     const s = await me();
