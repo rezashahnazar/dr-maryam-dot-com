@@ -46,6 +46,12 @@ export function sample(kind: string, user: string, system: string): string | nul
     if (is(/وقت|نوبت|مشاوره|مطب/)) return answer({ need: "assistant", topic: "booking", line: "وقت مشاوره می‌خواهد", reply: "سلام. مطب تهران دوشنبه و چهارشنبه باز است. می‌توانید وقت خالی را خودتان انتخاب کنید: dr-maryam.com/book" });
     return answer({ need: "assistant", topic: "other", line: "می‌پرسد از کجا شروع کند", reply: "سلام. اول باید علت با معاینه پیدا شود. برای وقت گرفتن: dr-maryam.com/book" });
   }
+  if (kind === "campaign") {
+    const line = (k: string) => new RegExp(`^${k}: (.+)$`, "m").exec(user)?.[1]?.trim(), day = line("روز"), where = line("مطب");
+    if (day && where) return answer({ subject: `${day}، وقت آزاد داریم`, body: `${day}، مطب ${where} آرام‌تر از روزهای دیگر است و می‌شود بی‌عجله نشست و حرف زد.\n\nاگر کاری را عقب انداخته‌اید، شاید همین روز فرصت خوبی باشد.` });
+    if (/عنوان نوشته/.test(user)) return answer({ subject: line("عنوان نوشته")!, body: `بعضی سؤال‌ها را زیاد می‌شنویم، پس جوابش را یک بار کامل نوشتیم: ${line("عنوان نوشته")}\n\nاگر بعد از خواندن سؤالی ماند، همین ایمیل را جواب بدهید.` });
+    return answer({ subject: "حالتان را می‌پرسیم", body: "مدتی از آخرین دیدارمان گذشته است و خواستیم حالتان را بپرسیم.\n\nاگر سؤالی مانده یا می‌خواهید دوباره ببینیم، هر وقت راحت بودید بیایید. برای سؤال هم همین ایمیل را جواب بدهید." });
+  }
   if (kind === "piece") return user.includes("روز اول تزریق نمی‌کنم") ? answer(PIECE) : null;
   if (kind === "guide") {
     // Only what can be read off a page without understanding it: an office, a price, or a question written there.

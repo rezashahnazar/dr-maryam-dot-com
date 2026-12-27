@@ -27,7 +27,7 @@ export { aiOn } from "./model";
 export const VERSION = "3";
 
 /* each part has its own switch */
-export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب‌کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت" } as const;
+export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب‌کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت", campaign: "پیش‌نویس کمپین" } as const;
 export type Feature = keyof typeof features;
 export const switchedOff = async (q: Q): Promise<Feature[]> => (await one<{ value: { off: Feature[] } }>(q, "select value from clinic.settings where key = 'ai'"))?.value.off ?? [];
 export const may = async (q: Q, f: Feature) => aiOn() && !(await switchedOff(q)).includes(f);
@@ -313,4 +313,28 @@ export async function draftPiece(db: Db, s: Staff, said: string) {
   if (!p) throw failed();
   await keep(db, "piece", words, raw!, { staff: s.id });
   return p;
+}
+
+/* 7. a campaign's letter */
+const CAMPAIGN = `You write a short email from the clinic of ${doctor.latin}, a dermatologist in Iran, to people who asked to hear from it. Persian, warm, calm and plain, like a considerate person at the clinic writing to someone they know. No emojis, no exclamation marks, no pressure, no praise of the clinic.
+Use only what is inside <material>. Never add a price, number, date, brand, promise or medical claim that is not there. Never name a treatment, never say or hint what someone was treated for, and never write a greeting, a signature or a link: those are added afterwards.
+If there is a draft, keep what it says and write it better; if there is a wish, follow it as far as these rules allow.
+Reply with one JSON object and nothing else: {"subject":"<at most 7 words>","body":"<two or three short paragraphs, at most 70 words, separated by a blank line>"}`;
+export type CampaignDraft = { subject: string; body: string };
+export function readCampaign(raw: string | null, material: string): CampaignDraft | null {
+  const o = objectIn(raw), subject = str(o?.subject, 120), body = str(o?.body, 1500);
+  if (subject.length < 4 || body.length < 20) return null;
+  return onlyNumbersFrom(`${subject} ${body}`, material) && mayTellPatient(`${subject}\n${body}`) ? { subject: faDigits(subject), body: faDigits(body) } : null;
+}
+export const askCampaign = (material: string) => complete("campaign", CAMPAIGN, inside(material), { max: 600 });
+/** `facts` are lines the clinic knows to be true. Two tries, because a draft that breaks a rule is thrown away and not shown. */
+export async function draftCampaign(db: Db, s: Staff, facts: readonly string[], wish: string, good: (d: CampaignDraft) => boolean) {
+  if (s.role === "assistant") doctorOnly(s);
+  await needs(db, "campaign");
+  const material = [...facts, ...(wish.trim() ? [`خواسته‌ی مطب: ${anonymous(wish.trim().slice(0, 400))}`] : [])].join("\n");
+  for (let i = 0; i < 2; i++) {
+    const raw = await askCampaign(material), d = readCampaign(raw, material);
+    if (d && good(d)) return { id: await keep(db, "campaign", material, raw!, { staff: s.id }), ...d };
+  }
+  throw failed();
 }

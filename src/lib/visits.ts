@@ -65,7 +65,7 @@ export async function createRequest(db: Db, r: NewRequest, source: Source = "web
         const link = more.link ? (await one<{ id: string }>(c, "select id from clinic.links where slug = $1", [more.link]))?.id ?? null : null;
         const friend = more.friend ? await inviter(c, more.friend) : null;
         const code = newCode();
-        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, r.clock ? (await bookingRules(c)).minutes : 20, friend === patient ? null : friend]);
+        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, news) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, r.clock ? (await bookingRules(c)).minutes : 20, friend === patient ? null : friend, r.news ?? false]);
         await c.query("insert into clinic.visit_events (visit_id, staff_id, status) values ($1, $2, 'new')", [made!.id, more.staff ?? null]);
         return { ok: true, id: made!.id, code, repeat: false };
       });
@@ -97,7 +97,7 @@ export async function perDay(q: Q, s: Staff, first: string, days: number) {
 export async function move(db: Db, s: Staff, id: string, to: Status, clock: string | null = null) {
   if (!isId(id)) throw new Refused("نوبت پیدا نشد.");
   return transaction(db, async (c) => {
-    const v = await one<{ status: Status; office: OfficeId; day: string; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null; email: string | null; friend: string | null }>(c, "select status, office, day, clock, mobile, name, patient_id, link_id, email, friend from clinic.visits where id = $1 for update", [id]);
+    const v = await one<{ status: Status; office: OfficeId; day: string; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null; email: string | null; friend: string | null; news: boolean }>(c, "select status, office, day, clock, mobile, name, patient_id, link_id, email, friend, news from clinic.visits where id = $1 for update", [id]);
     if (!v) throw new Refused("نوبت پیدا نشد.");
     mayWorkAt(s, v.office);
     if (v.status === to && to !== "confirmed") return v.patient_id;
@@ -123,6 +123,8 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
     await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, $3, $4)", [id, s.id, to, to === "confirmed" ? at : null]);
     if (to === "confirmed" || to === "cancelled") await letters(c, id);
     if (to === "cancelled") await timeFreed(c, v);
+    // They ticked "send me news too" when they booked, with the address that is now on their record.
+    if (to === "arrived" && patient && v.news && v.email) await c.query("update clinic.patients set news = true, news_at = now(), updated_at = now() where id = $1 and email = $2 and news_at is null", [patient, v.email]);
     if (to === "done" && patient) await afterVisit(c, { id, patient, day: v.day, friend: v.friend }, s.id);
     return patient;
   });

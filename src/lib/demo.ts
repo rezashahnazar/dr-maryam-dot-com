@@ -6,6 +6,7 @@ import { officeOn, offices, type OfficeId } from "@/content/practice";
 import { START } from "@/content/club";
 import { draftPiece, findOpen, signPlan, sortMessage } from "./ai";
 import { recordTreatment, type NewTreatment } from "./care";
+import { newCampaign, quietDay } from "./campaigns";
 import { earn, handCard, join, makeCards, sellGift } from "./club";
 import { addDays, today, weekdayOf } from "./days";
 import { many, type Db } from "./db";
@@ -194,6 +195,14 @@ export async function demoDb(): Promise<Db> {
   const gift = (await many<{ code: string }>(db, "select code from clinic.cards where batch_id = $1 order by number limit 1", [gifts]))[0]!;
   await sellGift(db, assistant, { raw: gift.code, buyer: id(3, 1), toman: 2_000_000, method: "pos", office: "karaj" });
   await signPlan(db, doctor, id(3, 0), null, "تا فردا ورزش نکنید و روی پیشانی دراز نکشید.\nضدآفتاب را هر دو ساعت تکرار کنید.\nمراجعه‌ی بعدی برای بررسی، دو هفته‌ی دیگر است.");
+  // Campaigns: one that keeps going, one that is over, and one being written
+  for (const [i, k] of [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 16].entries()) await q("update clinic.patients set email = coalesce(email, 'demo' || right(mobile, 3) || '@example.com'), news = news or $2, news_at = now() - interval '50 days' where id = $1", [id(3, k), i % 5 !== 4]);
+  const due = await newCampaign(db, doctor, "due", {}), eid = await newCampaign(db, doctor, "season", { season: "winter" });
+  await q("update clinic.campaigns set state = 'on', signed_by = $2, signed_at = now() - interval '38 days', created_at = now() - interval '39 days' where id = $1", [due, doctor.id]);
+  await q("update clinic.campaigns set state = 'done', signed_by = $2, signed_at = now() - interval '52 days', ended_at = now() - interval '52 days', created_at = now() - interval '53 days' where id = $1", [eid, doctor.id]);
+  for (const [i, k] of [1, 2, 6, 8, 10, 11, 14, 15, 16, 17].entries()) await q("insert into clinic.campaign_people (campaign_id, patient_id, arm, key, at, opened_at) values ($1, $2, $3, $4, now() - make_interval(days => $5), case when $6 then now() - make_interval(days => $5) end) on conflict do nothing", [i % 2 ? due : eid, id(3, k), i === 9 ? "held" : "sent", `demo${String(100000 + i)}`, i % 2 ? 37 - i : 52, i % 3 === 0]);
+  const quiet = await quietDay(db);
+  if (quiet) await newCampaign(db, doctor, "quiet", quiet);
   (globalThis as unknown as { clinicReady?: boolean }).clinicReady = true;
   return db;
 }

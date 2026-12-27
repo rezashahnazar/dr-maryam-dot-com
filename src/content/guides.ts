@@ -1,7 +1,7 @@
 /**
  * The guides inside the clinic app. Each is a few steps that point at the real screen. `at` names a part of the page
  * (data-guide), and a step whose part is not there is shown in the middle, so a guide never breaks on an empty screen.
- * `{patient}` in a path becomes a real record when there is one, and `{card}` a card that nobody has yet.
+ * `{patient}` in a path becomes a real record when there is one, `{card}` a card that nobody has yet, and `{campaign}` one still being written.
  */
 import type { Role } from "@/lib/staff";
 
@@ -83,6 +83,17 @@ export const guides: readonly Guide[] = [
   { id: "their-page", group: "باشگاه و کارت", title: "صفحه‌ی خود بیمار", line: "نوبت، برنامه، اعتبار و کارت روی گوشی او", steps: [
     { path: "/clinic/patients", at: "patients-find", title: "با موبایل خودش وارد می‌شود", text: "بیمار در dr-maryam.com/me موبایلش را می‌نویسد و کد به ایمیلی می‌رود که در پرونده است. پس ایمیل را در پرونده ثبت کنید." },
     { path: "{patient}", at: "rec-page", title: "چه می‌بیند", text: "نوبت بعدی، برنامه‌ای که پزشک امضا کرده، درمان‌ها، پرداخت‌ها و اعتبار. می‌تواند نوبت بخواهد و خبر بدهد. یادداشت‌های پزشک را نمی‌بیند. با «بستن» از همه‌ی گوشی‌ها بیرون می‌رود." },
+  ] },
+  { id: "campaigns", group: "باشگاه و کارت", title: "کمپین‌ها", line: "به چه کسی، چه بگوییم، و اثرش چه بود", roles: boss, steps: [
+    { path: "/clinic/campaigns", at: "camp-ideas", title: "از پیشنهادها شروع کنید", text: "این‌ها از دفتر خود مطب درآمده: چه کسانی وقت برگشتشان رسیده، کدام روز خلوت است، چه نوشته‌ای هنوز فرستاده نشده. «آماده کن» یک پیش‌نویس می‌سازد و هنوز چیزی فرستاده نمی‌شود." },
+    { path: "/clinic/campaigns", at: "camp-numbers", title: "چه کسی ایمیل می‌گیرد", text: "فقط کسی که ایمیل دارد و گفته خبر می‌خواهد. هنگام پذیرش بپرسید و در مشخصات بیمار علامت بزنید. هر ایمیل یک لینک برای قطع کردن دارد." },
+    { path: "/clinic/campaigns", at: "camp-top", title: "کمپین تازه", text: "سه تای اول همیشگی‌اند: یک بار امضا می‌کنید و هر صبح خودش آدم‌های تازه را پیدا می‌کند. بقیه یک بار فرستاده می‌شود. به هیچ‌کس زودتر از سه هفته دو بار نوشته نمی‌شود." },
+    { path: "{campaign}", at: "camp-reach", title: "پیش از فرستادن", text: "می‌بینید چند نفر در این گروه‌اند و چرا به بعضی‌ها نمی‌رسد. کسی که هشدار باز دارد هیچ‌وقت ایمیل تبلیغاتی نمی‌گیرد." },
+    { path: "{campaign}", at: "camp-text", title: "متن", text: "خودتان بنویسید یا از هوش مصنوعی بخواهید بازنویسی کند. نام درمان در ایمیلی که از روی پرونده می‌رود نباید باشد و برنامه جلویش را می‌گیرد. پزشک امضا می‌کند." },
+    { path: "{campaign}", at: "camp-gift", title: "هدیه", text: "اگر بخواهید، اعتبار باشگاه همراه ایمیل می‌رود و مهلت دارد. در این حالت فقط اعضای باشگاه می‌گیرند." },
+    { path: "{campaign}", at: "camp-view", title: "همان‌طور که می‌رسد", text: "سمت دیگر، ایمیل را همان‌طور که بیمار می‌خواند نشان می‌دهد." },
+    { path: "{campaign}", at: "camp-hold", title: "گروه مقایسه", text: "از هر ده نفر یکی به قید قرعه ایمیل نمی‌گیرد. با مقایسه‌ی این دو گروه معلوم می‌شود ایمیل واقعاً کسی را آورد یا خودشان می‌آمدند." },
+    { path: "/clinic/campaigns", at: "camp-list", title: "نتیجه", text: "روی هر کمپین بزنید: چند نفر باز کردند، نوبت گرفتند و آمدند، و چقدر دریافتی داشت. اگر اثری دیده نشد، ببندید." },
   ] },
   { id: "online", group: "سایت و محتوا", title: "رزرو آنلاین", line: "کلید باز و بسته کردن رزرو در سایت", roles: boss, steps: [
     { path: set("online"), at: "online", title: "تا شما باز نکنید، بسته است", text: "این فهرست می‌گوید چه چیزی آماده است و چه مانده. هر وقت خواستید باز کنید یا ببندید؛ سایت همان لحظه عوض می‌شود." },

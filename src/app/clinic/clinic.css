@@ -949,3 +949,30 @@ html.held{overflow:hidden}
   .level-row>input{grid-column:1/-1}
   .chips-in span{min-height:38px}
 }
+
+/* campaigns */
+.camps a{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;padding:6px 16px}
+.camps :is(b,small){display:block}
+.camps small.on{color:var(--green);font-weight:600}
+.camps .soft{font-size:12.5px;white-space:nowrap}
+.camps+.fold,.empty+.fold{margin-top:4px}
+.fold>.camps{gap:0;padding:0}
+.ideas li{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;padding:6px 16px}
+.ideas :is(b,small){display:block}
+.ideas b{font-weight:500}
+.kinds{display:grid;gap:6px}
+.kinds button{display:block;width:100%;padding:10px 14px;border-radius:10px;background:var(--fill);text-align:start}
+.kinds :is(b,small){display:block}
+.kinds button:disabled{opacity:.45}
+.campaign .wish{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px!important}
+.letter-view{padding:22px 24px;border-radius:12px;background:var(--card);font-size:14px;line-height:2;overflow-wrap:anywhere}
+.letter-view.slim{max-width:560px}
+.letter-view>b{display:block;margin-bottom:10px;font-size:15px}
+.letter-view p{white-space:pre-line}
+.letter-view p+p{margin-top:10px}
+.letter-view .go{color:var(--wine);font-weight:600;text-decoration:underline;text-underline-offset:5px}
+.letter-view .soft{font-size:12.5px}
+.strip dd.why{font-size:12.5px;font-weight:500;color:var(--soft);line-height:1.9}
+.notice.bad{background:var(--redbg);color:var(--red)}
+@media (hover:hover) and (pointer:fine){.camps a:hover,.ideas li:hover{background:var(--fill)}.kinds button:hover:not(:disabled){background:var(--press)}}
+@media (max-width:900px){.camps a,.ideas li{min-height:58px;padding-inline:15px}.camps a:has(>span+span){flex-wrap:wrap;gap:0 14px}.letter-view{padding:18px 16px}}

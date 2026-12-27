@@ -42,7 +42,7 @@ const did: Record<string, string> = {
   "plan.sign": "برنامه‌ی بیمار را امضا کرد", "ai.switch": "کارهای هوش مصنوعی را تغییر داد", "ai.exam": "از مدل آزمون گرفت", "passkey.add": "ورود با چهره یا اثر انگشت را روشن کرد", "passkey.drop": "یک دستگاه را از ورود با چهره برداشت", "reviews.save": "درخواست نظر را تغییر داد", "piece.post": "نوشته‌ای به کانال فرستاد",
   "piece.publish": "نوشته‌ای در سایت منتشر کرد", "piece.withdraw": "نوشته‌ای را از سایت برداشت", "followup.heard": "احوال بیمار را پرسید",
   "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "راهنمای سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
-  "club.join": "عضو باشگاه کرد", "club.leave": "عضویت را پایان داد", "club.card": "کارت باشگاه داد", "club.cards": "کارت سفارش داد", "club.lost": "کارت گم‌شده را بست", "club.gift": "اعتبار هدیه داد", "club.giftcard": "کارت هدیه فروخت", "club.giftused": "کارت هدیه را به اعتبار بیمار اضافه کرد", "club.rules": "قانون‌های باشگاه را تغییر داد",
+  "campaign.new": "پیش‌نویس کمپین ساخت", "campaign.start": "کمپینی را امضا و روشن کرد", "campaign.stop": "کمپینی را بست", "club.join": "عضو باشگاه کرد", "club.leave": "عضویت را پایان داد", "club.card": "کارت باشگاه داد", "club.cards": "کارت سفارش داد", "club.lost": "کارت گم‌شده را بست", "club.gift": "اعتبار هدیه داد", "club.giftcard": "کارت هدیه فروخت", "club.giftused": "کارت هدیه را به اعتبار بیمار اضافه کرد", "club.rules": "قانون‌های باشگاه را تغییر داد",
   "hours.save": "ساعت کار را تغییر داد", "closure.add": "تعطیلی ثبت کرد",
   signin: "وارد شد", backup: "نسخه‌ی پشتیبان گرفت", "pass.make": "لینک صفحه‌ی بیمار ساخت", "pass.end": "صفحه‌ی بیمار را بست", "link.add": "لینک ساخت", "obligation.done": "سررسید را انجام داد", "return.done": "پیگیری را بست", "return.dropped": "پیگیری را کنار گذاشت", "return.later": "پیگیری را عقب انداخت", "checkin.seen": "به خبر بیمار رسیدگی کرد",
 };
@@ -221,7 +221,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     );
   }
   async function AiView() {
-    const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"] };
+    const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"], campaign: ["campaign"] };
     const why: Record<Feature, string> = {
       brief: "وقتی پرونده‌ای را باز می‌کنید، خلاصه‌اش آماده است. هر خط تاریخ منبعش را دارد.",
       visit: "بگویید چه شد؛ یادداشت، درمان، مقدارها و تاریخ برگشت پر می‌شود. شما می‌بینید و ثبت می‌کنید.",
@@ -229,6 +229,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       open: "هر صبح یادداشت‌های کسانی را که می‌آیند می‌خواند و آنچه باز مانده را با عین جمله‌ی خودتان یادآوری می‌کند.",
       triage: "موضوع هر پیام را می‌گوید و پاسخی آماده می‌کند. می‌تواند پیام را به پزشک بسپارد، ولی از او پس نمی‌گیرد.",
       piece: "از حرف‌های یک ریل، کپشن، اسلاید و صفحه‌ی سایت می‌نویسد و ادعاها را برای تأیید جدا می‌کند.",
+      campaign: "متن یک ایمیل کوتاه، از دلیل و روزی که خودتان انتخاب کرده‌اید. به پرونده‌ها کاری ندارد و پزشک امضا می‌کند.",
     };
     const wrong = exam?.sheet.marks.filter((m) => !m.ok) ?? [];
     return (

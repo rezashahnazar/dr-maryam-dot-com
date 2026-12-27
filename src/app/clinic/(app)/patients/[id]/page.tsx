@@ -247,6 +247,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
                 <label className="f"><span>نام و نام خانوادگی</span><input name="name" defaultValue={p.name} required minLength={3} maxLength={80} /></label>
                 <div className="cols"><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" defaultValue={faDigits(p.mobile)} required /></label><label className="f"><span>سال تولد</span><input name="year" inputMode="numeric" defaultValue={p.birth_year ? faDigits(p.birth_year) : ""} /></label></div>
                 <label className="f"><span>ایمیل</span><input name="email" type="email" dir="ltr" defaultValue={p.email ?? ""} maxLength={120} /></label>
+                <label className="check"><input type="checkbox" name="news" value="1" defaultChecked={p.news} /><span>خبر و پیشنهاد می‌خواهد</span></label>
                 <button className="btn ghost" type="submit">ذخیره</button>
               </Act>
             </Fold>

@@ -331,7 +331,7 @@ export async function clubNumbers(q: Q, day = today()): Promise<ClubNumbers> {
 export async function whatIf(q: Q, r: ClubRules, day = today()) {
   const from = addDays(day, -90);
   const rows = await many<{ item: string | null; paid: number; patient: string; visit: string | null }>(q, `select t.item, m.patient_id as patient, m.visit_id as visit, sum(c.toman * least(1, m.n::numeric / b.n))::bigint as paid from (select patient_id, visit_id, sum(toman) as n from clinic.payments where void_at is null and method <> 'credit' and day >= $1 and visit_id is not null group by 1, 2 having sum(toman) > 0) m
-    join (select visit_id, sum(toman) as n from clinic.charges where void_at is null group by 1) b on b.visit_id = m.visit_id join clinic.charges c on c.visit_id = m.visit_id and c.void_at is null left join clinic.treatments t on t.id = c.treatment_id group by 1, 2, 3, 4`, [from]);
+    join (select visit_id, sum(toman) as n from clinic.charges where void_at is null group by 1) b on b.visit_id = m.visit_id join clinic.charges c on c.visit_id = m.visit_id and c.void_at is null left join clinic.treatments t on t.id = c.treatment_id group by 1, 2, 3`, [from]);
   const paid = rows.reduce((n, x) => n + x.paid, 0), per = new Map<string, number>();
   for (const x of rows) per.set(x.visit!, (per.get(x.visit!) ?? 0) + (x.paid * (r.rates[(x.item && groupOf(x.item)) || OTHER] ?? 0)) / 100);
   const back = [...per.values()].reduce((n, x) => n + down(r.cap ? Math.min(x, r.cap) : x), 0);

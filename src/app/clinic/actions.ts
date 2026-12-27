@@ -6,15 +6,17 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isOfficeId, officeIds, offices, type OfficeId } from "@/content/practice";
 import { giveReason } from "@/lib/access";
-import { brief, closeLoose, draftPiece, draftPlan, draftReply, endPlan, fillVisit, kept, may, setSwitches, signPlan, sortMessage } from "@/lib/ai";
+import { brief, closeLoose, draftCampaign, draftPiece, draftPlan, draftReply, endPlan, fillVisit, kept, may, setSwitches, signPlan, sortMessage } from "@/lib/ai";
 import { addReturn, closeReturn, recordTreatment, voidTreatment, type Area, type Point } from "@/lib/care";
 import { addDays, fromPersian, latinDigits, shortDay, today } from "@/lib/days";
 import { askEmail, codesOn } from "@/lib/codes";
 import { pool } from "@/lib/db";
 import { cardBy, editMember, giveCredit, handCard, join, leave, loseCard, makeCards, membersList, saveRules, sellGift, useGift as spendGift } from "@/lib/club";
 import { rateGroups } from "@/content/club";
+import { campaignOf, dropCampaign, factsFor, newCampaign, saveCampaign, startCampaign, stopCampaign, troubles } from "@/lib/campaigns";
 import { heard, readDays } from "@/lib/followups";
 import { noteShown, type Note } from "@/lib/guides";
+import { setNews } from "@/lib/news";
 import { once } from "@/lib/once";
 import { newPiece, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
@@ -23,7 +25,7 @@ import { saveReviews } from "@/lib/reviews";
 import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
-import { alertsTo, flush, mailOn, sendNow } from "@/lib/mail";
+import { alertsTo, flush, flushAll, mailOn, sendNow } from "@/lib/mail";
 import { withdraw } from "@/lib/gallery";
 import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
@@ -61,7 +63,7 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
       const out = await once(pool(), s.id, f.get("once"), () => work(s, f));
       revalidatePath("/clinic", "layout");
       // Letters this change made go out after the answer, so nobody waits for them.
-      if (mailOn()) after(() => flush(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
+      if (mailOn()) after(() => flushAll(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
       return out;
     } catch (e) {
       if (e instanceof Refused) return { error: e.message, n: ++turn };
@@ -118,7 +120,12 @@ export const patientNew = act(async (s, f) => {
   const id = await addPatient(pool(), s, text(f, "office"), readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"), text(f, "email")));
   return said("پرونده باز شد.", { go: `/clinic/patients/${id}` });
 });
-export const patientEdit = act(async (s, f) => (await editPatient(pool(), s, text(f, "patient"), readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"), text(f, "email"))), said("ذخیره شد.")));
+export const patientEdit = act(async (s, f) => {
+  const id = text(f, "patient");
+  await editPatient(pool(), s, id, readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"), text(f, "email")));
+  await setNews(pool(), id, Boolean(text(f, "news")));
+  return said("ذخیره شد.");
+});
 export const reason = act(async (s, f) => (await giveReason(pool(), s, text(f, "patient"), text(f, "reason")), said("ثبت شد.")));
 export const noteAdd = act(async (s, f) => {
   await addNote(pool(), s, text(f, "patient"), text(f, "kind") === "warning" ? "warning" : "note", text(f, "body", 8000), nul(text(f, "visit")));
@@ -379,6 +386,27 @@ export async function guideNote(n: Note) {
   const s = await need();
   if (!demo()) await noteShown(pool(), s, { ...(n?.welcomed && { welcomed: true as const }), ...(typeof n?.hidden === "boolean" && { hidden: n.hidden }), ...(typeof n?.done === "string" && { done: n.done.slice(0, 40) }) });
 }
+
+/* campaigns */
+export const campaignNew = act(async (s, f) => said("", { go: `/clinic/campaigns?id=${await newCampaign(pool(), s, text(f, "kind"), { office: (nul(text(f, "office")) ?? undefined) as OfficeId | undefined, day: nul(text(f, "day")) ?? undefined, slug: nul(text(f, "slug")) ?? undefined, season: nul(text(f, "season")) ?? undefined })}` }));
+export const campaignSave = act(async (s, f) => {
+  const id = text(f, "id"), db = pool(), gift = text(f, "gives") ? readToman(text(f, "gift")) : null;
+  if (text(f, "gives") && !gift) throw new Refused("مبلغ هدیه را وارد کنید.");
+  await saveCampaign(db, s, id, { subject: text(f, "subject"), body: text(f, "body", 3000), gift, giftDays: count(text(f, "giftDays")), hold: Number(latinDigits(text(f, "hold")) || "10") });
+  if (text(f, "draft")) await kept(db, s, text(f, "draft"), true).catch(() => {});
+  if (text(f, "to") !== "on") return said("ذخیره شد.");
+  const n = await startCampaign(db, s, id);
+  return said(n ? `برای ${n.toLocaleString("fa-IR")} نفر فرستاده می‌شود.` : "روشن شد. هر صبح نگاه می‌کند.");
+});
+export const campaignStop = act(async (s, f) => (await stopCampaign(pool(), s, text(f, "id")), said("بسته شد. چیزی که هنوز نرفته، فرستاده نمی‌شود.")));
+export const campaignDrop = act(async (s, f) => (await dropCampaign(pool(), s, text(f, "id")), said("پاک شد.", { go: "/clinic/campaigns" })));
+export const campaignDraft = act(async (s, f) => {
+  await pace(s);
+  const c = await campaignOf(pool(), text(f, "id"));
+  if (!c || c.state !== "draft") throw new Refused("این کمپین دیگر پیش‌نویس نیست.");
+  const now = { ...c, subject: text(f, "subject"), body: text(f, "body", 3000) }, d = await draftCampaign(pool(), s, await factsFor(pool(), now), text(f, "wish", 400), (x) => !troubles({ ...c, ...x }).length);
+  return said("", { id: d.id, data: { subject: d.subject, body: d.body } });
+});
 
 /* the club */
 export const clubJoin = act(async (s, f) => (await join(pool(), s, text(f, "patient"), { news: Boolean(text(f, "news")), born: text(f, "born"), friend: text(f, "friend") }), said("عضو باشگاه شد.")));

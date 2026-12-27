@@ -25,7 +25,8 @@ export async function guidesFor(q: Q, s: Staff): Promise<Guide[]> {
   const fit = guides.filter((g) => (!g.roles || g.roles.includes(s.role)) && (!g.needs || on[g.needs]));
   const p = s.role !== "admin" ? await one<{ id: string }>(q, "select patient_id as id from clinic.visits where patient_id is not null and office = any($1) order by updated_at desc limit 1", [s.offices]) : undefined;
   const card = await one<{ code: string }>(q, "select code from clinic.cards where kind = 'member' and state = 'blank' order by number limit 1");
-  const real: Record<string, string> = { "{patient}": p ? `/clinic/patients/${p.id}` : "/clinic/patients", "{card}": card ? `/clinic/card/${card.code}` : "/clinic/club?view=cards" };
+  const camp = s.role === "assistant" ? undefined : await one<{ id: string }>(q, "select id from clinic.campaigns where state = 'draft' order by updated_at desc limit 1");
+  const real: Record<string, string> = { "{campaign}": camp ? `/clinic/campaigns?id=${camp.id}` : "/clinic/campaigns", "{patient}": p ? `/clinic/patients/${p.id}` : "/clinic/patients", "{card}": card ? `/clinic/card/${card.code}` : "/clinic/club?view=cards" };
   return fit.map((g) => ({ ...g, steps: g.steps.map((x) => ({ ...x, path: real[x.path] ?? x.path })) }));
 }
 

@@ -229,3 +229,9 @@ export async function ideas(q: Q, day = today()): Promise<Idea[]> {
   return out;
 }
 export { campaignKinds };
+
+/** What a model may know when it writes: the reason, the day, the page. Never a name, a number of people or anything from a record. */
+export async function factsFor(q: Q, c: Campaign): Promise<string[]> {
+  const k = campaignKind(c.kind)!, piece = c.about.slug ? await one<{ title: string; body: string }>(q, "select title, body from clinic.pieces where slug = $1", [c.about.slug]) : undefined;
+  return [`برای چه کسانی: ${k.line}`, ...(c.about.day ? [`روز: ${longDay(c.about.day)}`] : []), ...(c.about.office ? [`مطب: ${offices[c.about.office].name}`] : []), ...(piece ? [`عنوان نوشته: ${piece.title}`, `آغاز نوشته: ${piece.body.replace(/^## .*$/gm, "").replace(/\s+/g, " ").slice(0, 500)}`] : []), `پیش‌نویس: ${c.subject}\n${c.body}`];
+}

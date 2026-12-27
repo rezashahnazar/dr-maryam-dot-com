@@ -12,7 +12,7 @@ export const settings: readonly { group: string; items: readonly Section[] }[] =
 ];
 export const screens: readonly (Section & { href: string })[] = [
   { id: "today", name: "امروز", href: "/clinic" }, { id: "calendar", name: "تقویم", also: "نوبت درخواست منتظر تماس", href: "/clinic/calendar" }, { id: "patients", name: "بیماران", also: "پرونده", href: "/clinic/patients" },
-  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "برگشت‌ها", also: "پیگیری", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز", href: "/clinic/money" },
+  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "برگشت‌ها", also: "پیگیری", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "campaigns", name: "کمپین‌ها", also: "بازاریابی ایمیل پیشنهاد خبر", roles: boss, href: "/clinic/campaigns" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز", href: "/clinic/money" },
   { id: "stock", name: "انبار", also: "بسته کالا موجودی", href: "/clinic/stock" }, { id: "content", name: "محتوا", also: "ریل کپشن مقاله", roles: boss, href: "/clinic/content" }, { id: "settings", name: "تنظیمات", href: "/clinic/settings" },
 ];
 export const may = (x: Section, role: Role) => !x.roles || x.roles.includes(role);

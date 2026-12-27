@@ -9,7 +9,7 @@ import { normalMobile, readEmail, tidyName, validName } from "./input";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
-export type Patient = { id: string; name: string; mobile: string; email: string | null; birth_year: number | null; office: OfficeId; link: string | null; created_at: Date };
+export type Patient = { id: string; name: string; mobile: string; email: string | null; birth_year: number | null; office: OfficeId; link: string | null; created_at: Date; news?: boolean };
 export type Found = Patient & { last: string | null; next: string | null; visits: number };
 
 /** Finds people by part of a name, or the end of a number. Without words, the most recent ones. */
@@ -29,7 +29,7 @@ export async function findPatients(q: Q, s: Staff, words: string, limit = 40): P
 }
 
 export const patientOf = (q: Q, id: string) =>
-  one<Patient>(q, "select p.id, p.name, p.mobile, p.email, p.birth_year, p.office, l.title as link, p.created_at from clinic.patients p left join clinic.links l on l.id = p.link_id where p.id = $1", [id]);
+  one<Patient>(q, "select p.id, p.name, p.mobile, p.email, p.birth_year, p.office, l.title as link, p.created_at, p.news from clinic.patients p left join clinic.links l on l.id = p.link_id where p.id = $1", [id]);
 
 export type Details = { name: string; mobile: string; birth_year: number | null; email?: string | null };
 export function readDetails(name: string, mobile: string, year: string, email = ""): Details {
@@ -59,6 +59,8 @@ export async function editPatient(db: Db, s: Staff, id: string, d: Details) {
   await mayOpen(db, s, id);
   const old = await patientOf(db, id);
   await db.query("update clinic.patients set name = $2, mobile = $3, birth_year = $4, email = $5, updated_at = now() where id = $1", [id, d.name, d.mobile, d.birth_year, d.email ?? null]);
+  // Their own page was opened with the old number and address together, so it closes with either of them.
+  if (old && (old.mobile !== d.mobile || (old.email ?? null) !== (d.email ?? null))) await db.query("delete from clinic.patient_sessions where patient_id = $1", [id]);
   await log(db, s.id, "patient.edit", { patient: id, detail: { from: { name: old?.name, mobile: old?.mobile } } });
 }
 

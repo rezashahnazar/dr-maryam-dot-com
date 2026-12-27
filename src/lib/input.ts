@@ -14,7 +14,7 @@ export function normalMobile(raw: string) {
 /** One plain address, or null. */
 export const readEmail = (raw: string) => { const e = raw.trim().toLowerCase(); return e.length <= 120 && /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(e) ? e : null; };
 
-export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string; clock?: string | null; email?: string | null };
+export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string; clock?: string | null; email?: string | null; news?: boolean };
 export type Problem = "office" | "day" | "clock" | "name" | "mobile" | "email";
 /** The days and times on offer when the request arrived. */
 export type OnOffer = { day: string; times: string[] | null }[];
@@ -36,7 +36,7 @@ export function readRequest(data: Record<string, unknown>, now = new Date(), off
   if (!mobile) return { ok: false, why: "mobile" };
   const email = text("email").trim() ? readEmail(text("email")) : null;
   if (text("email").trim() && !email) return { ok: false, why: "email" };
-  return { ok: true, value: { office, day, name, mobile, ...(offer?.times ? { clock } : {}), ...(email ? { email } : {}) } };
+  return { ok: true, value: { office, day, name, mobile, ...(offer?.times ? { clock } : {}), ...(email ? { email, ...(data.news ? { news: true } : {}) } : {}) } };
 }
 
 /** Whole tomans from "۳٬۹۰۰٬۰۰۰" or "3900000". Null when it is not a number. */

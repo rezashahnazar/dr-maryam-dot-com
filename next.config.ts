@@ -56,7 +56,7 @@ const config: NextConfig = {
     // The offline worker looks after /clinic itself, one level above its own file.
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     {
-      source: "/:private(clinic|me|my|c|n|how|visit|sooner)/:path*",
+      source: "/:private(clinic|me|my|c|g|n|how|visit|sooner)/:path*",
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Cache-Control", value: "private, no-store" },
