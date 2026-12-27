@@ -42,3 +42,6 @@ do $$ declare t text; begin
     execute format('create trigger beat after insert or update or delete on clinic.%I for each statement execute function clinic.beat()', t);
   end loop;
 end $$;
+
+alter table clinic.drafts drop constraint drafts_kind_check;
+alter table clinic.drafts add constraint drafts_kind_check check (kind in ('brief', 'visit', 'plan', 'open', 'triage', 'reply', 'piece', 'note', 'voice', 'campaign', 'command'));

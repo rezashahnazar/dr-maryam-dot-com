@@ -25,6 +25,17 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
   const [list, say, people, done, pieces, closed] = await Promise.all([allCampaigns(db), ideas(db), listeners(db), results(db), allPieces(db), closuresFrom(db)]);
   const by = new Map(done.map((r) => [r.id, r])), now = list.filter((c) => c.state === "draft" || c.state === "on"), past = list.filter((c) => !now.includes(c)), all = done.reduce((a, r) => ({ sent: a.sent + r.sent, came: a.came + r.came }), { sent: 0, came: 0 });
   const days = officeIds.flatMap((o) => openDaysOf(o, closed, addDays(today(), 1), 5).map((d) => ({ d, o }))).sort((a, b) => (a.d < b.d ? -1 : 1));
+  const mine = (
+        <Panel guide="camp-list" title="کمپین‌های من" className="flush">
+          {now.length ? <ul className="camps">{now.map((c) => <CampRow key={c.id} c={c} r={by.get(c.id)} />)}</ul> : <Empty>هنوز کمپینی روشن نیست. از پیشنهادها شروع کنید.</Empty>}
+          {past.length > 0 && <details className="fold"><summary><b>گذشته</b><span>{n(past.length)}</span></summary><ul className="camps">{past.map((c) => <CampRow key={c.id} c={c} r={by.get(c.id)} />)}</ul></details>}
+        </Panel>
+  );
+  const next = (
+        <Panel guide="camp-ideas" title="حالا به چه کسی خبر بدهیم؟" className="flush">
+          {say.length ? <ul className="ideas">{say.slice(0, 5).map((x) => <li key={x.key}><span><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</span><Act action={campaignNew}><Hidden kind={x.kind} office={x.about.office} day={x.about.day} slug={x.about.slug} season={x.about.season} /><button className="btn ghost small" type="submit">آماده کن</button></Act></li>)}</ul> : <Empty>همه‌ی پیشنهادها روشن است.</Empty>}
+        </Panel>
+  );
   return (
     <>
       <Top title="کمپین‌ها" guide="camp-top">
@@ -42,13 +53,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
         <div title="در سه ماه گذشته"><dt>دیگر نخواستند</dt><dd>{n(people.left)}</dd></div>
       </dl>
       <div className="two">
-        <Panel guide="camp-list" title="کمپین‌های من" className="flush">
-          {now.length ? <ul className="camps">{now.map((c) => <CampRow key={c.id} c={c} r={by.get(c.id)} />)}</ul> : <Empty>هنوز کمپینی روشن نیست. از پیشنهادها شروع کنید.</Empty>}
-          {past.length > 0 && <details className="fold"><summary><b>گذشته</b><span>{n(past.length)}</span></summary><ul className="camps">{past.map((c) => <CampRow key={c.id} c={c} r={by.get(c.id)} />)}</ul></details>}
-        </Panel>
-        <Panel guide="camp-ideas" title="حالا به چه کسی خبر بدهیم؟" className="flush">
-          {say.length ? <ul className="ideas">{say.slice(0, 5).map((x) => <li key={x.key}><span><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</span><Act action={campaignNew}><Hidden kind={x.kind} office={x.about.office} day={x.about.day} slug={x.about.slug} season={x.about.season} /><button className="btn ghost small" type="submit">آماده کن</button></Act></li>)}</ul> : <Empty>همه‌ی پیشنهادها روشن است.</Empty>}
-        </Panel>
+        {now.length ? <>{mine}{next}</> : <>{next}{mine}</>}
       </div>
     </>
   );

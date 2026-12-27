@@ -976,3 +976,5 @@ html.held{overflow:hidden}
 .notice.bad{background:var(--redbg);color:var(--red)}
 @media (hover:hover) and (pointer:fine){.camps a:hover,.ideas li:hover{background:var(--fill)}.kinds button:hover:not(:disabled){background:var(--press)}}
 @media (max-width:900px){.camps a,.ideas li{min-height:58px;padding-inline:15px}.camps a:has(>span+span){flex-wrap:wrap;gap:0 14px}.letter-view{padding:18px 16px}}
+.cl:has(.main .acts.save) .said{bottom:92px}
+@media (max-width:900px){.cl:has(.main .acts.save) .said{bottom:calc(146px + env(safe-area-inset-bottom))}}
