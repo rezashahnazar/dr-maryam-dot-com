@@ -1,4 +1,4 @@
-import burgundy from "@/assets/brand/lockup-header-burgundy.svg";
+import cream from "@/assets/brand/lockup-header-cream.svg";
 import { doctor, officeIds, offices } from "@/content/practice";
 import { sitePairs } from "@/lib/gallery";
 import { sitePieces } from "@/lib/pieces";
@@ -10,7 +10,7 @@ export async function Footer() {
       <div className="wrap">
         <div className="f-top">
           <a className="brand" href="/" aria-label={doctor.name}>
-            <img src={burgundy.src} alt="" width={658} height={112} loading="lazy" />
+            <img src={cream.src} alt="" width={658} height={112} loading="lazy" />
           </a>
           <div className="f-offices">
             {officeIds.map((id) => (

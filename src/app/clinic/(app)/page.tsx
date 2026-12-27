@@ -8,6 +8,7 @@ import { closedOn, closuresFrom, openDaysOf } from "@/lib/schedule";
 import { clashes, dayVisits, sameNumber, type Visit } from "@/lib/visits";
 import { need } from "../session";
 import { Sheet } from "../ui/client";
+import { AiMark } from "../ui/mark";
 import { BookForm, Empty, Panel, Top, VisitRow } from "../ui/parts";
 
 const mins = (c: string) => Number(c.slice(0, 2)) * 60 + Number(c.slice(3));
@@ -52,10 +53,10 @@ export default async function Today() {
         <Panel title="نیاز به توجه" className="flush">
           {needs.length ? (
             <ul className="needs">
-              {needs.slice(0, SHOWN).map((x) => <li key={x.key} className={x.tone}><a href={x.href}><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}
+              {needs.slice(0, SHOWN).map((x) => <li key={x.key} className={x.ai ? `${x.tone} from-ai` : x.tone}><a href={x.href}>{x.ai && <AiMark />}<b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}
             </ul>
           ) : <Empty>چیزی منتظر شما نیست.</Empty>}
-          {needs.length > SHOWN && <details className="more over"><summary>{faDigits(needs.length - SHOWN)} مورد کم‌اهمیت‌تر</summary><ul className="needs">{needs.slice(SHOWN).map((x) => <li key={x.key} className={x.tone}><a href={x.href}><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}</ul></details>}
+          {needs.length > SHOWN && <details className="more over"><summary>{faDigits(needs.length - SHOWN)} مورد کم‌اهمیت‌تر</summary><ul className="needs">{needs.slice(SHOWN).map((x) => <li key={x.key} className={x.ai ? `${x.tone} from-ai` : x.tone}><a href={x.href}>{x.ai && <AiMark />}<b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}</ul></details>}
         </Panel>
       </div>
     </>

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   authors: [{ name: doctor.latin }],
   formatDetection: { telephone: false },
 };
-export const viewport: Viewport = { themeColor: "#fbf8f6", colorScheme: "light" };
+export const viewport: Viewport = { themeColor: "#fffdfc", colorScheme: "light" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -15,7 +15,7 @@ import { addNote, addPatient, setConsent } from "@/lib/patients";
 import { newPiece, pieceOf, publishPiece, savePiece } from "@/lib/pieces";
 import { Refused } from "@/lib/refused";
 import { REEL_SAID, VISIT_SAID } from "@/lib/samples";
-import { numbersSaid, saidDays, saidNumber } from "@/lib/spoken";
+import { numbersSaid, saidDays, saidNumber, traces } from "@/lib/spoken";
 import { type Staff } from "@/lib/staff";
 
 const refused = (p: Promise<unknown>) => expect(p).rejects.toBeInstanceOf(Refused);
@@ -31,6 +31,14 @@ describe("numbers as they are said", () => {
     expect(saidDays("دو هفته‌ی دیگر", 14)).toBe(true);
     expect(saidDays("چهار ماه بعد", 120)).toBe(true);
     expect(saidDays("چهار ماه بعد", 90)).toBe(false);
+  });
+  it("shows which of her words became a value", () => {
+    const at = traces(VISIT_SAID, { name: "بوتاکس صورت یا نفرتی‌تی", areas: [{ area: "پیشانی", amount: 12 }, { area: "خط اخم", amount: 14 }, { area: "دور چشم", amount: 8 }], review: 14, repeat: 120 });
+    expect(at.map((t) => [t.key, VISIT_SAID.slice(t.from, t.to)])).toEqual([["item", "بوتاکس صورت"], ["a:پیشانی", "پیشانی دوازده واحد"], ["a:خط اخم", "خط اخم چهارده واحد"], ["a:دور چشم", "دور چشم هشت واحد"], ["review", "دو هفته‌ی"], ["repeat", "چهار ماه"]]);
+    // Letters and digits typed another way, and an amount before its place.
+    const other = "۱۲ واحد پيشاني، نیم سی‌سی لب";
+    expect(traces(other, { name: null, areas: [{ area: "پیشانی", amount: 12 }, { area: "لب", amount: 0.5 }], review: null, repeat: 90 }).map((t) => other.slice(t.from, t.to))).toEqual(["۱۲ واحد پيشاني", "نیم سی‌سی لب"]);
+    expect(traces("", { name: "بوتاکس", areas: [], review: 14, repeat: null })).toEqual([]);
   });
   it("reads the days for asking", () => expect(readDays("14, 2, 2, 900, 0")).toEqual([2, 14]));
 });

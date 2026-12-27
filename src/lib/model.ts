@@ -15,10 +15,13 @@ const chat = () => process.env.OPENROUTER_URL || "https://openrouter.ai/api/v1/c
 const private_ = { data_collection: "deny", zdr: true } as const;
 const headers = () => ({ Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": doctor.latin });
 
+/** Once the demo is filled, its answers take about as long as a quick model would, so the working state can be seen. */
+const shared = globalThis as unknown as { clinicReady?: boolean };
+
 /** Null when the model gave nothing usable. Every caller works without an answer. */
 export async function complete(kind: string, system: string, user: string, o: { max?: number; wait?: number } = {}): Promise<string | null> {
   // The demo's answers are written beforehand and say so on the screen.
-  if (demo()) return sample(kind, user, system);
+  if (demo()) { if (shared.clinicReady) await new Promise((r) => setTimeout(r, 1100)); return sample(kind, user, system); }
   const res = await fetch(chat(), {
     method: "POST", headers: headers(), signal: AbortSignal.timeout(o.wait ?? 45_000),
     body: JSON.stringify({ model: process.env.AI_MODEL, max_tokens: o.max ?? 900, temperature: 0.1, provider: private_, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),

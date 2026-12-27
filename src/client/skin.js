@@ -26,8 +26,7 @@ export const SkinAtlas = (() => {
       for (let x = X1; x >= X0; x -= 3) c.lineTo(x, bottom(x));
       c.closePath(); c.fillStyle = fill; c.fill();
     };
-    const grad = (y0, y1, a, b) => { const q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
-    const oval = (x, y, rx, ry, rot, fill, stroke, lw) => {
+        const oval = (x, y, rx, ry, rot, fill, stroke, lw) => {
       c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU);
       if (fill) { c.fillStyle = fill; c.fill(); }
       if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
@@ -40,7 +39,7 @@ export const SkinAtlas = (() => {
     const fatTop = x => 652 + 9 * Math.sin(x / 57), fatEnd = x => 868 + 6 * Math.sin(x / 83);
 
     /* dermis */
-    band(dej, fatTop, grad(320, 660, '#e3b4b5', '#eed5ce'));
+    band(dej, fatTop, '#e9c6c3');
     for (let i = 0; i < 1700; i++) {
       const x = R(X0, X1), y = dej(x) + R(4, 82), a = R(-1.1, 1.1), L = R(8, 19);
       c.beginPath(); c.moveTo(x, y);
@@ -82,13 +81,11 @@ export const SkinAtlas = (() => {
     }
 
     /* fat */
-    band(fatTop, fatEnd, grad(652, 868, '#f2ded4', '#efd6ca'));
+    band(fatTop, fatEnd, '#f0dacf');
     for (let row = 0, y = 676; y < 862; y += 36, row++) {
       for (let x = X0 + (row % 2) * 21; x < X1; x += 42) {
         const px = x + R(-6, 6), py = y + R(-5, 5), rx = R(19, 24), ry = R(16, 21);
-        const q = c.createRadialGradient(px - 6, py - 7, 2, px, py, rx);
-        q.addColorStop(0, '#fffaf6'); q.addColorStop(1, '#f0d5c8');
-        oval(px, py, rx, ry, R(-0.4, 0.4), q, 'rgba(156,78,86,.34)', 1.3);
+        oval(px, py, rx, ry, R(-0.4, 0.4), '#fbefe8', 'rgba(156,78,86,.34)', 1.3);
         const a = R(0, TAU);
         oval(px + Math.cos(a) * rx * 0.8, py + Math.sin(a) * ry * 0.8, 4, 2, a + Math.PI / 2, 'rgba(101,29,50,.52)');
       }
@@ -106,7 +103,7 @@ export const SkinAtlas = (() => {
     line(fatEnd, X0, X1, 5, 'rgba(140,52,76,.5)');
     line(x => fatEnd(x) + 7, X0, X1, 3.2, 'rgba(255,236,230,.85)');
     const musTop = x => fatEnd(x) + 9, musEnd = x => 1016 + 8 * Math.sin(x / 97);
-    band(musTop, musEnd, grad(876, 1016, '#a7465e', '#86304a'));
+    band(musTop, musEnd, '#963b54');
     for (let row = 0, y = 888; y < 1010; y += 20.5, row++) {
       let x = X0 - R(0, 200);
       while (x < X1) {
@@ -122,10 +119,10 @@ export const SkinAtlas = (() => {
       c.strokeStyle = 'rgba(255,226,220,.12)'; c.lineWidth = 2.3; c.stroke();
     }
     for (let i = 0; i < 150; i++) oval(R(X0, X1), R(888, 1004), R(6, 9), 2.3, R(-0.08, 0.08), 'rgba(46,6,18,.46)');
-    band(musEnd, () => Y1, grad(1014, Y1, 'rgba(218,172,166,.85)', 'rgba(232,200,192,0)'));
+    band(musEnd, () => Y1, '#ecd2cb');
 
     /* epidermis */
-    band(surf, dej, grad(268, 345, '#ad566d', '#d0929e'));
+    band(surf, dej, '#bf7486');
     for (let x = X0; x < X1; x += 11.4) {
       const top = surf(x) + 13, bot = dej(x) - 12;
       for (let y = top; y < bot; y += 10.4) {
@@ -180,25 +177,19 @@ export const SkinAtlas = (() => {
   const dot = (c, x, y, r, fill) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); c.fillStyle = fill; c.fill(); };
   function halo(c, x, y, r, rgb, a) {
     if (a <= 0 || r <= 0) return;
-    const q = c.createRadialGradient(x, y, 0, x, y, r);
-    q.addColorStop(0, `rgba(${rgb},${a})`); q.addColorStop(1, `rgba(${rgb},0)`);
-    dot(c, x, y, r, q);
+    dot(c, x, y, r * 0.72, `rgba(${rgb},${a * 0.42})`);
   }
   function drop(c, x, y, r, a = 1) {
     if (a <= 0 || r <= 0.3) return;
     c.save(); c.globalAlpha *= a;
-    const q = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-    q.addColorStop(0, '#ffffff'); q.addColorStop(0.55, 'rgba(255,234,214,.94)'); q.addColorStop(1, 'rgba(244,190,170,.88)');
-    dot(c, x, y, r, q);
+    dot(c, x, y, r, '#ffeadb');
     c.strokeStyle = 'rgba(101,29,50,.75)'; c.lineWidth = 1.3; c.stroke();
     c.restore();
   }
   function needle(c, tx, ty, ang, a = 1, blunt = false, len = 210) {
     if (a <= 0) return;
     c.save(); c.globalAlpha *= a; c.translate(tx, ty); c.rotate(ang);
-    const q = c.createLinearGradient(0, -4.4, 0, 4.4);
-    q.addColorStop(0, '#fffdfc'); q.addColorStop(0.42, '#c4b1b6'); q.addColorStop(1, '#6c565d');
-    c.fillStyle = q; c.beginPath();
+    c.fillStyle = '#cbbabe'; c.beginPath();
     if (blunt) { c.moveTo(-len, -3.8); c.lineTo(-4, -3.8); c.arc(-4, 0, 3.8, -Math.PI / 2, Math.PI / 2); c.lineTo(-len, 3.8); }
     else { c.moveTo(0, 0); c.lineTo(-20, -4.1); c.lineTo(-len, -4.1); c.lineTo(-len, 4.1); c.lineTo(-11, 4.1); }
     c.closePath(); c.fill(); c.strokeStyle = 'rgba(50,8,22,.4)'; c.lineWidth = 0.9; c.stroke();
@@ -327,9 +318,7 @@ export const SkinAtlas = (() => {
           const x = 500 + Math.cos(a) * rx * w, y = cy + Math.sin(a) * ry * w;
           i ? c.lineTo(x, y) : c.moveTo(x, y);
         }
-        const q2 = c.createLinearGradient(0, cy - ry, 0, cy + ry);
-        q2.addColorStop(0, 'rgba(255,249,244,.97)'); q2.addColorStop(1, 'rgba(240,186,172,.9)');
-        c.fillStyle = q2; c.fill(); c.strokeStyle = 'rgba(101,29,50,.6)'; c.lineWidth = 1.8; c.stroke();
+        c.fillStyle = '#fbe3d8'; c.fill(); c.strokeStyle = 'rgba(101,29,50,.6)'; c.lineWidth = 1.8; c.stroke();
         c.beginPath(); c.ellipse(500 - rx * 0.12, cy - ry * 0.18, rx * 0.66, ry * 0.52, 0, Math.PI * 1.08, Math.PI * 1.72);
         c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 5 * f; c.stroke();
         for (const [dx, dy, rr] of [[-0.45, 0.2, 7], [0.2, 0.32, 5], [0.52, -0.1, 4], [-0.1, -0.25, 3]]) drop(c, 500 + dx * rx, cy + dy * ry, rr * f, 0.8);
@@ -436,10 +425,8 @@ export const SkinAtlas = (() => {
         }
       }
       if (beam > 0.01) {
-        c.save(); c.shadowColor = 'rgba(255,150,100,.95)'; c.shadowBlur = 28;
-        const q2 = c.createLinearGradient(0, 40, 0, top + depth);
-        q2.addColorStop(0, 'rgba(255,190,140,0)'); q2.addColorStop(0.4, `rgba(255,170,120,${0.85 * beam})`); q2.addColorStop(1, `rgba(255,240,220,${beam})`);
-        c.fillStyle = q2; c.fillRect(x - 4.5, 40, 9, top + depth * fired - 40);
+        c.save();
+        c.fillStyle = `rgba(240,150,104,${0.85 * beam})`; c.fillRect(x - 4.5, 40, 9, top + depth * fired - 40);
         c.fillStyle = `rgba(255,255,255,${beam})`; c.fillRect(x - 1.4, 40, 2.8, top + depth * fired - 40);
         c.restore();
         halo(c, x, top, 36, '255,224,190', beam);
@@ -579,7 +566,7 @@ export const SkinAtlas = (() => {
       if (shown > 0) {
         const y = lerp(lerp(90, bottom, down), 120, up);
         c.save(); c.globalAlpha *= shown;
-        const q2 = c.createLinearGradient(x, 0, x + w, 0); q2.addColorStop(0, 'rgba(120,98,106,.92)'); q2.addColorStop(0.35, 'rgba(255,250,250,.5)'); q2.addColorStop(1, 'rgba(120,98,106,.92)');
+        const q2 = '#a08a92';
         c.strokeStyle = q2; c.lineWidth = 7; c.beginPath(); c.moveTo(x - 4, y - 330); c.lineTo(x - 4, y); c.moveTo(x + w + 4, y - 330); c.lineTo(x + w + 4, y); c.stroke();
         c.fillStyle = q2; c.globalAlpha *= 0.34; c.fillRect(x - 4, y - 330, w + 8, 330); c.globalAlpha /= 0.34;
         rrect(c, x - 14, y - 398, w + 28, 72, 12); c.fillStyle = '#651d32'; c.fill();

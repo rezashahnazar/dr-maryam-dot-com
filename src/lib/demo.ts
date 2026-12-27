@@ -166,5 +166,6 @@ export async function demoDb(): Promise<Db> {
     await q("insert into clinic.expenses (office, day, kind, label, toman, staff_id) values ($1, $2, $3, $4, $5, $6)", [office, addDays(now, -days), kind, label, toman, doctor.id]);
   for (const day of kPast.slice(1, 10)) await q("insert into clinic.closes (office, day, expected, counted, staff_id) select 'karaj', $1, x, x, $2 from (select jsonb_build_object('pos', coalesce(sum(toman) filter (where method = 'pos'), 0), 'card', coalesce(sum(toman) filter (where method = 'card'), 0), 'cash', coalesce(sum(toman) filter (where method = 'cash'), 0)) as x from clinic.payments where office = 'karaj' and day = $1) t", [day, assistant.id]);
   for (const day of tPast) await q("insert into clinic.closes (office, day, expected, counted, staff_id) values ('tehran', $1, '{\"pos\":0,\"card\":0,\"cash\":0}', '{\"pos\":0,\"card\":0,\"cash\":0}', $2)", [day, tehran.id]);
+  (globalThis as unknown as { clinicReady?: boolean }).clinicReady = true;
   return db;
 }

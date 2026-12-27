@@ -128,6 +128,9 @@ every screen works the same without it.
 | Messages | Topic and a ready answer | It can hand a message up to the doctor, never take one away. Warning signs follow `src/lib/warning.ts` |
 | A reel | Caption, slides and a page under `/read` | Medical claims and new numbers are listed, and each must be ticked before she can publish |
 
+On screen, everything a model prepared is peacock (`--ai`) with the sign of two discs; burgundy is what people decide. A
+filled value keeps the color until someone changes it, and the words it came from are underlined in what she said.
+
 Names and long numbers are taken out before anything is sent, only providers that keep nothing are used, no patient's
 photo is ever sent, and recordings are not stored. Parts that read a record need `CLINICAL_RECORDS=on`.
 

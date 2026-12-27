@@ -3,7 +3,7 @@ import { Said } from "./ui/client";
 import "./clinic.css";
 
 export const metadata: Metadata = { title: { absolute: "مطب دکتر مریم" }, robots: { index: false, follow: false }, manifest: "/clinic/manifest.webmanifest", referrer: "no-referrer" };
-export const viewport: Viewport = { themeColor: "#fbf8f6", colorScheme: "light", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#f0e6e3", colorScheme: "light", viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
 export default function ClinicLayout({ children }: { children: React.ReactNode }) {

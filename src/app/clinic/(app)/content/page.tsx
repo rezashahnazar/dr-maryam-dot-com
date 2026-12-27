@@ -24,7 +24,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
     return (
       <>
         <Top title={p.title || "بدون عنوان"} sub={state(p)}><a className="btn ghost" href="/clinic/content">همه</a>{p.published_at && p.slug && <a className="btn ghost" href={`/read/${p.slug}`} target="_blank" rel="noopener">دیدن در سایت</a>}</Top>
-        <PieceEdit key={p.id} doctor={s.role === "doctor"} origin={ORIGIN.replace("https://www.", "")} treatments={treatments.map((t) => [t.slug, t.name])} piece={{ id: p.id, said: p.said, title: p.title, caption: p.caption, slides: p.slides, body: p.body, doubts: p.doubts, slug: p.slug ?? "", treatment: p.treatment ?? "", published: Boolean(p.published_at) }} />
+        <PieceEdit key={p.id} doctor={s.role === "doctor"} origin={ORIGIN.replace("https://www.", "")} treatments={treatments.map((t) => [t.slug, t.name])} piece={{ id: p.id, said: p.said, title: p.title, caption: p.caption, slides: p.slides, body: p.body, doubts: p.doubts, slug: p.slug ?? "", treatment: p.treatment ?? "", published: Boolean(p.published_at), drafted: Boolean(p.body) && !p.published_at && +p.updated_at - +p.created_at < 1000 }} />
       </>
     );
   }

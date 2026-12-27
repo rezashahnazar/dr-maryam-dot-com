@@ -19,7 +19,7 @@ import type { Staff } from "./staff";
 import { stockTrouble } from "./stock";
 import { waiting } from "./visits";
 
-export type Item = { key: string; tone: "alarm" | "now" | "soon"; title: string; detail: string; href: string };
+export type Item = { key: string; tone: "alarm" | "now" | "soon"; title: string; detail: string; href: string; /** Found by the model in an old note. */ ai?: true };
 export const SHOWN = 7;
 
 /** Where this person is today: the office that is open, if it is one of theirs. */
@@ -37,7 +37,7 @@ const n = (x: number) => faDigits(x);
 export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> {
   const here = await placeNow(q, s, now), mine = here ? [here] : s.offices;
   const out: Item[] = [];
-  const add = (key: string, tone: Item["tone"], title: string, detail: string, href: string) => out.push({ key, tone, title, detail, href });
+  const add = (key: string, tone: Item["tone"], title: string, detail: string, href: string, ai?: true) => out.push({ key, tone, title, detail, href, ...(ai && { ai }) });
 
   if (clinicalOn() && s.role !== "admin") {
     const list = await unseen(q, s);
@@ -48,7 +48,7 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
   }
 
   // Something said in an old note, brought back on the day its patient comes.
-  if (clinicalOn() && s.role === "doctor") for (const l of (await looseOn(q, now, mine)).slice(0, 4)) add(`l${l.id}`, "now", `${l.name}${l.clock ? `، ساعت ${faDigits(l.clock)}` : ""}: «${faDigits(l.quote)}»`, `از یادداشت ${near(today(l.at), now)}. ${l.why}`, `/clinic/patients/${l.patient_id}`);
+  if (clinicalOn() && s.role === "doctor") for (const l of (await looseOn(q, now, mine)).slice(0, 4)) add(`l${l.id}`, "now", `${l.name}${l.clock ? `، ساعت ${faDigits(l.clock)}` : ""}: «${faDigits(l.quote)}»`, `از یادداشت ${near(today(l.at), now)}. ${l.why}`, `/clinic/patients/${l.patient_id}`, true);
   if (clinicalOn() && s.role !== "admin") {
     const quiet = await unanswered(q, mine, now);
     if (quiet.length) add("how", "soon", `${n(quiet.length)} احوال‌پرسی تلفنی`, quiet.slice(0, 3).map((x) => x.name).join("، "), "/clinic/returns");

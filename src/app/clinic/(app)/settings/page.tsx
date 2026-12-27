@@ -22,6 +22,7 @@ import { Act, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
 import { PairMaker } from "../../ui/gallery";
 import { Empty, Hidden, Panel, Phone, Top } from "../../ui/parts";
+import { AiMark } from "../../ui/mark";
 import { Trial } from "../../ui/trial";
 
 const did: Record<string, string> = {
@@ -176,8 +177,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     };
     return (
       <Panel title="چه کارهایی بکند" className="slim">
+        <div className="ai legend"><AiMark /><p>این نشان و این رنگ یعنی هوش مصنوعی آماده کرده و هنوز کار شما نیست. با ویرایش، ثبت یا امضای شما، رنگ برداشته می‌شود.</p></div>
         {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> و <bdi dir="ltr">AI_MODEL</bdi> را بگذارید. برای گفتن به‌جای نوشتن، <bdi dir="ltr">AI_VOICE_MODEL</bdi> هم لازم است. همه‌چیز بدون آن هم کار می‌کند.</p>}
-        <Act action={aiSwitches} className="stack" stay>
+        <Act action={aiSwitches} className="stack switches" stay>
           {(Object.keys(features) as Feature[]).map((f) => { const u = use.filter((x) => kindsOf[f].includes(x.kind)), n = u.reduce((a, x) => a + x.n, 0), k = u.reduce((a, x) => a + x.kept, 0); return <label key={f} className="switch"><input type="checkbox" name="on" value={f} defaultChecked={!off.includes(f)} /><span><b>{features[f]}</b><small>{why[f]}</small>{n > 0 && <small>۳۰ روز گذشته: {faDigits(n)} بار{k > 0 && `، ${faDigits(k)} بار پذیرفته شد`}</small>}</span></label>; })}
           <button className="btn" type="submit">ذخیره</button>
         </Act>
@@ -193,7 +195,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Panel title="سؤال‌های آخر" className="flush">
           {list.length ? <ul className="inbox">{list.map((x) => (
             <li key={x.id} className={x.kind === "warning" ? "warning" : ""}>
-              <div><b>{x.question}</b><small>{when(x.at)}، {x.stage === "staff" ? "آزمایش" : "بیمار"}، {kinds[x.kind]}</small></div>
+              <div><b>{x.question}</b><small>{when(x.at)}، {x.stage === "staff" ? "آزمایش" : "بیمار"}، {x.kind === "answer" && <AiMark />}{kinds[x.kind]}</small></div>
               <p>{x.answer}</p>
               <div className="do">{([["yes", "درست", true], ["no", "نادرست", false]] as const).map(([v, name, good]) => <Act key={v} action={guideMark}><Hidden id={x.id} good={v} /><button className={x.good === good ? "btn small" : "btn ghost small"} type="submit">{name}</button></Act>)}</div>
             </li>

@@ -154,7 +154,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
           {record && live && (
             <Panel title={`ویزیت ${live.day === now ? "امروز" : longDay(live.day)}`} className="visit-path">
               <ol className="path">
-                {(ai.brief || loose.length > 0) && <li><h3>مرور{ai.brief && <small>با هوش مصنوعی، از پرونده</small>}</h3><Before patient={id} on={ai.brief} auto={live.status === "arrived"} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></li>}
+                {(ai.brief || loose.length > 0) && <li><h3>مرور</h3><Before patient={id} on={ai.brief} auto={live.status === "arrived"} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></li>}
                 <li><h3>ثبت ویزیت</h3><During patient={id} visit={live.id} on={ai.visit} voice={ai.visit && voiceOn()} sample={demo() ? VISIT_SAID : undefined} /><h4>درمان انجام‌شده</h4>{form}</li>
                 <li><h3>برنامه‌ی بیمار</h3><After key={plan?.id} patient={id} visit={live.id} on={ai.plan} now={plan && today(plan.signed_at) === now ? plan.body : ""} /></li>
               </ol>
