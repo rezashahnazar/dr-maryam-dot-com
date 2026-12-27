@@ -5,7 +5,7 @@
 .desk>nav{display:flex;gap:4px;padding:4px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);width:max-content;max-width:100%}
 .desk>nav a{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;white-space:nowrap;font-weight:500}
 .desk>nav a[aria-current]{background:var(--wine);color:var(--paper)}
-.desk>nav b{min-width:22px;padding:0 6px;border-radius:99px;background:var(--blush);color:var(--wine);text-align:center;font-size:12px}
+.desk>nav b{min-width:22px;padding:0 6px;border-radius:99px;background:var(--blush);color:var(--wine);text-align:center;font-size:13px}
 .desk .flash{margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--blush)}
 .desk .add{margin-top:16px;border-block:1px solid var(--line)}
 .desk .add>summary{min-height:52px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--wine)}
@@ -13,7 +13,7 @@
 .desk .add form{display:grid;gap:10px;align-content:start}
 .desk .add h2{font-size:28px;color:var(--wine)}
 .desk label{display:grid;gap:4px}
-.desk label>span{font-size:12px;color:var(--soft)}
+.desk label>span{font-size:13px;color:var(--soft)}
 .desk .add input,.desk .add select,.desk input[type=time]{height:44px;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);padding:0 12px;font-size:16px;min-width:0}
 .desk main section{margin-top:32px}
 .desk main h2{font-size:30px;color:var(--wine);padding-bottom:6px;border-bottom:1px solid var(--line)}
