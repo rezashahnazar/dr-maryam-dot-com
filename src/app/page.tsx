@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { preload } from "react-dom";
-import heroTall from "@/assets/img/hero-tall.webp";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { Hero } from "@/components/Hero";
 import { HomeEffects } from "@/components/HomeEffects";
 import { JsonLd } from "@/components/JsonLd";
 import { Treatments } from "@/components/Treatments";
@@ -20,7 +19,6 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function Home() {
-  preload(heroTall.src, { as: "image", fetchPriority: "high" });
   const questions = faq(bookingOpen());
   const prices = readPrices();
 
@@ -30,28 +28,7 @@ export default function Home() {
       <a className="skip" href="#treatments">رفتن به محتوا</a>
       <Header home />
       <main id="top">
-        <section className="hero wrap" aria-labelledby="name">
-          <div>
-            <h1 id="name">{doctor.name}</h1>
-            <p className="lead">{doctor.specialty}.<br />دانش‌آموخته‌ی {doctor.school}.</p>
-            <div className="acts">
-              <a className="btn" href="/book" data-book="">رزرو نوبت</a>
-              <a className="link" href="#treatments">درمان‌ها</a>
-            </div>
-            <ul className="hero-offices">
-              {officeIds.map((id) => (
-                <li key={id}>
-                  <span>مطب {offices[id].name}</span>
-                  <b>{offices[id].daysText}</b>
-                  <a href={`tel:${offices[id].tel}`}><bdi dir="ltr">{offices[id].phone}</bdi></a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="hero-media">
-            <img src={heroTall.src} width={heroTall.width} height={heroTall.height} alt="" fetchPriority="high" />
-          </div>
-        </section>
+        <Hero />
 
         <section className="approach wrap" aria-labelledby="ah">
           <h2 id="ah">اول معاینه، بعد تصمیم.</h2>

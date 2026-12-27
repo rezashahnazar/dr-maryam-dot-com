@@ -3,20 +3,25 @@
 import { useEffect, useRef } from "react";
 import { useMoving } from "@/client/motion";
 import { Liquid } from "@/client/liquid.js";
+import { today, weekdayOf } from "@/lib/days";
 
 type Water = ReturnType<typeof Liquid>;
 
-/** The home page's one living photograph. */
+/* Positions are in the photograph's own pixels: the two gel discs, where drops ripple, and where the loose drop rests. */
+const WIDE = { discs: [[546, 688, 397], [915, 683, 401]], k: 0.99, drops: [[727, 784], [1051, 799], [1073, 890], [641, 572]], lens: [1268, 1005, 116] };
+const TALL = { discs: [[366, 508, 268], [615, 505, 271]], k: 0.67, drops: [[488, 573], [707, 583], [722, 645], [430, 430]], lens: [838, 752, 74] };
+
+/** The home page's one living photograph, and today's place in the week. */
 export function HomeEffects() {
   const moving = useMoving();
   const water = useRef<Water | null>(null);
 
   useEffect(() => {
-    const host = document.querySelector<HTMLElement>(".hero-media")!;
-    const hero = Liquid(host.querySelector("img")!, {
-      host,
-      spec: () => ({ discs: [[366, 508, 268], [615, 505, 271]], k: 0.67, drops: [[488, 573], [707, 583], [722, 645], [430, 430]] }),
-    });
+    document.querySelector(`.week li[data-day="${weekdayOf(today())}"]`)?.classList.add("today");
+
+    const img = document.querySelector<HTMLImageElement>(".hero .photo img")!;
+    const host = img.closest<HTMLElement>(".hero")!;
+    const hero = Liquid(img, { host, spec: () => (img.naturalWidth > img.naturalHeight ? WIDE : TALL) });
     water.current = hero;
     const seen = new IntersectionObserver(([e]) => hero?.see(e!.isIntersecting));
     seen.observe(host);
