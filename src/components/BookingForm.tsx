@@ -142,6 +142,7 @@ export function BookingForm({ offers: first, office: start = "karaj", error = ""
       <input className="text ltr" id={`${id}-mobile`} name="mobile" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required maxLength={20} />
       <label className="field" htmlFor={`${id}-email`}>ایمیل، برای تأیید و یادآوری (اختیاری)</label>
       <input className="text ltr" id={`${id}-email`} name="email" type="email" inputMode="email" autoComplete="email" dir="ltr" maxLength={120} />
+      {ready && times && <label className="tick"><input type="checkbox" name="sooner" value="1" /><span>اگر وقت زودتری خالی شد، خبرم کنید</span></label>}
       {/* People never see this box. Programs that fill every box give themselves away. */}
       <div className="hp" aria-hidden="true">
         <label htmlFor={`${id}-website`}>website</label>

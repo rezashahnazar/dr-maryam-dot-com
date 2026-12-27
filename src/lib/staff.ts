@@ -111,7 +111,7 @@ export async function join(db: Db, token: string, password: string) {
   return transaction(db, async (c) => {
     const row = await one<{ id: string }>(c, "update clinic.staff set password = $2, invite_hash = null, invite_until = null where invite_hash = $1 and invite_until > now() and active returning id", [sha(token), hash]);
     if (!row) throw new Refused("این لینک دیگر معتبر نیست. یک لینک تازه بخواهید.");
-    await c.query("delete from clinic.sessions where staff_id = $1", [row.id]);
+    for (const t of ["sessions", "passkeys"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [row.id]);
     await log(c, row.id, "staff.join");
     return openSession(c, row.id);
   });
@@ -121,7 +121,8 @@ export async function setActive(db: Db, by: Staff, id: string, active: boolean) 
   await transaction(db, async (c) => {
     const row = await one<{ name: string }>(c, "update clinic.staff set active = $2 where id = $1 and (role <> 'doctor' or $3) returning name", [id, active, by.role === "doctor"]);
     if (!row) throw new Refused("حساب پزشک را فقط پزشک تغییر می‌دهد.");
-    if (!active) await c.query("delete from clinic.sessions where staff_id = $1", [id]);
+    // A closed account loses its devices too, so opening it again does not let a lost phone back in.
+    if (!active) for (const t of ["sessions", "passkeys"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [id]);
     await log(c, by.id, active ? "staff.on" : "staff.off", { detail: { who: row.name } });
   });
 }

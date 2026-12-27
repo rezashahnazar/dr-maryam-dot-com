@@ -1,11 +1,14 @@
 /**
- * Messages that arrive by themselves from Instagram, Telegram and Bale, and replies that go back the same way.
- * A message that describes a warning sign is answered at once with the fixed words, and goes to the doctor.
+ * Messages that arrive by themselves from Instagram, WhatsApp, Telegram and Bale, and replies that go back the same way.
+ * A message that describes a warning sign is answered at once with the fixed words, and goes to the doctor. Where the
+ * doctor has opened the guide on a channel, a general question the site already answers is answered from there.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { doctorOnly } from "./access";
 import { sortMessage } from "./ai";
 import { one, type Db, type Q } from "./db";
+import { faDigits } from "./days";
+import { askGuide, guideOn } from "./guide";
 import { flush, tellDoctor } from "./mail";
 import { clinicalOn, demo } from "./mode";
 import { ORIGIN } from "./origin";
@@ -13,26 +16,31 @@ import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
 import { alarmIn, alarmText } from "./warning";
 
-export type Direct = "instagram" | "telegram" | "bale";
-export const isDirect = (c: string): c is Direct => c === "instagram" || c === "telegram" || c === "bale";
+export const directs = ["instagram", "whatsapp", "telegram", "bale"] as const;
+export type Direct = (typeof directs)[number];
+type Meta = "instagram" | "whatsapp";
+const isMetaChannel = (c: Direct): c is Meta => c === "instagram" || c === "whatsapp";
+export const isDirect = (c: string): c is Direct => (directs as readonly string[]).includes(c);
 const env = {
   telegram: () => ({ token: process.env.TELEGRAM_BOT_TOKEN, api: process.env.TELEGRAM_API || "https://api.telegram.org" }),
   bale: () => ({ token: process.env.BALE_BOT_TOKEN, api: process.env.BALE_API || "https://tapi.bale.ai" }),
 };
 const graph = () => process.env.INSTAGRAM_API || "https://graph.instagram.com/v24.0";
-export const connected = (c: Direct) => (c === "instagram" ? Boolean(process.env.INSTAGRAM_TOKEN && process.env.INSTAGRAM_APP_SECRET) : Boolean(env[c]().token));
+const whatsapp = () => process.env.WHATSAPP_API || "https://graph.facebook.com/v24.0";
+const secretOf = (c: Meta) => (c === "instagram" ? process.env.INSTAGRAM_APP_SECRET : process.env.WHATSAPP_APP_SECRET);
+export const connected = (c: Direct) => (c === "instagram" ? Boolean(process.env.INSTAGRAM_TOKEN && secretOf(c)) : c === "whatsapp" ? Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_ACCOUNT_ID && secretOf(c)) : Boolean(env[c]().token));
 
 /* who is calling */
 const mac = (key: string, what: string) => createHmac("sha256", key).update(what).digest("hex");
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 /** The last part of the address each messenger calls. Nobody can guess it without the bot's own token. */
 export const hookKey = (c: "telegram" | "bale") => mac(env[c]().token ?? "", "clinic-hook").slice(0, 40);
-export const hookUrl = (c: Direct) => `${ORIGIN}/api/inbox/${c}${c === "instagram" ? "" : `/${hookKey(c)}`}`;
+export const hookUrl = (c: Direct) => `${ORIGIN}/api/inbox/${c}${isMetaChannel(c) ? "" : `/${hookKey(c)}`}`;
 /** What to type as "Verify token" in Meta's settings. */
-export const verifyToken = () => mac(process.env.INSTAGRAM_APP_SECRET ?? "", "clinic-verify").slice(0, 32);
-export const isVerify = (given: string | null) => connected("instagram") && same(given ?? "", verifyToken());
+export const verifyToken = (c: Meta = "instagram") => mac(secretOf(c) ?? "", "clinic-verify").slice(0, 32);
+export const isVerify = (c: Meta, given: string | null) => connected(c) && same(given ?? "", verifyToken(c));
 export const isHook = (c: "telegram" | "bale", given: string) => connected(c) && same(given, hookKey(c));
-export const isMeta = (raw: string, signature: string | null) => connected("instagram") && same(signature ?? "", `sha256=${mac(process.env.INSTAGRAM_APP_SECRET!, raw)}`);
+export const isMeta = (c: Meta, raw: string, signature: string | null) => connected(c) && same(signature ?? "", `sha256=${mac(secretOf(c)!, raw)}`);
 
 /* Instagram's token lasts sixty days. The daily run renews it, and the new one is kept in the database. */
 type Kept = { token: string; from: string; at: string };
@@ -68,7 +76,9 @@ export async function sendTo(q: Q, c: Direct, thread: string, text: string): Pro
   if (!connected(c)) return "not connected";
   // Instagram takes a thousand bytes at a time, the others four thousand characters.
   for (const part of split(text, c === "instagram" ? 450 : 4000)) {
-    const why = c === "instagram" ? await post(`${graph()}/me/messages`, { recipient: { id: thread }, message: { text: part } }, await igToken(q)) : await post(`${env[c]().api}/bot${env[c]().token}/sendMessage`, { chat_id: thread, text: part });
+    const why = c === "instagram" ? await post(`${graph()}/me/messages`, { recipient: { id: thread }, message: { text: part } }, await igToken(q))
+      : c === "whatsapp" ? await post(`${whatsapp()}/${process.env.WHATSAPP_PHONE_ID}/messages`, { messaging_product: "whatsapp", to: thread, type: "text", text: { body: part } }, process.env.WHATSAPP_TOKEN)
+      : await post(`${env[c]().api}/bot${env[c]().token}/sendMessage`, { chat_id: thread, text: part });
     if (why) return why;
   }
   return null;
@@ -99,7 +109,21 @@ export async function receive(db: Db, c: Direct, m: Incoming) {
     if (!told && !(await sendTo(db, c, m.thread, alarmText(alarm)))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
     await tellDoctor(db);
     await flush(db);
-  } else await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
+  } else if (!(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
+  return true;
+}
+/** Answers one person at most this often in a day. After that, someone from the office does. */
+const AUTO_A_DAY = 3;
+const TO_PERSON = `پاسخ خودکار، از روی سایت. اگر جوابتان نبود، همین‌جا بنویسید «دستیار» تا از مطب جواب بگیرید.`;
+/** True when the guide answered. Someone already waiting for a person, or asking for one, is never answered by it. */
+async function guided(db: Db, c: Direct, m: Incoming, id: string) {
+  if (m.text.trim().length < 6 || /دستیار|منشی|با (?:خود )?(?:دکتر|پزشک|مطب)|آدم|انسان|تلفنی/.test(m.text) || !(await guideOn(db, c))) return false;
+  const before = await one<{ open: number; auto: number }>(db, "select count(*) filter (where status = 'open' and id <> $3)::int as open, count(*) filter (where auto and created_at > now() - interval '1 day')::int as auto from clinic.messages where channel = $1 and thread = $2", [c, m.thread, id]);
+  if (before!.open || before!.auto >= AUTO_A_DAY) return false;
+  const a = await askGuide(db, "patients", m.text).catch(() => null);
+  if (a?.kind !== "answer" || !a.page) return false;
+  if (await sendTo(db, c, m.thread, `${a.text}\n\n${a.page.title}: ${ORIGIN}${a.page.href}\n\n${TO_PERSON}`)) return false;
+  await db.query("update clinic.messages set status = 'done', auto = true, reply = $2, delivered_at = now(), closed_at = now() where id = $1", [id, clinicalOn() ? a.text : "پاسخ فرستاده شد."]);
   return true;
 }
 type BotUpdate = { message?: { message_id: number; chat?: { id: number | string; type?: string }; from?: { first_name?: string; last_name?: string; username?: string; is_bot?: boolean }; text?: string; caption?: string } };
@@ -119,8 +143,9 @@ export async function fromInstagram(db: Db, e: MetaEvent) {
     if (!m?.mid || !x.sender?.id) continue;
     if (m.is_deleted) { await db.query("update clinic.messages set body = 'فرستنده این پیام را پاک کرد.' where channel = 'instagram' and external_id = $1", [m.mid]); continue; }
     if (m.is_echo) {
-      // Someone answered from the phone. The task closes here too. The guide's own fixed answer does not count.
-      if (x.recipient?.id && m.text && !/^با این علامت|^متأسفم که/.test(m.text)) await db.query("update clinic.messages set status = 'done', closed_at = now(), reply = coalesce(reply, 'در خود اینستاگرام پاسخ داده شد.') where channel = 'instagram' and thread = $1 and status = 'open'", [x.recipient.id]);
+      // Someone answered from the phone. The task closes here too. What the guide itself has just said does not count.
+      const own = x.recipient?.id && (await one(db, "select 1 from clinic.messages where channel = 'instagram' and thread = $1 and auto and delivered_at > now() - interval '3 minutes' limit 1", [x.recipient.id]));
+      if (x.recipient?.id && !own && m.text && !/^با این علامت|^متأسفم که/.test(m.text)) await db.query("update clinic.messages set status = 'done', closed_at = now(), reply = coalesce(reply, 'در خود اینستاگرام پاسخ داده شد.') where channel = 'instagram' and thread = $1 and status = 'open'", [x.recipient.id]);
       continue;
     }
     if (!m.text && !m.attachments?.length) continue;
@@ -135,12 +160,42 @@ async function nameOf(db: Db, id: string) {
   return p?.username ? `${p.name ? `${p.name}، ` : ""}${p.username}@` : p?.name ?? "ناشناس";
 }
 
+type WhatsappEvent = { object?: string; entry?: { changes?: { field?: string; value?: { metadata?: { phone_number_id?: string }; contacts?: { wa_id?: string; profile?: { name?: string } }[]; messages?: { id?: string; from?: string; type?: string; text?: { body?: string }; button?: { text?: string }; image?: { caption?: string }; video?: { caption?: string } }[] } }[] }[] };
+export async function fromWhatsapp(db: Db, e: WhatsappEvent) {
+  if (e.object !== "whatsapp_business_account") return;
+  for (const v of (e.entry ?? []).flatMap((n) => n.changes ?? []).map((x) => x.value)) {
+    if (!v?.messages || (v.metadata?.phone_number_id && v.metadata.phone_number_id !== process.env.WHATSAPP_PHONE_ID)) continue;
+    for (const m of v.messages) {
+      // Reactions and notices about the number itself ask for nothing.
+      if (!m.id || !m.from || m.type === "reaction" || m.type === "system" || m.type === "unsupported") continue;
+      const name = v.contacts?.find((x) => x.wa_id === m.from)?.profile?.name;
+      await receive(db, "whatsapp", { id: m.id, thread: m.from, who: name || faDigits(m.from), text: m.text?.body ?? m.button?.text ?? m.image?.caption ?? m.video?.caption ?? "" });
+    }
+  }
+}
+
+/* her own channels */
+export type Channels = Partial<Record<"telegram" | "bale", string>>;
+export const channelsOf = async (q: Q): Promise<Channels> => (await one<{ value: Channels }>(q, "select value from clinic.settings where key = 'channels'"))?.value ?? {};
+export async function saveChannels(db: Db, s: Staff, next: Record<string, string>) {
+  if (s.role === "assistant") doctorOnly(s);
+  const out: Channels = {};
+  for (const c of ["telegram", "bale"] as const) {
+    const raw = (next[c] ?? "").trim().replace(/^https?:\/\/(?:t\.me|ble\.ir)\//, "").replace(/^@?/, "@");
+    if (raw === "@") continue;
+    if (!/^@[A-Za-z][A-Za-z0-9_]{3,40}$/.test(raw)) throw new Refused("نشانی کانال را مثل ‎@channel بنویسید.");
+    out[c] = raw;
+  }
+  await db.query("insert into clinic.settings (key, value) values ('channels', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(out)]);
+}
+
 /* connecting */
 export async function connect(db: Db, s: Staff, c: string) {
   if (s.role === "assistant") doctorOnly(s);
   if (!isDirect(c) || !connected(c)) throw new Refused("اول توکن را در تنظیمات ورسل بگذارید و دوباره منتشر کنید.");
   const why = c === "instagram"
     ? await post(`${graph()}/me/subscribed_apps`, { subscribed_fields: "messages" }, await igToken(db))
+    : c === "whatsapp" ? await post(`${whatsapp()}/${process.env.WHATSAPP_ACCOUNT_ID}/subscribed_apps`, {}, process.env.WHATSAPP_TOKEN)
     : await post(`${env[c]().api}/bot${env[c]().token}/setWebhook`, { url: hookUrl(c), ...(c === "telegram" ? { allowed_updates: ["message"] } : {}) });
   if (why) throw new Refused(`وصل نشد: ${why.slice(0, 160)}`);
   await db.query("insert into clinic.settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value, at = now()", [`hook.${c}`, JSON.stringify({ url: hookUrl(c) })]);

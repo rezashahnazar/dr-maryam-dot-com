@@ -589,3 +589,16 @@ form[data-busy]{cursor:progress}
   .said{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){.cl *{animation:none!important;transition:none!important}}
+
+/* reading a box: a square to aim with */
+.camera .view.scan i{position:absolute;inset:0;margin:auto;width:min(62%,280px);aspect-ratio:1;border-radius:22px;box-shadow:0 0 0 100vmax rgba(26,15,18,.55);pointer-events:none}
+.camera .view.scan p{z-index:1}
+/* what a model got wrong in its test */
+.marks{display:grid;gap:8px;max-height:min(60vh,520px);overflow-y:auto}
+.marks li{padding:11px 15px;border-radius:14px;background:var(--fill)}
+.marks small{display:block;color:var(--soft)}
+.marks b{font-weight:600}
+.marks p{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.marks .grave{background:var(--press)}
+.marks .grave small{color:var(--red)}
+.early li>span{flex:1;min-width:0}

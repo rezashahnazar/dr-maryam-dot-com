@@ -7,6 +7,7 @@ import { login } from "../actions";
 import { me } from "../session";
 import { Act } from "../ui/client";
 import { Door } from "../ui/door";
+import { PasskeyEnter } from "../ui/passkey";
 
 export default async function Login() {
   if (await me()) redirect("/clinic");
@@ -23,6 +24,7 @@ export default async function Login() {
         <label className="f"><span>رمز</span><input name="password" type="password" dir="ltr" required autoComplete="current-password" /></label>
         <button className="btn wide" type="submit">ورود</button>
       </Act>
+      <PasskeyEnter />
     </Door>
   );
 }

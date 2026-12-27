@@ -12,6 +12,7 @@ import { faDigits, today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import { clinicalOn } from "./mode";
 import { aiOn, complete, mayTellPatient, modelName, objectIn, onlyNumbersFrom } from "./model";
+import { lastPass } from "./exam-gate";
 import { sitePieces } from "./pieces";
 import { currentPrices } from "./pricebook";
 import { faDate, priced } from "./prices";
@@ -22,6 +23,9 @@ import { log, type Staff } from "./staff";
 import { alarmIn, alarmText } from "./warning";
 
 export type Stage = "off" | "staff" | "patients";
+/** Messengers where the guide may answer by itself. Only while patients may use it at all. */
+export const guideChannels = async (q: Q) => (await one<{ value: { channels?: string[] } }>(q, "select value from clinic.settings where key = 'guide'"))?.value.channels ?? [];
+export const guideOn = async (q: Q, channel: string) => (await stageOf(q)) === "patients" && (await guideChannels(q)).includes(channel);
 /** Answers that must have been marked right, among the latest ones marked, before patients see the guide. */
 export const TRIAL = { right: 20, of: 22 };
 export async function stageOf(q: Q): Promise<Stage> {
@@ -32,16 +36,17 @@ export async function trial(q: Q) {
   const r = (await one<{ good: number; all: number }>(q, "select count(*) filter (where good)::int as good, count(*)::int as all from (select good from clinic.guide where good is not null and model = $1 order by at desc limit $2) x", [modelName(), TRIAL.of]))!;
   return { ...r, ready: r.good >= TRIAL.right };
 }
-export async function setStage(db: Db, s: Staff, to: string) {
+export async function setStage(db: Db, s: Staff, to: string, channels: readonly string[] = []) {
   doctorOnly(s);
   if (to !== "off" && to !== "staff" && to !== "patients") throw new Refused("یکی را انتخاب کنید.");
   if (to !== "off" && !aiOn()) throw new Refused("اول کلید را در تنظیمات ورسل بگذارید.");
+  if (to === "patients" && !(await lastPass(db))) throw new Refused("اول مدل باید در آزمون قبول شود: تنظیمات، هوش مصنوعی، آزمون مدل.");
   if (to === "patients" && !(await trial(db)).ready) throw new Refused(`اول باید از ${faDigits(TRIAL.of)} پاسخ آخر، دست‌کم ${faDigits(TRIAL.right)} پاسخ را درست زده باشید.`);
-  await db.query("insert into clinic.settings (key, value) values ('guide', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ stage: to })]);
-  await log(db, s.id, "guide.stage", { detail: { stage: to } });
+  await db.query("insert into clinic.settings (key, value) values ('guide', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ stage: to, channels: to === "patients" ? channels : [] })]);
+  await log(db, s.id, "guide.stage", { detail: { stage: to, channels } });
 }
 
-type Page = { id: string; title: string; href: string; text: string };
+export type Page = { id: string; title: string; href: string; text: string };
 /** Only what is already published. Nothing about any patient is ever here. */
 export async function approvedPages(): Promise<Page[]> {
   const [prices, hours, pieces] = await Promise.all([currentPrices(), publicHours(), sitePieces()]);
@@ -69,7 +74,7 @@ export function check(raw: string | null, pages: readonly Page[]): { page: Page;
   return onlyNumbersFrom(text, `${page.title} ${page.text}`) ? { page, text } : null;
 }
 
-const model = (question: string, pages: readonly Page[]) => complete("guide", `${RULES}\n\n<pages>\n${pages.map((p) => `[${p.id}] ${p.title}: ${p.text}`).join("\n")}\n</pages>`, `<question>\n${question}\n</question>`, { max: 400, wait: 20_000 });
+export const askPages = (question: string, pages: readonly Page[]) => complete("guide", `${RULES}\n\n<pages>\n${pages.map((p) => `[${p.id}] ${p.title}: ${p.text}`).join("\n")}\n</pages>`, `<question>\n${question}\n</question>`, { max: 400, wait: 20_000 });
 
 export type Answer = { kind: "warning" | "answer" | "person"; text: string; page?: { title: string; href: string }; id?: string };
 export const personText = `این را باید از مطب بپرسید: کرج ${offices.karaj.phone}، تهران ${offices.tehran.phone}.`;
@@ -80,7 +85,7 @@ export async function askGuide(db: Db, stage: "staff" | "patients", raw: string)
   let out: Answer, page: string | null = null;
   if (alarm) out = { kind: "warning", text: alarmText(alarm) };
   else {
-    const clean = anonymous(question), pages = await approvedPages(), good = check(await model(clean, pages), pages);
+    const clean = anonymous(question), pages = await approvedPages(), good = check(await askPages(clean, pages), pages);
     out = good ? { kind: "answer", text: faDigits(good.text).replace(/(?<=[۰-۹]),(?=[۰-۹])/g, "٬"), page: { title: good.page.title, href: good.page.href } } : { kind: "person", text: personText };
     page = good?.page.id ?? null;
   }

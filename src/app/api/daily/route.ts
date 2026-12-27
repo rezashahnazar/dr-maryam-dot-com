@@ -4,6 +4,7 @@ import { hasDb, pool } from "@/lib/db";
 import { sendFollowups } from "@/lib/followups";
 import { renewInstagram } from "@/lib/inbound";
 import { digest, flush } from "@/lib/mail";
+import { askReviews } from "@/lib/reviews";
 
 export const maxDuration = 300;
 
@@ -16,9 +17,11 @@ export async function GET() {
   const db = pool();
   await renewInstagram(db);
   await sendFollowups(db);
+  await askReviews(db);
   await digest(db);
   const out = await flush(db);
   await db.query("delete from clinic.attempts where at < now() - interval '1 day'");
+  await db.query("delete from clinic.challenges where until < now()");
   await db.query("delete from clinic.outbox where created_at < now() - interval '120 days'");
   // Reading records ahead takes longer than the answer has to.
   after(() => readAhead(db).then(() => {}, (e: Error) => console.error("Records were not read ahead", e.message)));

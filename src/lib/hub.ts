@@ -36,7 +36,7 @@ export const synced: readonly Table[] = [
   { name: "messages", key: id, veil: { body: "متن در رایانه‌ی مطب است.", reply: null, hint: null } },
   { name: "passes", key: id, clinical: true }, { name: "checkins", key: id, clinical: true }, { name: "intakes", key: id, clinical: true },
   { name: "loose_ends", key: id, clinical: true }, { name: "plans", key: id, clinical: true }, { name: "followups", key: id, clinical: true }, { name: "pieces", key: id },
-  { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } },
+  { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } }, { name: "waitlist", key: id }, { name: "freed", key: id },
 ];
 const tableOf = (name: string) => synced.find((t) => t.name === name);
 /** Written once and only ever crossed out, so the crossed-out copy is always the newer one. */

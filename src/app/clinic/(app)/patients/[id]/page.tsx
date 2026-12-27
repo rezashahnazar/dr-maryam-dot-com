@@ -22,7 +22,7 @@ import { VISIT_SAID } from "@/lib/samples";
 import { logOpen } from "@/lib/staff";
 import { batches } from "@/lib/stock";
 import { statusName, visitsOf, type Visit } from "@/lib/visits";
-import { charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, planEnd, reason, returnAdd, returnClose, seen, step, treatVoid } from "../../../actions";
+import { charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
 import { need } from "../../../session";
 import { Act, Sheet, Toman } from "../../../ui/client";
 import { After, Before, During } from "../../../ui/desk";
@@ -155,7 +155,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
             <Panel title={`ویزیت ${live.day === now ? "امروز" : longDay(live.day)}`} className="visit-path">
               <ol className="path">
                 {(ai.brief || loose.length > 0) && <li><h3>مرور</h3><Before patient={id} on={ai.brief} auto={live.status === "arrived"} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></li>}
-                <li><h3>ثبت ویزیت</h3><During patient={id} visit={live.id} on={ai.visit} voice={ai.visit && voiceOn()} sample={demo() ? VISIT_SAID : undefined} /><h4>درمان انجام‌شده</h4>{form}</li>
+                <li><h3>ثبت ویزیت</h3><During patient={id} visit={live.id} on={ai.visit} voice={ai.visit && voiceOn()} sample={demo() ? VISIT_SAID : undefined} /><h4>درمان انجام‌شده</h4>{form}<details className="more wide"><summary>کد رهگیری نسخه‌ی الکترونیک</summary><Act action={rxAdd} className="set"><Hidden patient={id} visit={live.id} /><input name="code" dir="ltr" inputMode="numeric" required maxLength={30} autoComplete="off" aria-label="کد رهگیری نسخه" /><button className="btn ghost small" type="submit">ثبت</button></Act></details></li>
                 <li><h3>برنامه‌ی بیمار</h3><After key={plan?.id} patient={id} visit={live.id} on={ai.plan} now={plan && today(plan.signed_at) === now ? plan.body : ""} /></li>
               </ol>
               {demo() && <p className="hint">در نسخه‌ی نمایشی، متن‌های هوش مصنوعی از پیش نوشته شده‌اند.</p>}

@@ -7,7 +7,7 @@ import { many, one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
 import { published, publish, withdraw } from "@/lib/gallery";
 import { approvedPages, askGuide, check, mark, setStage, stageOf, trial, TRIAL } from "@/lib/guide";
-import { signPlan } from "@/lib/ai";
+import { signPlan, VERSION } from "@/lib/ai";
 import { followupAnswered } from "@/lib/followups";
 import { newPiece } from "@/lib/pieces";
 import { apply, changes, conflicts, cursor, epoch, hubBy, makeHub, version } from "@/lib/hub";
@@ -167,9 +167,9 @@ describe("messages that arrive by themselves", () => {
 
   it("knows who is calling", () => {
     const raw = '{"object":"instagram"}';
-    expect(isMeta(raw, `sha256=${createHmac("sha256", "meta").update(raw).digest("hex")}`)).toBe(true);
-    expect(isMeta(`${raw} `, `sha256=${createHmac("sha256", "meta").update(raw).digest("hex")}`)).toBe(false);
-    expect(isMeta(raw, null)).toBe(false);
+    expect(isMeta("instagram", raw, `sha256=${createHmac("sha256", "meta").update(raw).digest("hex")}`)).toBe(true);
+    expect(isMeta("instagram", `${raw} `, `sha256=${createHmac("sha256", "meta").update(raw).digest("hex")}`)).toBe(false);
+    expect(isMeta("instagram", raw, null)).toBe(false);
     expect(isHook("telegram", hookKey("telegram"))).toBe(true);
     expect(isHook("telegram", hookKey("bale"))).toBe(false);
     delete process.env.TELEGRAM_BOT_TOKEN;
@@ -260,6 +260,11 @@ describe("the guide", () => {
     says({ kind: "answer", page: "office-karaj", text: "مطب کرج شنبه باز است." });
     for (let i = 0; i < TRIAL.of; i++) await mark(db, doctor, (await askGuide(db, "staff", `سؤال ${i}`)).id!, i > 1);
     expect(await trial(db)).toMatchObject({ ready: true });
+    // Right answers are not enough: the model has to have passed the test with the instructions in use.
+    await refused(setStage(db, doctor, "patients"));
+    await db.query("insert into clinic.exams (model, version, passed, sheet) values ('test/model', 'old', true, '{}'), ('test/model', $1, false, '{}')", [VERSION]);
+    await refused(setStage(db, doctor, "patients"));
+    await db.query("insert into clinic.exams (model, version, passed, sheet, at) values ('test/model', $1, true, '{}', now() + interval '1 second')", [VERSION]);
     await setStage(db, doctor, "patients");
     expect(await stageOf(db)).toBe("patients");
     // Another model has to earn it again.

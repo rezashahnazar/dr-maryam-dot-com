@@ -23,6 +23,9 @@ const csp = [
   "form-action 'self'",
 ].join("; ");
 
+/** The box reader in the clinic app is WebAssembly. No public page may run any. */
+const clinicCsp = csp.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -49,10 +52,11 @@ const config: NextConfig = {
       has: [{ type: "host", value: "(?<vercel>.*)\\.vercel\\.app" }],
       headers: [{ key: "X-Robots-Tag", value: "noindex" }],
     },
+    { source: "/clinic/:path*", headers: [{ key: "Content-Security-Policy", value: clinicCsp }] },
     // The offline worker looks after /clinic itself, one level above its own file.
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     {
-      source: "/:private(clinic|my|how|visit)/:path*",
+      source: "/:private(clinic|my|how|visit|sooner)/:path*",
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Cache-Control", value: "private, no-store" },

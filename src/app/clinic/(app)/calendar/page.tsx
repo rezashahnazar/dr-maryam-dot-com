@@ -1,12 +1,14 @@
 import { officeOn, offices } from "@/content/practice";
 import { sees } from "@/lib/access";
-import { addDays, dayName, dayDate, faDigits, longDay, monthName, today, weekdayOf } from "@/lib/days";
+import { addDays, dayName, dayDate, faDigits, longDay, monthName, shortDay, today, weekdayOf } from "@/lib/days";
 import { many, pool } from "@/lib/db";
 import { closedOn, closuresFrom } from "@/lib/schedule";
+import { freedTimes, waitlist } from "@/lib/sooner";
 import { clashes, dayVisits, perDay, sameNumber, visitOf, waiting, type Visit } from "@/lib/visits";
 import { need } from "../../session";
-import { Sheet } from "../../ui/client";
-import { BookForm, Empty, Panel, RequestRow, Top, VisitRow } from "../../ui/parts";
+import { waitAdd, waitEnd } from "../../actions";
+import { Act, Sheet } from "../../ui/client";
+import { BookForm, Empty, Hidden, Panel, Phone, RequestRow, Top, VisitRow } from "../../ui/parts";
 
 type Props = { searchParams: Promise<Record<string, string | undefined>> };
 
@@ -16,7 +18,7 @@ export default async function Calendar({ searchParams }: Props) {
   // The Iranian week begins on Saturday.
   const back = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].indexOf(weekdayOf(day)), first = addDays(day, -back);
   const week = Array.from({ length: 7 }, (_, i) => addDays(first, i));
-  const [counts, asks, list, closed] = await Promise.all([perDay(db, s, first, 7), waiting(db, s), dayVisits(db, s, day), closuresFrom(db, first)]);
+  const [counts, asks, list, closed, early, opened] = await Promise.all([perDay(db, s, first, 7), waiting(db, s), dayVisits(db, s, day), closuresFrom(db, first), waitlist(db, s), freedTimes(db, s.offices)]);
   let open: Visit[] = [];
   if (q.view === "open") {
     const ids = await many<{ id: string }>(db, "select id from clinic.visits where status = 'arrived' and day < $1 and office = any($2) order by day desc limit 50", [now, s.offices]);
@@ -58,9 +60,20 @@ export default async function Calendar({ searchParams }: Props) {
             {list.length ? <ul>{await rows(list)}</ul> : <Empty>{office && s.offices.includes(office) ? "نوبتی ثبت نشده است." : "این روز مطب ندارد."}</Empty>}
           </Panel>
         )}
+        <div className="col">
         <Panel title="منتظر تماس" side={asks.length ? <span>{faDigits(asks.length)}</span> : undefined} className="flush">
           {asks.length ? <ul>{asks.map((v) => <RequestRow key={v.id} v={v} />)}</ul> : <Empty>درخواست تازه‌ای نیست.</Empty>}
         </Panel>
+        <Panel title="وقت زودتر می‌خواهند" side={early.length ? <span>{faDigits(early.length)}</span> : undefined} className="flush">
+          {opened.map((f) => <p key={f.id} className="notice">{longDay(f.day)}، ساعت {faDigits(f.clock)}، {offices[f.office].name} خالی است.</p>)}
+          {early.length > 0 && <ul className="plain early">{early.map((w) => <li key={w.id}><span>{w.name}<small>{offices[w.office].name}، {w.day ? `نوبتش ${shortDay(w.day)}` : "بدون نوبت"}{w.email && "، با ایمیل خبر می‌شود"}</small></span><Phone mobile={w.mobile} /><Act action={waitEnd}><Hidden id={w.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
+          <details className="more wide"><summary>افزودن به این فهرست</summary><Act action={waitAdd} className="stack">
+            <div className="cols"><label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} maxLength={80} autoComplete="off" /></label><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" required maxLength={20} autoComplete="off" /></label></div>
+            <div className="cols"><label className="f"><span>ایمیل (اختیاری)</span><input name="email" type="email" dir="ltr" maxLength={120} autoComplete="off" /></label><label className="f"><span>مطب</span><select name="office">{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}</select></label></div>
+            <button className="btn ghost" type="submit">اضافه شود</button>
+          </Act></details>
+        </Panel>
+        </div>
       </div>
     </>
   );

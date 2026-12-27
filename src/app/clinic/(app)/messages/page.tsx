@@ -50,7 +50,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
                     <p>{m.body}</p>
                     {m.hint?.line && <p className="hint-line"><AiMark /><b>{topics[m.hint.topic]}</b>{m.hint.line}</p>}
                     {view === "open" && m.delivered_at && <p className="reply">جواب ثابت هشدار همان لحظه فرستاده شد.</p>}
-                    {view === "done" ? m.reply && <p className="reply">{m.reply}{m.closer && <small>{m.closer}</small>}</p> : (
+                    {view === "done" ? m.reply && <p className={m.auto ? "reply ai" : "reply"}>{m.auto && <AiMark />}{m.reply}{m.auto ? <small>راهنمای سایت خودش جواب داد</small> : m.closer && <small>{m.closer}</small>}</p> : (
                       <div className="do">
                         {(s.role === "doctor" || m.need === "assistant") && (
                           <Sheet label={m.hint?.reply ? <><AiMark quiet />دیدن پاسخ آماده</> : "پاسخ"} title={`پاسخ به ${m.who}`} className={m.hint?.reply ? "btn small ai soft" : "btn small"}>

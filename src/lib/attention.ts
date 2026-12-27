@@ -10,17 +10,19 @@ import { many, one, type Q } from "./db";
 import { unanswered } from "./followups";
 import { conflicts, isHub } from "./hub";
 import { hubState } from "./hub-run";
-import { clinicalOn } from "./mode";
+import { clinicalOn, demo } from "./mode";
 import { mailOn, mailTrouble } from "./mail";
 import { obligations, openDays } from "./money";
 import { signs, unseen } from "./passes";
 import { closedOn, closuresFrom } from "./schedule";
+import { freedTimes } from "./sooner";
 import type { Staff } from "./staff";
 import { stockTrouble } from "./stock";
 import { waiting } from "./visits";
 
 export type Item = { key: string; tone: "alarm" | "now" | "soon"; title: string; detail: string; href: string; /** Found by the model in an old note. */ ai?: true };
 export const SHOWN = 7;
+const BACKUP_DAYS = 30;
 
 /** Where this person is today: the office that is open, if it is one of theirs. */
 export function placeToday(s: Staff, day = today()): OfficeId | null {
@@ -70,6 +72,8 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     add("m", today(forMe[0]!.created_at) < now ? "now" : "soon", `${n(forMe.length)} پیام بی‌پاسخ`, `قدیمی‌ترین ${oldest}: ${forMe[0]!.who}`, "/clinic/messages");
   }
   if (fresh.length) add("r", s.role === "assistant" ? "now" : "soon", `${n(fresh.length)} درخواست نوبت منتظر تماس`, fresh.slice(0, 3).map((v) => v.name).join("، "), "/clinic/calendar?view=waiting");
+  // Whoever has no email hears about an earlier time from the desk.
+  for (const f of (await freedTimes(q, s.offices)).slice(0, 2)) add(`f${f.id}`, "now", `${longDay(f.day)}، ساعت ${faDigits(f.clock)} خالی شد`, `${f.phone === 1 ? f.first : `${n(f.phone)} نفر`} وقت زودتر می‌خواهد، مطب ${offices[f.office].name}`, "/clinic/calendar?view=sooner");
   const unbooked = due.filter((r) => !r.booked);
   if (unbooked.length) add("b", unbooked.some((r) => r.due < addDays(now, -7)) ? "now" : "soon", `${n(unbooked.length)} نفر باید برگردند`, unbooked.slice(0, 3).map((r) => r.name).join("، "), "/clinic/returns");
   if (left?.k) add("v", "soon", left.k === 1 ? `ویزیت ${left.name} باز مانده` : `${n(left.k)} ویزیت باز مانده`, "بیمار آمده، ولی ویزیت بسته نشده است", `/clinic/calendar?view=open`);
@@ -95,6 +99,10 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
   if (s.role !== "assistant") {
     const k = (await conflicts(q)).length;
     if (k) add("both", "soon", `${n(k)} مورد در دو جا تغییر کرده`, "ببینید کدام درست است", "/clinic/settings?view=hub");
+  }
+  if (s.role === "doctor" && !demo()) {
+    const b = await one<{ last: Date | null; since: Date | null }>(q, "select (select max(at) from clinic.audit where action = 'backup') as last, (select min(created_at) from clinic.patients) as since"), from = b?.last ?? b?.since;
+    if (from && Date.now() - from.getTime() > BACKUP_DAYS * 864e5) add("backup", "soon", b?.last ? `${n(BACKUP_DAYS)} روز است نسخه‌ی پشتیبان نگرفته‌اید` : "هنوز نسخه‌ی پشتیبان نگرفته‌اید", "یک فایل رمزشده، برای نگه‌داشتن بیرون از سایت", "/clinic/settings?view=backup");
   }
   if (s.role !== "assistant" && mailOn()) {
     const m = await mailTrouble(q);

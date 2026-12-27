@@ -4,9 +4,10 @@ import { placeToday } from "@/lib/attention";
 import { faDigits, near, today } from "@/lib/days";
 import { pool } from "@/lib/db";
 import { batches, products, stockTrouble, type Trouble } from "@/lib/stock";
-import { delivery, productNew } from "../../actions";
+import { productNew } from "../../actions";
 import { need } from "../../session";
 import { Act, Sheet } from "../../ui/client";
+import { Delivery } from "../../ui/delivery";
 import { Empty, Panel, Top } from "../../ui/parts";
 
 const word: Record<Trouble["kind"], string> = { expired: "تاریخ‌گذشته", expiring: "نزدیک انقضا", low: "رو به اتمام", out: "تمام شده" };
@@ -20,13 +21,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
       <Top title="انبار" sub={`مطب ${offices[office].name}`}>
         <Sheet label="بسته‌ی تازه رسید" title={`رسیدن بسته به مطب ${offices[office].name}`} className="btn">
           {list.length ? (
-            <Act action={delivery} className="stack">
-              <input type="hidden" name="office" value={office} />
-              <label className="f"><span>کالا</span><select name="product" required defaultValue="">{[<option key="" value="" disabled>انتخاب کنید</option>, ...list.map((p) => <option key={p.id} value={p.id}>{`${p.name} (${p.unit})`}</option>)]}</select></label>
-              <div className="cols"><label className="f"><span>سری ساخت (LOT)</span><input name="lot" dir="ltr" required maxLength={40} autoComplete="off" /></label><label className="f"><span>انقضا (میلادی، روی جعبه)</span><input name="expires" type="month" required dir="ltr" /></label></div>
-              <div className="cols"><label className="f"><span>تعداد به واحد کالا</span><input name="qty" inputMode="decimal" required /></label><label className="f"><span>کد اصالت</span><input name="code" dir="ltr" maxLength={60} autoComplete="off" /></label></div>
-              <button className="btn wide" type="submit">به انبار اضافه شود</button>
-            </Act>
+            <Delivery office={office} products={list.map((p) => ({ id: p.id, name: p.name, unit: p.unit, gtins: p.gtins }))} />
           ) : <p className="hint">اول کالا را تعریف کنید.</p>}
         </Sheet>
         <Sheet label="کالای تازه" title="تعریف کالا">

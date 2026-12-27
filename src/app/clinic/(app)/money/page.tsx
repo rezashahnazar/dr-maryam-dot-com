@@ -3,6 +3,7 @@ import { placeToday } from "@/lib/attention";
 import { addDays, addPersianMonths, dayName, faDigits, longDay, monthName, near, persianMonth, persianParts, shortDay, today } from "@/lib/days";
 import { many, pool } from "@/lib/db";
 import { closeOf, expenseKinds, expensesIn, methods, month, obligations, openDays, periods, takings, workingDays, type ExpenseKind, type Method, type Period } from "@/lib/money";
+import { twoReports, type Rate } from "@/lib/report";
 import { dayClose, expense, lineVoid, obligation, obligationDone, obligationDrop } from "../../actions";
 import { need } from "../../session";
 import { Act, Sheet, Toman } from "../../ui/client";
@@ -12,7 +13,7 @@ const M = Object.keys(methods) as Method[];
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await need(), q = await searchParams, db = pool(), now = today(), boss = s.role !== "assistant";
-  const view = ["day", "month", "spent", "dates"].includes(q.view ?? "") ? q.view! : "day";
+  const view = ["day", "month", "spent", "dates", "practice"].includes(q.view ?? "") ? q.view! : "day";
   const office: OfficeId = isOfficeId(q.office) && s.offices.includes(q.office) ? q.office : placeToday(s) ?? s.offices[0]!;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(q.day ?? "") && q.day! <= now ? q.day! : now;
   const officeSelect = (all: boolean) => <label className="f"><span>مطب</span><select name="office" defaultValue={office}>{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}{all && boss && <option value="">هر دو مطب</option>}</select></label>;
@@ -20,11 +21,12 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <Top title="حساب" />
-      <Tabs base="/clinic/money" now={view} items={[["day", "روز"], ...(boss ? [["month", "ماه"]] as [string, string][] : []), ["spent", "هزینه‌ها"], ...(boss ? [["dates", "سررسیدها"]] as [string, string][] : [])]} />
+      <Tabs base="/clinic/money" now={view} items={[["day", "روز"], ...(boss ? [["month", "ماه"]] as [string, string][] : []), ["spent", "هزینه‌ها"], ...(boss ? [["dates", "سررسیدها"], ["practice", "کار مطب"]] as [string, string][] : [])]} />
       {view === "day" && <Day />}
       {view === "month" && boss && <MonthView />}
       {view === "spent" && <Spent />}
       {view === "dates" && boss && <Dates />}
+      {view === "practice" && boss && <Practice />}
     </>
   );
 
@@ -87,6 +89,33 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <Panel title="از کجا آمدند">
           {m.bySource.length ? <ul className="lines">{m.bySource.map((x) => <li key={x.title}><span>{x.title || "بدون لینک (تماس، معرفی، قبلی)"}<small>{faDigits(x.visits)} ویزیت</small></span><b>{money(x.toman)}</b></li>)}</ul> : <Empty>این ماه ویزیتی ثبت نشده است.</Empty>}
         </Panel>
+      </>
+    );
+  }
+
+  async function Practice() {
+    const { now: a, before: b } = await twoReports(db, s.offices), sum = (r: typeof a, k: "fresh" | "again") => r.came.reduce((n, x) => n + x[k], 0), pc = (r: Rate) => Math.round((r.n / r.of) * 100);
+    // A share of three or four people says nothing, so it is not shown as one.
+    const Share = ({ name, r, was, why }: { name: string; r: Rate; was: Rate; why: string }) => <div><dt>{name}</dt><dd>{r.of < 5 ? "هنوز کم است" : <>{faDigits(pc(r))}٪</>}<small>{r.of ? `${faDigits(r.n)} از ${faDigits(r.of)} ${why}` : why}{r.of >= 5 && was.of >= 5 && `، سه ماه قبل ${faDigits(pc(was))}٪`}</small></dd></div>;
+    return (
+      <>
+        <div className="pick"><p><b>{monthName(a.first)} تا امروز</b></p></div>
+        <dl className="glance">
+          <div><dt>بار اول آمدند</dt><dd>{faDigits(sum(a, "fresh"))}<small>سه ماه قبل {faDigits(sum(b, "fresh"))}</small></dd></div>
+          <div><dt>دوباره آمدند</dt><dd>{faDigits(sum(a, "again"))}<small>سه ماه قبل {faDigits(sum(b, "again"))}</small></dd></div>
+          {a.days !== null && <div><dt>فاصله تا درمان بعدی</dt><dd>{faDigits(a.days)} روز<small>میانه، برای همان درمان</small></dd></div>}
+        </dl>
+        <dl className="glance">
+          <Share name="سر نوبت آمدند" r={a.shown} was={b.shown} why="نوبت" />
+          <Share name="برای بررسی برگشتند" r={a.reviews} was={b.reviews} why="بررسی" />
+          <Share name="برای تکرار برگشتند" r={a.again} was={b.again} why="تکرار" />
+          <Share name="حساب روز درست بود" r={a.closes} was={b.closes} why="روز" />
+          {a.ai && <Share name="آماده‌شده‌های AI پذیرفته شد" r={a.ai} was={b.ai ?? { n: 0, of: 0 }} why="مورد" />}
+        </dl>
+        <div className="two">
+          <Panel title="بیمار تازه از کجا آمد" className="flush">{a.sources.length ? <ul className="lines">{a.sources.map((x) => <li key={x.title}><span>{x.title || "بدون لینک (تماس، معرفی)"}</span><b>{faDigits(x.people)}</b></li>)}</ul> : <Empty>هنوز کسی ثبت نشده است.</Empty>}</Panel>
+          <Panel title="دور ریخته شد" className="flush">{a.lost.length ? <ul className="lines">{a.lost.map((x) => <li key={x.name}><span>{x.name}</span><b>{faDigits(x.qty)} {x.unit}</b></li>)}</ul> : <Empty>چیزی دور ریخته نشده است.</Empty>}</Panel>
+        </div>
       </>
     );
   }

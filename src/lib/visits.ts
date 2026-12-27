@@ -8,6 +8,7 @@ import { isId, many, one, transaction, type Db, type Q } from "./db";
 import type { NewRequest } from "./input";
 import { openRecord } from "./patients";
 import { Refused } from "./refused";
+import { timeFreed } from "./sooner";
 import type { Staff } from "./staff";
 
 export type Status = "new" | "confirmed" | "arrived" | "done" | "missed" | "cancelled";
@@ -94,7 +95,7 @@ export async function perDay(q: Q, s: Staff, first: string, days: number) {
 export async function move(db: Db, s: Staff, id: string, to: Status, clock: string | null = null) {
   if (!isId(id)) throw new Refused("نوبت پیدا نشد.");
   return transaction(db, async (c) => {
-    const v = await one<{ status: Status; office: OfficeId; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null; email: string | null }>(c, "select status, office, clock, mobile, name, patient_id, link_id, email from clinic.visits where id = $1 for update", [id]);
+    const v = await one<{ status: Status; office: OfficeId; day: string; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null; email: string | null }>(c, "select status, office, day, clock, mobile, name, patient_id, link_id, email from clinic.visits where id = $1 for update", [id]);
     if (!v) throw new Refused("نوبت پیدا نشد.");
     mayWorkAt(s, v.office);
     if (v.status === to && to !== "confirmed") return v.patient_id;
@@ -119,6 +120,7 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
     }
     await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, $3, $4)", [id, s.id, to, to === "confirmed" ? at : null]);
     if (to === "confirmed" || to === "cancelled") await letters(c, id);
+    if (to === "cancelled") await timeFreed(c, v);
     return patient;
   });
 }
@@ -127,7 +129,7 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
 export async function reschedule(db: Db, s: Staff, id: string, day: string, clock: string) {
   if (!isClock(clock) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Refused("روز و ساعت را وارد کنید.");
   await transaction(db, async (c) => {
-    const v = isId(id) ? await one<{ status: Status; office: OfficeId }>(c, "select status, office from clinic.visits where id = $1 for update", [id]) : undefined;
+    const v = isId(id) ? await one<{ status: Status; office: OfficeId; day: string; clock: string | null }>(c, "select status, office, day, clock from clinic.visits where id = $1 for update", [id]) : undefined;
     if (!v) throw new Refused("نوبت پیدا نشد.");
     mayWorkAt(s, v.office);
     if (!["new", "confirmed", "missed"].includes(v.status)) throw new Refused("وضعیت این نوبت عوض شده است.");
@@ -136,6 +138,7 @@ export async function reschedule(db: Db, s: Staff, id: string, day: string, cloc
     });
     await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, 'confirmed', $3)", [id, s.id, clock]);
     await letters(c, id);
+    if (v.status !== "missed") await timeFreed(c, v);
   });
 }
 
@@ -175,6 +178,7 @@ export async function giveUp(db: Db, id: string, now = new Date()) {
     await c.query("insert into clinic.visit_events (visit_id, status) values ($1, 'cancelled')", [id]);
     await letters(c, id);
     await tellCancelled(c, v.office, v.day, v.clock);
+    await timeFreed(c, v, now);
     return true;
   });
 }

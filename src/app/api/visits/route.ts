@@ -5,6 +5,7 @@ import { readRequest } from "@/lib/input";
 import { flush, tellOffice } from "@/lib/mail";
 import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
+import { wait } from "@/lib/sooner";
 import { createRequest } from "@/lib/visits";
 
 /** Saves a request for a visit. Takes JSON from the form, or a plain form post when scripts are off. */
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
     const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
     const made = await createRequest(p, read.value, "web", new Date(), { link: from });
     if (!made.ok) return reply(409, { why: made.why });
+    if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id });
     if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day); await flush(p); });
     return reply(201, { code: made.code, day: read.value.day, ...(read.value.clock ? { clock: read.value.clock } : {}) });
   } catch (e) {

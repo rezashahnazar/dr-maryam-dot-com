@@ -12,9 +12,9 @@ import { log, type Staff } from "./staff";
 
 export const channels = { instagram: "اینستاگرام", telegram: "تلگرام", bale: "بله", whatsapp: "واتساپ", phone: "تلفن", page: "صفحه‌ی بیمار" } as const;
 export type Channel = keyof typeof channels;
-export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; delivered_at: Date | null; hint: Hint | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null };
+export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; delivered_at: Date | null; hint: Hint | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null; auto: boolean };
 
-const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.delivered_at, m.hint, m.created_at, s.name as by, m.closed_at, z.name as closer";
+const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.delivered_at, m.hint, m.created_at, s.name as by, m.closed_at, z.name as closer, m.auto";
 const from = "from clinic.messages m left join clinic.staff s on s.id = m.created_by left join clinic.staff z on z.id = m.closed_by";
 export const messages = (q: Q, s: Staff, status: "open" | "done") =>
   many<Message>(q, `select ${cols} ${from} where m.status = $1 and (m.office is null or m.office = any($2)) order by ${status === "open" ? "m.created_at" : "m.closed_at desc"} limit 200`, [status, s.offices]);

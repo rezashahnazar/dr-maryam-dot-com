@@ -2,15 +2,16 @@ import { officeIds, type OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
 import { addDays, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { goodGtin } from "./gs1";
 import { sameId } from "./ids";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
-export type Product = { id: string; name: string; unit: string; items: string[]; low: number };
+export type Product = { id: string; name: string; unit: string; items: string[]; low: number; gtins: string[] };
 export type Batch = { id: string; product_id: string; product: string; unit: string; items: string[]; office: OfficeId; lot: string; expires: string; code: string | null; left: number };
 export const EXPIRY_NOTICE = 45;
 
-export const products = (q: Q) => many<Product>(q, "select id, name, unit, items, low from clinic.products where active order by name");
+export const products = (q: Q) => many<Product>(q, "select id, name, unit, items, low, gtins from clinic.products where active order by name");
 /** Batches with what is left of each. Empty ones are left out unless asked for. */
 export const batches = (q: Q, offices: readonly OfficeId[], all = false) =>
   many<Batch>(q, `select b.id, b.product_id, p.name as product, p.unit, p.items, b.office, b.lot, b.expires, b.code, coalesce(sum(m.qty) filter (where m.void_at is null), 0) as left
@@ -44,7 +45,7 @@ export async function addProduct(db: Db, s: Staff, name: string, unit: string, l
 }
 
 /** A delivery. The same lot arriving again adds to what is there. */
-export async function receive(db: Db, s: Staff, d: { product: string; office: string; lot: string; expires: string; code: string; qty: number }) {
+export async function receive(db: Db, s: Staff, d: { product: string; office: string; lot: string; expires: string; code: string; qty: number; gtin?: string }) {
   mayWorkAt(s, d.office);
   if (!isId(d.product) || !d.lot.trim()) throw new Refused("کالا و سری ساخت را وارد کنید.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.expires)) throw new Refused("تاریخ انقضا درست نیست.");
@@ -55,6 +56,11 @@ export async function receive(db: Db, s: Staff, d: { product: string; office: st
       on conflict (product_id, office, lot) do update set code = coalesce(clinic.batches.code, excluded.code) returning id, expires`, [d.product, d.office, lot, d.expires, d.code.trim().slice(0, 60) || null, s.id, sameId("batch", d.product, d.office, lot)]))!;
     if (row.expires !== d.expires) throw new Refused("این سری قبلاً با تاریخ انقضای دیگری ثبت شده است.");
     await c.query("insert into clinic.stock_moves (batch_id, kind, qty, staff_id) values ($1, 'in', $2, $3)", [row.id, d.qty, s.id]);
+    // The number on the box belongs to one product. Scanned for another, it moves there.
+    if (d.gtin && goodGtin(d.gtin)) {
+      await c.query("update clinic.products set gtins = array_remove(gtins, $2) where id <> $1 and $2 = any(gtins)", [d.product, d.gtin]);
+      await c.query("update clinic.products set gtins = gtins || $2::text where id = $1 and not $2 = any(gtins)", [d.product, d.gtin]);
+    }
     await log(c, s.id, "stock.in", { detail: { lot, qty: d.qty } });
     return row.id;
   });

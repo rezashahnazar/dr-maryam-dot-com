@@ -11,7 +11,11 @@ import { addReturn, closeReturn, recordTreatment, voidTreatment, type Area, type
 import { addDays, fromPersian, latinDigits, shortDay, today } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { heard, readDays } from "@/lib/followups";
-import { newPiece, publishPiece, savePiece } from "@/lib/pieces";
+import { newPiece, postPiece, publishPiece, savePiece } from "@/lib/pieces";
+import { examine } from "@/lib/exam";
+import { dropKey } from "@/lib/passkeys";
+import { saveReviews } from "@/lib/reviews";
+import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
 import { flush, mailOn, type Notify } from "@/lib/mail";
@@ -19,7 +23,7 @@ import { withdraw } from "@/lib/gallery";
 import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
 import { syncNow } from "@/lib/hub-run";
-import { connect } from "@/lib/inbound";
+import { connect, isDirect, saveChannels } from "@/lib/inbound";
 import { addClosure, endClosure, saveHours } from "@/lib/schedule";
 import { demo } from "@/lib/mode";
 import { addCharge, addExpense, addObligation, addPayment, closeDay, dropObligation, settle, voidLine } from "@/lib/money";
@@ -162,6 +166,12 @@ export const noteAdd = act(async (s, f) => {
   if (text(f, "draft")) await kept(pool(), s, text(f, "draft"), true);
   return said("ثبت شد.");
 });
+export const rxAdd = act(async (s, f) => {
+  const code = latinDigits(text(f, "code", 40)).replace(/\s/g, "");
+  if (!/^[A-Za-z0-9-]{4,30}$/.test(code)) throw new Refused("کد رهگیری را درست وارد کنید.");
+  await addNote(pool(), s, text(f, "patient"), "note", `نسخه‌ی الکترونیک، کد رهگیری ${code}`, nul(text(f, "visit")));
+  return said("ثبت شد.");
+});
 export const noteVoid = act(async (s, f) => (await voidNote(pool(), s, text(f, "id"), text(f, "why")), said("خط خورد.")));
 export const consent = act(async (s, f) => (await setConsent(pool(), s, text(f, "patient"), text(f, "kind"), text(f, "given") === "yes"), said("ثبت شد.")));
 export const photoRemove = act(async (s, f) => (await removePhoto(pool(), s, text(f, "id")), said("عکس حذف شد.")));
@@ -230,7 +240,7 @@ export const delivery = act(async (s, f) => {
   if (!qty) throw new Refused("تعداد را وارد کنید.");
   // Boxes show a month. The batch is good until its last day.
   const expires = month ? new Date(Date.UTC(Number(month[1]), Number(month[2]), 0)).toISOString().slice(0, 10) : "";
-  await receive(pool(), s, { product: text(f, "product"), office: text(f, "office"), lot: text(f, "lot"), expires, code: text(f, "code"), qty });
+  await receive(pool(), s, { product: text(f, "product"), office: text(f, "office"), lot: text(f, "lot"), expires, code: text(f, "code"), qty, gtin: text(f, "gtin") });
   return said("به انبار اضافه شد.");
 });
 export const stockFix = act(async (s, f) => {
@@ -355,13 +365,24 @@ export const notifySave = act(async (s, f) => {
 
 /* before and after, the guide, messengers, the office computer */
 export const pairDrop = act(async (s, f) => { await withdraw(pool(), s, text(f, "id")); revalidatePath("/", "layout"); return said("از سایت برداشته و پاک شد."); });
-export const guideStage = act(async (s, f) => { await setStage(pool(), s, text(f, "stage")); refreshSite(); return said("ذخیره شد."); });
+export const guideStage = act(async (s, f) => { await setStage(pool(), s, text(f, "stage"), f.getAll("channels").filter((x): x is string => typeof x === "string" && isDirect(x))); refreshSite(); return said("ذخیره شد."); });
 export const guideAsk = act(async (s, f) => {
   if (!(await allow(pool(), `guide:${s.id}`, 60, 60))) throw new Refused("کمی بعد دوباره امتحان کنید.");
   const a = await askGuide(pool(), "staff", text(f, "question", 400));
   return said("", { text: a.text, id: a.id, ...(a.page ? { go: a.page.title } : {}) });
 });
 export const guideMark = act(async (s, f) => (await mark(pool(), s, text(f, "id"), text(f, "good") === "yes"), said("ثبت شد.")));
+export const aiExam = act(async (s) => {
+  if (!(await allow(pool(), "exam", 6, 60))) throw new Refused("این آزمون را ساعتی چند بار بیشتر نمی‌شود گرفت.");
+  const r = await examine(pool(), s);
+  return said(r.passed ? "مدل قبول شد." : "مدل قبول نشد. موردها را ببینید.");
+});
+export const keyDrop = act(async (s, f) => (await dropKey(pool(), s, text(f, "id")), said("برداشته شد.")));
+export const reviewsSave = act(async (s, f) => (await saveReviews(pool(), s, { days: count(text(f, "days")), karaj: text(f, "karaj", 500), tehran: text(f, "tehran", 500) }), said("ذخیره شد.")));
+export const channelsSave = act(async (s, f) => (await saveChannels(pool(), s, { telegram: text(f, "telegram"), bale: text(f, "bale") }), said("ذخیره شد.")));
+export const piecePost = act(async (s, f) => (await postPiece(pool(), s, text(f, "id"), text(f, "to")), said("به کانال رفت.")));
+export const waitAdd = act(async (s, f) => (await addWait(pool(), s, { office: text(f, "office"), name: text(f, "name"), mobile: text(f, "mobile"), email: text(f, "email") }), said("به فهرست اضافه شد.")));
+export const waitEnd = act(async (s, f) => (await endWait(pool(), s, text(f, "id")), said("برداشته شد.")));
 export const channelConnect = act(async (s, f) => (await connect(pool(), s, text(f, "channel")), said("وصل شد. یک پیام آزمایشی بفرستید.")));
 export const hubNew = act(async (s, f) => said("کلید ساخته شد. فقط همین یک بار نشان داده می‌شود.", { link: await makeHub(pool(), s, text(f, "office")) }));
 export const hubEnd = act(async (s, f) => (await endHub(pool(), s, text(f, "id")), said("دسترسی آن رایانه بسته شد.")));

@@ -23,7 +23,8 @@ import { log, type Staff } from "./staff";
 import { alarmIn } from "./warning";
 
 export { aiOn } from "./model";
-const VERSION = "2";
+/** Goes up with every change to what is asked. A new number means the test has to be passed again. */
+export const VERSION = "3";
 
 /* each part has its own switch */
 export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب‌کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت" } as const;
@@ -52,7 +53,7 @@ export function anonymous(text: string, name?: string) {
 const named = (text: string) => faDigits(text.replace(/\[بیمار\]/g, "بیمار").replace(/\[شماره\]/g, "شماره"));
 
 /* the material: every line has a name, so an answer can say where it came from */
-type Line = { ref: string; day: string; text: string; note?: string };
+export type Line = { ref: string; day: string; text: string; note?: string };
 async function linesOf(q: Q, patient: { id: string; name: string }): Promise<Line[]> {
   const [notes, done, said, checks, back] = await Promise.all([notesOf(q, patient.id), treatmentsOf(q, patient.id), intakeOf(q, patient.id), checkinsOf(q, patient.id), returnsOf(q, patient.id)]);
   const clean = (t: string) => anonymous(t, patient.name).replace(/\s+/g, " ").trim();
@@ -85,6 +86,8 @@ export function readBrief(raw: string | null, lines: readonly Line[]) {
     return from && text.length > 4 && onlyNumbersFrom(text, all) && !/[<>]/.test(text) ? [{ text: named(text), day: from.day, ref: from.ref }] : [];
   }).slice(0, 6);
 }
+const inside = (s: string) => `<material>\n${s}\n</material>`;
+export const askBrief = (lines: readonly Line[]) => complete("brief", BRIEF, inside(written(lines)));
 /** One already prepared from the very same record, or null. */
 export async function readyBrief(q: Q, patient: string): Promise<Brief | null> {
   const p = await patientOf(q, patient);
@@ -97,7 +100,7 @@ export async function prepareBrief(db: Db, patient: string, staff: string | null
   if (ready) return ready;
   const p = (await patientOf(db, patient))!, lines = await linesOf(db, p);
   if (!lines.length) return null;
-  const sent = written(lines), raw = await complete("brief", BRIEF, `<material>\n${sent}\n</material>`), good = readBrief(raw, lines);
+  const sent = written(lines), raw = await askBrief(lines), good = readBrief(raw, lines);
   if (!good.length) return null;
   return { id: await keep(db, "brief", sent, raw!, { patient, staff, mark: fingerprint(sent) }), lines: good };
 }
@@ -137,11 +140,12 @@ export function readVisit(raw: string | null, said: string): Omit<Filled, "id" |
     review: span(o.review, "روز بررسی"), repeat: span(o.repeat, "روز تکرار"), warning: str(o.warning, 200) && onlyNumbersFrom(str(o.warning, 200), said) ? str(o.warning, 200) : null, missed: [...new Set(missed)],
   };
 }
+export const askVisit = (words: string) => complete("visit", VISIT, inside(words));
 export async function fillVisit(db: Db, s: Staff, patient: string, said: string): Promise<Filled> {
   needClinical(); doctorOnly(s); await needs(db, "visit"); await mayOpen(db, s, patient);
   const p = (await patientOf(db, patient))!, words = anonymous(said.trim().slice(0, 6000), p.name);
   if (words.length < 8) throw new Refused("چند جمله بگویید یا بنویسید.");
-  const raw = await complete("visit", VISIT, `<material>\n${words}\n</material>`), got = readVisit(raw, words);
+  const raw = await askVisit(words), got = readVisit(raw, words);
   if (!got) throw failed();
   return { ...got, note: named(got.note), warning: got.warning && named(got.warning), said, id: await keep(db, "visit", words, raw!, { patient, staff: s.id }) };
 }
@@ -150,6 +154,9 @@ export async function fillVisit(db: Db, s: Staff, patient: string, said: string)
 const PLAN = `${HOUSE}
 Write what the patient takes home from this visit, to them directly and politely, in at most eight short lines without headings. Say what was done, then every instruction the doctor wrote in her plan, then when to come back, then the warning lines word for word.
 Use only the material. If the doctor wrote no home care, do not invent any. Reply with the text only.`;
+export const askPlan = (material: string) => complete("plan", PLAN, inside(material));
+/** Whether a plan may be shown to her at all: only what she wrote, and nothing a machine may not say. */
+export const planHolds = (text: string, material: string) => text.length >= 20 && onlyNumbersFrom(text, material) && mayTellPatient(text, material);
 export async function draftPlan(db: Db, s: Staff, patient: string, visit: string) {
   needClinical(); doctorOnly(s); await needs(db, "plan"); await mayOpen(db, s, patient);
   const p = (await patientOf(db, patient))!, day = today();
@@ -163,10 +170,10 @@ export async function draftPlan(db: Db, s: Staff, patient: string, visit: string
     ...back.filter((r) => r.due >= day && r.due <= addDays(day, 400)).slice(0, 3).map((r) => `مراجعه‌ی بعدی: حدود ${latinDigits(longDay(r.due))}، ${r.kind === "repeat" ? `تکرار ${r.item ? itemName(r.item) : "درمان"}` : r.kind === "review" ? "بررسی" : "تماس"}`),
     ...urgent.map((u) => `هشدار: ${u}`),
   ].join("\n");
-  const raw = await complete("plan", PLAN, `<material>\n${material}\n</material>`), text = str(raw, 2800);
+  const raw = await askPlan(material), text = str(raw, 2800);
   // Warnings are never left to a model: any that is missing is put back word for word.
   const body = [text, ...urgent.filter((u) => !text.includes(u))].join("\n").trim();
-  if (text.length < 20 || !onlyNumbersFrom(text, material) || !mayTellPatient(text, material)) throw new Refused("این پیش‌نویس با نوشته‌های شما نمی‌خواند و کنار گذاشته شد. خودتان بنویسید.");
+  if (!planHolds(text, material)) throw new Refused("این پیش‌نویس با نوشته‌های شما نمی‌خواند و کنار گذاشته شد. خودتان بنویسید.");
   return { id: await keep(db, "plan", material, raw!, { patient, staff: s.id }), text: named(body) };
 }
 export type Plan = { id: string; body: string; signed_at: Date; by: string };
@@ -195,13 +202,14 @@ export function readOpen(raw: string | null, lines: readonly Line[]) {
     return from && quote.length >= 6 && tidy(from.text).includes(quote) && why.length > 3 && onlyNumbersFrom(why, all) ? [{ note: from.note!, quote, why: named(why) }] : [];
   }).slice(0, 3);
 }
+export const askOpen = (lines: readonly Line[]) => complete("open", OPEN, inside(written(lines)));
 /** Reads one record again and keeps what was left open. The same record is not read twice. */
 export async function findOpen(db: Db, patient: string) {
   const p = await patientOf(db, patient);
   if (!p) return 0;
   const lines = await linesOf(db, p), sent = written(lines), mark = fingerprint("open", sent);
   if (!lines.some((l) => l.note) || (await one(db, "select 1 from clinic.drafts where patient_id = $1 and kind = 'open' and mark = $2", [patient, mark]))) return 0;
-  const raw = await complete("open", OPEN, `<material>\n${sent}\n</material>`);
+  const raw = await askOpen(lines);
   if (!raw) return 0;
   await keep(db, "open", sent, raw, { patient, mark });
   let n = 0;
@@ -256,6 +264,7 @@ export function readHint(raw: string | null, message: string): (Omit<Hint, "id">
   const good = reply.length > 8 && onlyNumbersFrom(reply, from) && mayTellPatient(reply) && !alarmIn(reply);
   return { topic, line: onlyNumbersFrom(line, message) ? named(line) : "", reply: good ? named(reply) : "", doctor: o.need === "doctor" };
 }
+export const askHint = (words: string, wait?: number) => complete("triage", TRIAGE(), inside(words), { max: 500, wait });
 /**
  * Sorts a message that has just arrived. It can hand one up to the doctor, and never takes one away from her.
  * `words` is given when the text itself may not be kept; then only the topic is.
@@ -264,7 +273,7 @@ export async function sortMessage(db: Db, id: string, words?: string) {
   if (!(await may(db, "triage"))) return;
   const m = isId(id) ? await one<{ who: string; body: string }>(db, "select who, body from clinic.messages where id = $1 and status = 'open' and hint is null", [id]) : undefined, text = anonymous((words ?? m?.body ?? "").slice(0, 2000), m?.who);
   if (!m || text.trim().length < 3 || alarmIn(text)) return;
-  const raw = await complete("triage", TRIAGE(), `<material>\n${text}\n</material>`, { max: 500, wait: 25_000 }), h = readHint(raw, text);
+  const raw = await askHint(text, 25_000), h = readHint(raw, text);
   if (!h) return;
   const { doctor: up, ...hint } = h, bare = words !== undefined;
   const draft = await keep(db, "triage", bare ? "" : text, bare ? "" : raw!);
@@ -272,7 +281,7 @@ export async function sortMessage(db: Db, id: string, words?: string) {
 }
 export async function draftReply(db: Db, s: Staff, text: string) {
   await needs(db, "triage");
-  const words = anonymous(text.slice(0, 2000)), raw = await complete("triage", TRIAGE(), `<material>\n${words}\n</material>`, { max: 500 }), h = readHint(raw, words);
+  const words = anonymous(text.slice(0, 2000)), raw = await askHint(words), h = readHint(raw, words);
   if (!h?.reply) throw failed();
   return { id: await keep(db, "reply", words, raw!, { staff: s.id }), text: h.reply };
 }
@@ -293,12 +302,13 @@ export function readPiece(raw: string | null, said: string): Piece | null {
   if (!mayTellPatient(all, said)) p.doubts.push("جمله‌ای در متن شبیه وعده یا توصیه‌ی دارویی است. آن را بردارید یا عوض کنید.");
   return p;
 }
+export const askPiece = (words: string) => complete("piece", PIECE, inside(anonymous(words)), { max: 2600, wait: 90_000 });
 export async function draftPiece(db: Db, s: Staff, said: string) {
   if (s.role === "assistant") doctorOnly(s);
   await needs(db, "piece");
   const words = said.trim().slice(0, 9000);
   if (words.length < 60) throw new Refused("متن ریل کوتاه است. همه‌ی حرف‌ها را بیاورید.");
-  const raw = await complete("piece", PIECE, `<material>\n${anonymous(words)}\n</material>`, { max: 2600, wait: 90_000 }), p = readPiece(raw, words);
+  const raw = await askPiece(words), p = readPiece(raw, words);
   if (!p) throw failed();
   await keep(db, "piece", words, raw!, { staff: s.id });
   return p;

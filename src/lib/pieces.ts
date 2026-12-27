@@ -3,13 +3,16 @@ import { cache } from "react";
 import { bySlug } from "@/content/treatments";
 import { doctorOnly } from "./access";
 import type { Piece } from "./ai";
+import { channelsOf, connected, sendTo } from "./inbound";
+import { channels as channelNames } from "./inbox";
+import { ORIGIN } from "./origin";
 import { hasDb, isId, many, one, pool, type Db, type Q } from "./db";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
 export type Doubt = { text: string; ok: boolean };
-export type Saved = { id: string; said: string; title: string; caption: string; slides: string[]; body: string; doubts: Doubt[]; slug: string | null; treatment: string | null; created_at: Date; published_at: Date | null; updated_at: Date };
-const cols = "id, said, title, caption, slides, body, doubts, slug, treatment, created_at, published_at, updated_at";
+export type Saved = { id: string; said: string; title: string; caption: string; slides: string[]; body: string; doubts: Doubt[]; slug: string | null; treatment: string | null; created_at: Date; published_at: Date | null; updated_at: Date; posted: Partial<Record<"telegram" | "bale", string>> };
+const cols = "id, said, title, caption, slides, body, doubts, slug, treatment, created_at, published_at, updated_at, posted";
 const canWrite = (s: Staff) => { if (s.role === "assistant") doctorOnly(s); };
 export const allPieces = (q: Q) => many<Saved>(q, `select ${cols} from clinic.pieces order by updated_at desc limit 100`);
 export const pieceOf = (q: Q, id: string) => (isId(id) ? one<Saved>(q, `select ${cols} from clinic.pieces where id = $1`, [id]) : Promise.resolve(undefined));
@@ -41,6 +44,19 @@ export async function publishPiece(db: Db, s: Staff, id: string, on: boolean) {
   }
   await db.query("update clinic.pieces set published_at = case when $2 then coalesce(published_at, now()) end, signed_by = case when $2 then $3::uuid end, updated_at = now() where id = $1", [id, on, s.id]);
   await log(db, s.id, on ? "piece.publish" : "piece.withdraw", { detail: { slug: p.slug } });
+}
+/** Puts a published page on one of her own channels, once, with its link. */
+export async function postPiece(db: Db, s: Staff, id: string, to: string) {
+  doctorOnly(s);
+  if (to !== "telegram" && to !== "bale") throw new Refused("پیدا نشد.");
+  const p = await pieceOf(db, id), chat = (await channelsOf(db))[to];
+  if (!p?.published_at || !p.slug) throw new Refused("اول صفحه را در سایت منتشر کنید.");
+  if (!chat || !connected(to)) throw new Refused("اول کانال را در تنظیمات، بخش پیام‌رسان‌ها، وصل کنید.");
+  if (p.posted[to]) throw new Refused("این نوشته قبلاً به کانال رفته است.");
+  const why = await sendTo(db, to, chat, `${p.caption.trim() || p.title}\n\n${ORIGIN}/read/${p.slug}`);
+  if (why) throw new Refused(`به کانال ${channelNames[to]} نرسید: ${why.slice(0, 120)}. ربات باید در کانال مدیر باشد.`);
+  await db.query("update clinic.pieces set posted = posted || jsonb_build_object($2::text, now()) where id = $1", [id, to]);
+  await log(db, s.id, "piece.post", { detail: { slug: p.slug, to } });
 }
 export type Page = Pick<Saved, "title" | "body" | "treatment" | "updated_at"> & { slug: string; published_at: Date };
 /** What the site shows. Read once for each page built. */

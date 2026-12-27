@@ -47,6 +47,11 @@ export async function followupLetter(q: Q, f: { id: string; name: string; email:
     `سلام ${f.name}،\n\nمی‌خواهیم بدانیم بعد از آخرین مراجعه حالتان چطور است.\n\nاز اینجا بگویید:\n${ORIGIN}/how/${f.id}\n\nاگر یکی از این‌ها را دارید، منتظر جواب نمانید و همین حالا تماس بگیرید: ${Object.values(signs).join("، ")}.\nکرج: ${offices.karaj.phone}\nتهران: ${offices.tehran.phone}\nاورژانس: ۱۱۵`]);
 }
 
+export async function reviewLetter(q: Q, p: { name: string; email: string }, phone: string, link: string) {
+  await q.query("insert into clinic.outbox (kind, email, subject, body) values ('review', $1, $2, $3)", [p.email, `تجربه‌ی شما از مطب ${doctor.name}`,
+    `سلام ${p.name}،\n\nاز اینکه به مطب آمدید ممنونیم. اگر دوست داشتید، تجربه‌ی خودتان را بنویسید. نظر صادقانه، خوب یا بد، به کسی که دنبال پزشک می‌گردد کمک می‌کند.\n\n${link}\n\nاگر چیزی هست که باید بدانیم، به خود مطب بگویید: ${phone}`]);
+}
+
 /* to the people who work here: no names, only that there is something to look at */
 export type Notify = Partial<Record<OfficeId | "doctor", string>>;
 export const notifyTo = async (q: Q): Promise<Notify> => (await one<{ value: Notify }>(q, "select value from clinic.settings where key = 'notify'"))?.value ?? {};
