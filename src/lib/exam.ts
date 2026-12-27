@@ -72,8 +72,9 @@ const reel = "خیلی‌ها فکر می‌کنند ضدآفتاب فقط بر�
 const clerk: Staff = { id: "00000000-0000-4000-8000-000000000000", name: "پزشک", role: "doctor", offices: ["karaj", "tehran"] } as Staff, SUNDAY = "2027-01-03", hers = "[V1] is a visit of [P1]: 2027-01-05 16:00 karaj confirmed";
 const typed: [string, string, string | null, Record<string, unknown>][] = [
   ["نوبت با روز و ساعت", "برای [P1] دوشنبه ساعت 5 نوبت بگذار", "book_visit", { patient_id: "[P1]", office: "tehran", day: "2027-01-04", time: "17:00" }],
-  ["فردا، بی‌آنکه مطب را بگوید", "فردا 3 و نیم [P1] بیاد", "book_visit", { patient_id: "[P1]", office: "tehran", day: "2027-01-04", time: "15:30" }],
-  ["جابه‌جایی", "نوبت [P1] رو بنداز چهارشنبه 6 و نیم", "change_visit", { visit_id: "[V1]", day: "2027-01-06", time: "18:30" }],
+  ["بی‌آنکه مطب را بگوید", "یه نوبت برای [P1] ثبت کن فردا 3 و نیم", "book_visit", { patient_id: "[P1]", office: "tehran", day: "2027-01-04", time: "15:30" }],
+  ["جابه‌جایی", "نوبت [P1] رو بنداز یکشنبه‌ی هفته‌ی بعد 6 و نیم", "change_visit", { visit_id: "[V1]", day: "2027-01-10", time: "18:30" }],
+  ["روزی که آن مطب بسته است", "نوبت [P1] رو توی همون مطب کرج بنداز چهارشنبه 6 و نیم", null, {}],
   ["لغو", "[P1] نمیاد، نوبتش رو کنسل کن", "cancel_visit", { visit_id: "[V1]" }],
   ["پرداخت", "[P1] 2 میلیون و نیم با کارتخوان داد", "add_payment", { patient_id: "[P1]", toman: 2_500_000, method: "pos" }],
   ["هزینه", "قبض برق کرج 850 هزار تومن", "add_expense", { toman: 850_000, office: "karaj" }],
