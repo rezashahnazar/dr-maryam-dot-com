@@ -70,23 +70,25 @@ export function check(raw: string | null, pages: readonly Page[]): { page: Page;
   if (!got) return null;
   const page = pages.find((p) => p.id === got.page), text = typeof got.text === "string" ? got.text.trim() : "";
   if (got.kind !== "answer" || !page || text.length < 8 || text.length > 600) return null;
-  if (!mayTellPatient(text) || alarmIn(text) || /https?:|www\./.test(text)) return null;
+  if (!mayTellPatient(text, page.id.startsWith("mine-") ? page.text : "") || alarmIn(text) || /https?:|www\./.test(text)) return null;
   // The two phones are the same on every page, so they may stand beside any answer.
   return onlyNumbersFrom(text, `${page.title} ${page.text} ${officeIds.map((o) => offices[o].phone).join(" ")}`) ? { page, text } : null;
 }
 
-export const askPages = (question: string, pages: readonly Page[]) => complete("guide", `${RULES}\n\n<pages>\n${pages.map((p) => `[${p.id}] ${p.title}: ${p.text}`).join("\n")}\n</pages>`, `<question>\n${question}\n</question>`, { max: 400, wait: 20_000 });
+/** Said only when some of the pages were written for the person who is asking. */
+const OWN = `Pages whose id starts with "mine-" were written by the doctor or the clinic for this very person. You may answer from them what they plainly say, in their own words, even though it is about this person. Anything about their body or treatment that those pages do not say is {"kind":"person"}.`;
+export const askPages = (question: string, pages: readonly Page[]) => complete("guide", `${RULES}${pages.some((p) => p.id.startsWith("mine-")) ? `\n${OWN}` : ""}\n\n<pages>\n${pages.map((p) => `[${p.id}] ${p.title}: ${p.text}`).join("\n")}\n</pages>`, `<question>\n${question}\n</question>`, { max: 400, wait: 20_000 });
 
 export type Answer = { kind: "warning" | "answer" | "person"; text: string; page?: { title: string; href: string }; id?: string };
 export const personText = `این را باید از مطب بپرسید: کرج ${offices.karaj.phone}، تهران ${offices.tehran.phone}.`;
-export async function askGuide(db: Db, stage: "staff" | "patients", raw: string): Promise<Answer> {
+export async function askGuide(db: Db, stage: "staff" | "patients", raw: string, own: readonly Page[] = []): Promise<Answer> {
   const question = raw.trim().slice(0, 400);
   if (question.length < 3) throw new Refused("سؤال را بنویسید.");
   const alarm = alarmIn(question);
   let out: Answer, page: string | null = null;
   if (alarm) out = { kind: "warning", text: alarmText(alarm) };
   else {
-    const clean = anonymous(question), pages = await approvedPages(), good = check(await askPages(clean, pages), pages);
+    const clean = anonymous(question), pages = [...own, ...(await approvedPages())], good = check(await askPages(clean, pages), pages);
     out = good ? { kind: "answer", text: faDigits(good.text).replace(/(?<=[۰-۹]),(?=[۰-۹])/g, "٬"), page: { title: good.page.title, href: good.page.href } } : { kind: "person", text: personText };
     page = good?.page.id ?? null;
   }

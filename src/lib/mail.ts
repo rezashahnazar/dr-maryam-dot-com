@@ -19,8 +19,8 @@ const API = process.env.RESEND_URL || "https://api.resend.com";
 export const moment = (day: string, clock: string) => new Date(`${day}T${clock}:00+03:30`);
 const REMIND_AT = "18:00";
 
-type V = { id: string; office: OfficeId; day: string; clock: string | null; minutes: number; name: string; status: string; email: string | null };
-const visitFor = (q: Q, id: string) => one<V>(q, "select v.id, v.office, v.day, v.clock, v.minutes, v.name, v.status, coalesce(v.email, p.email) as email from clinic.visits v left join clinic.patients p on p.id = v.patient_id where v.id = $1", [id]);
+type V = { id: string; office: OfficeId; day: string; clock: string | null; minutes: number; name: string; status: string; email: string | null; known: boolean };
+const visitFor = (q: Q, id: string) => one<V>(q, "select v.id, v.office, v.day, v.clock, v.minutes, v.name, v.status, coalesce(v.email, p.email) as email, p.email is not null as known from clinic.visits v left join clinic.patients p on p.id = v.patient_id where v.id = $1", [id]);
 
 const place = (o: OfficeId) => `مطب ${offices[o].name}: ${offices[o].address}\nنقشه: ${offices[o].map}\nتلفن: ${offices[o].phone}`;
 const slot = (v: V) => `${longDay(v.day)}${v.clock ? `، ساعت ${faDigits(v.clock)}` : ""}`;
@@ -36,7 +36,7 @@ export async function letters(q: Q, id: string, now = new Date()) {
   if (!v.email || v.day < today(now)) return;
   const put = (kind: string, subject: string, body: string, at = now) => q.query("insert into clinic.outbox (kind, visit_id, email, subject, body, send_at) values ($1, $2, $3, $4, $5, $6)", [kind, id, v.email, subject, body, at]);
   if (v.status === "confirmed") {
-    await put("confirm", told?.n ? `زمان نوبت شما تغییر کرد: ${slot(v)}` : `نوبت شما: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما در مطب ${doctor.name} برای ${slot(v)} ثبت شد.\n\n${place(v.office)}\n\n${change(v)}`);
+    await put("confirm", told?.n ? `زمان نوبت شما تغییر کرد: ${slot(v)}` : `نوبت شما: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما در مطب ${doctor.name} برای ${slot(v)} ثبت شد.\n\n${place(v.office)}\n\n${change(v)}${v.known ? `\n\nنوبت‌ها و برنامه‌ی شما: ${ORIGIN}/me` : ""}`);
     const at = moment(addDays(v.day, -1), REMIND_AT);
     if (at.getTime() - now.getTime() > 2 * 36e5) await put("remind", `یادآوری نوبت: ${slot(v)}`, `سلام ${v.name}،\n\nفردا، ${slot(v)}، در مطب ${doctor.name} منتظر شما هستیم.\n\n${place(v.office)}\n\n${change(v)}`, at);
   } else if (v.status === "cancelled" && told?.n) await put("cancel", `نوبت شما لغو شد: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot(v)} لغو شد.\nبرای گرفتن وقت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`);

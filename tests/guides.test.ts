@@ -39,7 +39,7 @@ describe("guides", () => {
     const views = new Set(settings.flatMap((g) => g.items.map((x) => x.id)));
     for (const g of guides) for (const s of g.steps) {
       if (s.at) expect(parts, `${g.id}: ${s.at}`).toContain(s.at);
-      const view = /view=(\w+)/.exec(s.path)?.[1];
+      const view = /settings\?view=(\w+)/.exec(s.path)?.[1];
       if (view) expect(views, `${g.id}: ${view}`).toContain(view);
     }
     expect(new Set(guides.map((g) => g.id)).size).toBe(guides.length);

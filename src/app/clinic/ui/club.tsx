@@ -13,7 +13,6 @@ import { Time } from "./time";
 
 const fa = (n: number, digits = 0) => n.toLocaleString("fa-IR", { maximumFractionDigits: digits });
 const latin = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace("٫", ".");
-export const cardNumber = (n: string) => `${n.slice(0, 4)} ${n.slice(4)}`.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]!);
 const CODE = /(?:^|\/c\/)([a-z0-9]{12})(?:$|[/?#\s])/;
 
 /** Opens the camera and gives back the code of the first of our cards it sees. */

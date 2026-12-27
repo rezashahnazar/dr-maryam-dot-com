@@ -28,6 +28,7 @@ export async function Footer() {
           {(await sitePairs()).length > 0 && <a href="/before-after">قبل و بعد</a>}
           {(await sitePieces()).length > 0 && <a href="/read">خواندنی‌ها</a>}
           <a href="/book">رزرو نوبت</a>
+          <a href="/me">صفحه‌ی من</a>
           <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
           <a href="/privacy">حریم خصوصی</a>
         </div>

@@ -1,10 +1,12 @@
 /** The demo: an invented practice in memory. No person, number, price or lot here is real. */
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join as path } from "node:path";
 import { priceGroups } from "@/content/price-list";
 import { officeOn, offices, type OfficeId } from "@/content/practice";
-import { draftPiece, findOpen, sortMessage } from "./ai";
+import { START } from "@/content/club";
+import { draftPiece, findOpen, signPlan, sortMessage } from "./ai";
 import { recordTreatment, type NewTreatment } from "./care";
+import { earn, handCard, join, makeCards, sellGift } from "./club";
 import { addDays, today, weekdayOf } from "./days";
 import { many, type Db } from "./db";
 import { embeddedDb } from "./embedded";
@@ -102,7 +104,7 @@ export async function demoDb(): Promise<Db> {
   await q("insert into clinic.returns (patient_id, office, kind, due, note, status) values ($1, 'karaj', 'review', $2, null, 'done')", [id(3, 0), addDays(first, 14)]);
   await q("update clinic.returns set status = 'done' where patient_id = $1 and kind = 'review'", [id(3, 0)]);
   for (const [name, days] of [["a", ago(second)], ["b", ago(third)]] as const) {
-    const pid = await addPhoto(db, doctor, { patient: id(3, 0), visit: name === "a" ? s2 : s3, angle: "detail", width: 900, height: 1200, bytes: readFileSync(join(process.cwd(), "src/assets/demo", `${name}.jpg`)) });
+    const pid = await addPhoto(db, doctor, { patient: id(3, 0), visit: name === "a" ? s2 : s3, angle: "detail", width: 900, height: 1200, bytes: readFileSync(path(process.cwd(), "src/assets/demo", `${name}.jpg`)) });
     await q("update clinic.photos set at = now() - make_interval(days => $2) where id = $1", [pid, days]);
   }
   await note(3, null, "کرم روشن‌کننده را مرتب می‌زند. قرار شد دفعه‌ی بعد درباره‌ی لیزر حرف بزنیم.", 41);
@@ -143,7 +145,7 @@ export async function demoDb(): Promise<Db> {
   const holiday = open("tehran", 1, 3, addDays(now, 3))[2]!;
   await q("insert into clinic.closures (office, first, last, label, staff_id) values ('tehran', $1, $1, 'تعطیلی نمونه', $2)", [holiday, doctor.id]);
   await q("update clinic.patients set email = 'demo' || right(mobile, 3) || '@example.com' where id = any($1)", [[id(3, 0), id(3, 3), id(3, 7)]]);
-  const [a, b] = (["a", "b"] as const).map((n) => readFileSync(join(process.cwd(), "src/assets/demo", `${n}.jpg`)));
+  const [a, b] = (["a", "b"] as const).map((n) => readFileSync(path(process.cwd(), "src/assets/demo", `${n}.jpg`)));
   for (const [i, [treatment, apart, caption]] of ([["melasma", "۳ ماه", "نمونه‌ی ساختگی"], ["co2-laser", "۶ هفته", null]] as const).entries()) await q("insert into clinic.gallery (id, patient_id, treatment, caption, apart, width, height, before, after, consent, staff_id) values ($8, $1, $2, $3, $4, 960, 1200, $5, $6, 'record', $7)", [id(3, 0), treatment, caption, apart, a, b, doctor.id, id(7, i)]);
   await q("insert into clinic.passes (patient_id, token_hash, until, created_by) values ($1, $2, now() + interval '1 year', $3)", [id(3, 0), sha(DEMO_PASS), doctor.id]);
 
@@ -171,6 +173,27 @@ export async function demoDb(): Promise<Db> {
     await q("insert into clinic.expenses (office, day, kind, label, toman, staff_id) values ($1, $2, $3, $4, $5, $6)", [office, addDays(now, -days), kind, label, toman, doctor.id]);
   for (const day of kPast.slice(1, 10)) await q("insert into clinic.closes (office, day, expected, counted, staff_id) select 'karaj', $1, x, x, $2 from (select jsonb_build_object('pos', coalesce(sum(toman) filter (where method = 'pos'), 0), 'card', coalesce(sum(toman) filter (where method = 'card'), 0), 'cash', coalesce(sum(toman) filter (where method = 'cash'), 0)) as x from clinic.payments where office = 'karaj' and day = $1) t", [day, assistant.id]);
   for (const day of tPast) await q("insert into clinic.closes (office, day, expected, counted, staff_id) values ('tehran', $1, '{\"pos\":0,\"card\":0,\"cash\":0}', '{\"pos\":0,\"card\":0,\"cash\":0}', $2)", [day, tehran.id]);
+  // The club, open for two months, with cards in some hands and credit from what was really paid here
+  await q("insert into clinic.settings (key, value) values ('club', $1)", [JSON.stringify({ ...START, on: true, welcome: 100_000, quiet: { plus: 2, hours: [{ office: "karaj", weekday: "Tue", from: "13:00", to: "15:00" }] } })]);
+  const plastic = await makeCards(db, doctor, { kind: "member", design: "wine", n: 100, note: "سفارش اول" });
+  const gifts = await makeCards(db, doctor, { kind: "gift", design: "paper", n: 50, note: "نوروز" });
+  await q("update clinic.card_batches set at = now() - interval '55 days' where id = $1", [plastic]);
+  const cards = await many<{ code: string }>(db, "select code from clinic.cards where batch_id = $1 order by number", [plastic]);
+  for (const [i, k] of [0, 3, 1, 7, 5, 9, 12, 2, 6].entries()) {
+    await join(db, doctor, id(3, k), { news: i % 3 !== 2, born: i ? "" : "7/23" });
+    if (i < 5) await handCard(db, doctor, cards[i]!.code, id(3, k));
+  }
+  await q("update clinic.members set joined_at = now() - interval '60 days'");
+  await q("alter table clinic.credits disable trigger credits_keep");
+  for (const m of await many<{ id: string; patient: string; visit: string | null; office: string; day: string; toman: number }>(db, "select p.id, p.patient_id as patient, p.visit_id as visit, p.office, p.day, p.toman from clinic.payments p join clinic.members m on m.patient_id = p.patient_id where p.void_at is null and p.toman > 0 and p.day > $1::date - 60 order by p.day", [now])) {
+    await earn(db, m, assistant.id);
+    await q("update clinic.credits set at = $2::date + interval '15 hours' where payment_id = $1", [m.id, m.day]);
+  }
+  await q("update clinic.credits set at = now() - interval '60 days', opens = opens - 60, ends = $2 where kind = 'welcome' and patient_id = $1", [id(3, 0), addDays(now, 24)]);
+  await q("alter table clinic.credits enable trigger credits_keep");
+  const gift = (await many<{ code: string }>(db, "select code from clinic.cards where batch_id = $1 order by number limit 1", [gifts]))[0]!;
+  await sellGift(db, assistant, { raw: gift.code, buyer: id(3, 1), toman: 2_000_000, method: "pos", office: "karaj" });
+  await signPlan(db, doctor, id(3, 0), null, "تا فردا ورزش نکنید و روی پیشانی دراز نکشید.\nضدآفتاب را هر دو ساعت تکرار کنید.\nمراجعه‌ی بعدی برای بررسی، دو هفته‌ی دیگر است.");
   (globalThis as unknown as { clinicReady?: boolean }).clinicReady = true;
   return db;
 }

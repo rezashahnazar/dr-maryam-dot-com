@@ -51,6 +51,9 @@ export function sample(kind: string, user: string, system: string): string | nul
     // Only what can be read off a page without understanding it: an office, a price, or a question written there.
     const q = user.replace(/<\/?question>|[؟?.،]/g, " ").trim(), pages = [...system.matchAll(/^\[([\w-]+)\] ([^:]+): (.+)$/gm)].map((m) => ({ id: m[1]!, title: m[2]!, text: m[3]! })), say = (page: string, text: string) => answer({ kind: "answer", page, text });
     const office = /تهران/.test(q) ? "office-tehran" : /کرج/.test(q) ? "office-karaj" : "", p = pages.find((x) => x.id === office);
+    const plan = pages.find((x) => x.id === "mine-plan"), next = pages.find((x) => x.id === "mine-next");
+    if (next && /نوبت|کی بیام|چه روزی/.test(q)) return say(next.id, next.text);
+    if (plan && /ورزش|دراز|آفتاب|شستن|بخواب/.test(q)) return say(plan.id, plan.text.split(": ").slice(1).join(": ").split(". ").find((x) => q.split(/\s+/).some((w) => w.length > 3 && x.includes(w.slice(0, 4)))) ?? plan.text);
     if (/قیمت|هزینه|چند تومان|چنده/.test(q)) {
       for (const x of pages.filter((y) => y.id.startsWith("price-"))) {
         const hit = x.text.slice(x.text.indexOf("تومان. ") + 7).split("؛ ").find((i) => q.split(/\s+/).some((w) => w.length > 3 && !/قیمت|هزینه|چند|تومان|تهران|است/.test(w) && i.split(":")[0]!.includes(w)));

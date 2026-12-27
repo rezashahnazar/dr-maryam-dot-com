@@ -25,6 +25,7 @@ export async function makePass(db: Db, s: Staff, patient: string) {
 export async function endPass(db: Db, s: Staff, patient: string) {
   await mayOpen(db, s, patient);
   await db.query("update clinic.passes set revoked_at = now() where patient_id = $1 and revoked_at is null", [patient]);
+  await db.query("delete from clinic.patient_sessions where patient_id = $1", [patient]);
   await log(db, s.id, "pass.end", { patient });
 }
 export const passOf = (q: Q, patient: string) => one<{ created_at: Date; until: Date }>(q, "select created_at, until from clinic.passes where patient_id = $1 and revoked_at is null and until > now()", [patient]);

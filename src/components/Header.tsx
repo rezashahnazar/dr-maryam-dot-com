@@ -16,7 +16,7 @@ export async function Header({ home = false }: { home?: boolean }) {
           {(await currentPrices()) && <a className="keep" href="/prices">قیمت‌ها</a>}
           {(await sitePairs()).length > 0 && <a href="/before-after">قبل و بعد</a>}
           <a href={home ? "#offices" : "/#offices"}>مطب‌ها</a>
-          <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
+          <a href="/me">صفحه‌ی من</a>
         </nav>
         <a className="btn" href="/book" data-book="">رزرو نوبت</a>
       </div>

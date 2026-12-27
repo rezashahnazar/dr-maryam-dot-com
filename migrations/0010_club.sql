@@ -7,8 +7,6 @@ create table clinic.members (
   patient_id uuid primary key references clinic.patients (id),
   invite text not null unique check (invite ~ '^[a-z0-9]{6}$'),
   friend_of uuid references clinic.patients (id),
-  news boolean not null default false,
-  news_at timestamptz,
   born_month int check (born_month between 1 and 12),
   born_day int check (born_day between 1 and 31),
   joined_at timestamptz not null default now(),
@@ -78,6 +76,8 @@ create table clinic.cards (
 );
 create index cards_by_patient on clinic.cards (patient_id) where patient_id is not null;
 
+-- Whether someone wants to hear from the clinic about anything but their own visits. Asked, never assumed.
+alter table clinic.patients add column news boolean not null default false, add column news_at timestamptz;
 alter table clinic.visits add column friend uuid references clinic.patients (id);
 
 alter table clinic.outbox drop constraint outbox_kind_check;

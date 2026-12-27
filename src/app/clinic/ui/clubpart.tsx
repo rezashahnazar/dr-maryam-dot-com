@@ -1,8 +1,10 @@
 import type { Member, Move } from "@/lib/club";
-import { dayDate, faDigits, today } from "@/lib/days";
+import { Born } from "@/app/me/enter";
+import { dayDate, today } from "@/lib/days";
 import { cardHand, cardLost, clubEdit, clubGive, clubLeave } from "../actions";
 import { Act, Sheet, Toman } from "./client";
-import { CardBox, cardNumber } from "./club";
+import { cardNumber } from "@/lib/cardno";
+import { CardBox } from "./club";
 import { Hidden, money } from "./parts";
 
 /** A member, on their own record: what they have, their card, and the rare things behind it. */
@@ -25,7 +27,7 @@ export function ClubPart({ id, m, boss, history }: { id: string; m: Member; boss
         <Sheet label="بیشتر" title="باشگاه" className="text">
           {history.length > 0 && <ul className="lines">{history.map((x, i) => <li key={i} className={x.void ? "void" : ""}><span>{x.label}<small>{dayDate(today(x.at))}{x.ends && x.toman > 0 && `، تا ${dayDate(x.ends)}`}</small></span><b className={x.toman < 0 ? "" : "ok"}>{x.toman < 0 ? "−" : "+"}{money(Math.abs(x.toman))}</b></li>)}</ul>}
           <h3>مشخصات</h3>
-          <Act action={clubEdit} className="stack"><Hidden patient={id} /><label className="f"><span>تولد، ماه و روز</span><input name="born" defaultValue={m.born ? faDigits(m.born.join("/")) : ""} placeholder="۷/۲۳" autoComplete="off" /></label><label className="check"><input type="checkbox" name="news" value="1" defaultChecked={m.news} /><span>خبر و پیشنهاد برایش فرستاده شود</span></label><button className="btn ghost" type="submit">ذخیره</button></Act>
+          <Act action={clubEdit} className="stack"><Hidden patient={id} /><Born value={m.born} /><label className="check"><input type="checkbox" name="news" value="1" defaultChecked={m.news} /><span>خبر و پیشنهاد برایش فرستاده شود</span></label><button className="btn ghost" type="submit">ذخیره</button></Act>
           <details className="more"><summary>پایان عضویت</summary><Act action={clubLeave}><Hidden patient={id} /><p className="hint">کارت‌ها بسته می‌شوند و اعتبار باقی‌مانده دیگر قابل استفاده نیست.</p><button className="btn danger small" type="submit">پایان عضویت</button></Act></details>
         </Sheet>
       </div>

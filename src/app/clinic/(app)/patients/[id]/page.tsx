@@ -14,6 +14,7 @@ import { clinicalOn, demo } from "@/lib/mode";
 import { voiceOn } from "@/lib/model";
 import { ledger, methodName, methods, owedBy, type Method } from "@/lib/money";
 import { clubRules, memberOf, moves, spendable } from "@/lib/club";
+import { Born } from "@/app/me/enter";
 import { ClubPart } from "../../../ui/clubpart";
 import { checkinsOf, intakeOf, intakeQuestions, passOf, signs } from "@/lib/passes";
 import { consentName, consentsOf, notesOf, patientOf, warningsOf, type ConsentKind, type Note } from "@/lib/patients";
@@ -206,7 +207,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
               <Fold guide="rec-club" title="باشگاه" side={club ? <b>{money(club.ready)}</b> : "عضو نیست"}>
                 {club ? <ClubPart id={id} m={club} boss={doctor} history={await moves(db, id)} /> : (
                   <Act action={clubJoin} className="stack"><Hidden patient={id} />
-                    <div className="cols"><label className="f"><span>تولد، ماه و روز</span><input name="born" placeholder="۷/۲۳" autoComplete="off" /></label><label className="f"><span>معرف</span><input name="friend" placeholder="موبایل یا کارت" autoComplete="off" /></label></div>
+                    <Born /><label className="f"><span>معرف</span><input name="friend" placeholder="موبایل یا کارت" autoComplete="off" /></label>
                     <label className="check"><input type="checkbox" name="news" value="1" /><span>خبر و پیشنهاد برایش فرستاده شود</span></label>
                     <button className="btn wide" type="submit">عضو شود</button>
                   </Act>

@@ -18,7 +18,7 @@ export function Tell({ token = "", letter = "", signs, phones }: { token?: strin
   );
   if (state.how) return <div className="result" role="status"><h3>{state.how === "fine" ? "ممنون که خبر دادید." : "سؤال شما رسید."}</h3><p>{state.how === "fine" ? "اگر چیزی تغییر کرد، از همین صفحه بگویید." : "مطب با شما تماس می‌گیرد. اگر عجله دارید، خودتان تماس بگیرید."}</p>{state.how === "question" && call}</div>;
   return (
-    <form {...form} onChange={(e) => setSome({ signs: e.currentTarget.querySelectorAll("input:checked").length, words: Boolean(e.currentTarget.querySelector("textarea")?.value.trim()) })}>
+    <form {...form} className="asks" onChange={(e) => setSome({ signs: e.currentTarget.querySelectorAll("input:checked").length, words: Boolean(e.currentTarget.querySelector("textarea")?.value.trim()) })}>
       <input type="hidden" name="token" value={token} /><input type="hidden" name="letter" value={letter} />
       <fieldset>
         <legend>آیا یکی از این‌ها را دارید؟</legend>

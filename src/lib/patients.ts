@@ -2,6 +2,7 @@ import type { OfficeId } from "@/content/practice";
 import { doctorOnly, mayOpen, mayWorkAt, needClinical, patientScope } from "./access";
 import { faDigits, latinDigits } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { isNumber } from "./cardno";
 import { withdrawAll } from "./gallery";
 import { sameId } from "./ids";
 import { normalMobile, readEmail, tidyName, validName } from "./input";
@@ -17,13 +18,14 @@ export async function findPatients(q: Q, s: Staff, words: string, limit = 40): P
   const name = tidyName(words).replace(/[%_\\]/g, "");
   // Whoever knows the whole number may find that person, wherever they were first seen.
   const whole = normalMobile(words);
-  const where = whole ? "p.mobile = $1" : digits.length >= 4 ? "p.mobile like '%' || $1" : "p.name ilike '%' || $1 || '%'";
+  const card = !whole && isNumber(digits) ? digits : null;
+  const where = whole ? "p.mobile = $1" : card ? "(p.mobile like '%' || $1 or p.id in (select k.patient_id from clinic.cards k where k.number = $1 and k.state = 'active'))" : digits.length >= 4 ? "p.mobile like '%' || $1" : "p.name ilike '%' || $1 || '%'";
   return many<Found>(q, `select p.id, p.name, p.mobile, p.email, p.birth_year, p.office, p.created_at, null as link,
       (select max(day) from clinic.visits v where v.patient_id = p.id and v.status = 'done') as last,
       (select min(day) from clinic.visits v where v.patient_id = p.id and v.status = 'confirmed') as next,
       (select count(*)::int from clinic.visits v where v.patient_id = p.id and v.status = 'done') as visits
     from clinic.patients p where ${where} and ($2::text[] is not null) and ${whole ? "true" : patientScope(s, 2)}
-    order by greatest(p.updated_at, (select max(v.updated_at) from clinic.visits v where v.patient_id = p.id)) desc nulls last limit $3`, [whole ?? (digits.length >= 4 ? digits : name), s.offices, limit]);
+    order by greatest(p.updated_at, (select max(v.updated_at) from clinic.visits v where v.patient_id = p.id)) desc nulls last limit $3`, [whole ?? card ?? (digits.length >= 4 ? digits : name), s.offices, limit]);
 }
 
 export const patientOf = (q: Q, id: string) =>
