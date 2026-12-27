@@ -37,8 +37,8 @@ export async function POST(req: Request) {
     if (isForm && !data.clock) for (const list of Object.values(free)) for (const o of list) o.times = null;
     const read = readRequest(data, new Date(), free);
     if (!read.ok) return reply(422, { why: read.why });
-    const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
-    const made = await createRequest(p, read.value, "web", new Date(), { link: from });
+    const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null, friend = /(?:^|;\s*)friend=([a-z0-9]{6})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend });
     if (!made.ok) return reply(409, { why: made.why });
     if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id });
     if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day); await flush(p); });

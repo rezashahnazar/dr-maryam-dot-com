@@ -3,12 +3,15 @@ import { mayOpen, mayWorkAt } from "./access";
 import { addDays, addPersianMonths, persianMonth, today, weekdayOf } from "./days";
 import { offices as officeFacts } from "@/content/practice";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { earn, spend, takeBack, undo } from "./club";
 import { crossOut } from "./patients";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
 export const methods = { pos: "کارت‌خوان", card: "کارت به کارت", cash: "نقد" } as const;
 export type Method = keyof typeof methods;
+/** Every way a bill was settled. Credit is not money, so it is in no till, no daily count and no income. */
+export const methodName: Record<Method | "credit", string> = { ...methods, credit: "اعتبار باشگاه" };
 export const isMethod = (v: string): v is Method => v in methods;
 export const expenseKinds = { rent: "اجاره", salary: "حقوق", stock: "خرید مواد", device: "دستگاه", bills: "قبض", other: "دیگر" } as const;
 export type ExpenseKind = keyof typeof expenseKinds;
@@ -39,15 +42,23 @@ export async function addCharge(db: Db, s: Staff, f: For, label: string, toman: 
   if (n <= 0 || !label.trim()) throw new Refused("شرح و مبلغ را وارد کنید.");
   await db.query("insert into clinic.charges (patient_id, visit_id, office, day, label, toman, staff_id) values ($1, $2, $3, $4, $5, $6, $7)", [f.patient, isId(f.visit) ? f.visit : null, f.office, today(), label.trim().slice(0, 120), n, s.id]);
 }
-export async function addPayment(db: Db, s: Staff, f: For, method: string, toman: number | null, day = today()) {
+export async function addPayment(db: Db, s: Staff, f: For, method: string, toman: number | null, day = today()): Promise<{ earned: number }> {
   await mayOpen(db, s, f.patient);
   mayWorkAt(s, f.office);
   const n = amount(toman);
-  if (!isMethod(method)) throw new Refused("روش پرداخت را انتخاب کنید.");
+  if (!isMethod(method) && method !== "credit") throw new Refused("روش پرداخت را انتخاب کنید.");
   if (n < 0 && s.role === "assistant") throw new Refused("برگرداندن پول را پزشک ثبت می‌کند.");
   if (await one(db, "select 1 from clinic.closes where office = $1 and day = $2", [f.office, day]) && s.role === "assistant") throw new Refused("حساب این روز بسته شده است.");
-  await db.query("insert into clinic.payments (id, patient_id, visit_id, office, day, method, toman, staff_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing", [f.id ?? null, f.patient, isId(f.visit) ? f.visit : null, f.office, day, method, n, s.id]);
-  await log(db, s.id, "payment.add", { patient: f.patient, detail: { toman: n, method } });
+  return transaction(db, async (c) => {
+    const owed = method === "credit" ? await owedBy(c, f.patient) : 0, visit = isId(f.visit) ? f.visit : null;
+    const row = await one<{ id: string }>(c, "insert into clinic.payments (id, patient_id, visit_id, office, day, method, toman, staff_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing returning id", [f.id ?? null, f.patient, visit, f.office, day, method, n, s.id]);
+    if (!row) return { earned: 0 };
+    const p = { id: row.id, patient: f.patient, visit, office: f.office, day, toman: n };
+    let earned = 0;
+    if (method === "credit") await spend(c, p, owed); else if (n > 0) earned = await earn(c, p, s.id); else await takeBack(c, p);
+    await log(c, s.id, "payment.add", { patient: f.patient, detail: { toman: n, method } });
+    return { earned };
+  });
 }
 /** Payments are crossed out by the doctor, not by the person who took the money. */
 export async function voidLine(db: Db, s: Staff, table: "charges" | "payments" | "expenses", id: string, why: string) {
@@ -56,6 +67,7 @@ export async function voidLine(db: Db, s: Staff, table: "charges" | "payments" |
   await transaction(db, async (c) => {
     const row = (await crossOut(c, table, s, id, why)) as { office?: string | null; treatment_id?: string | null };
     if (row.office) mayWorkAt(s, row.office);
+    if (table === "payments") await undo(c, id, s.id, why.trim());
     if (row.treatment_id && s.role !== "doctor") throw new Refused("این هزینه از یک درمان آمده است و با پزشک است.");
   });
 }
@@ -65,7 +77,7 @@ export type Takings = Record<Method, number>;
 const none = (): Takings => ({ pos: 0, card: 0, cash: 0 });
 export async function takings(q: Q, office: OfficeId, day: string): Promise<Takings> {
   const out = none();
-  for (const r of await many<{ method: Method; n: number }>(q, "select method, sum(toman)::bigint as n from clinic.payments where office = $1 and day = $2 and void_at is null group by 1", [office, day])) out[r.method] = r.n;
+  for (const r of await many<{ method: Method; n: number }>(q, "select method, sum(toman)::bigint as n from clinic.payments where office = $1 and day = $2 and void_at is null and method <> 'credit' group by 1", [office, day])) out[r.method] = r.n;
   return out;
 }
 export type Close = { office: OfficeId; day: string; expected: Takings; counted: Takings; note: string | null; by: string | null };
@@ -84,7 +96,7 @@ export async function closeDay(db: Db, s: Staff, office: string, day: string, co
 }
 /** Recent working days with money in them that nobody has closed. */
 export const openDays = (q: Q, offices: readonly OfficeId[], now = today()) =>
-  many<{ office: OfficeId; day: string }>(q, "select distinct m.office, m.day from clinic.payments m where m.office = any($1) and m.day < $2 and m.day >= $2::date - 14 and m.void_at is null and not exists (select 1 from clinic.closes c where c.office = m.office and c.day = m.day) order by 2 desc", [offices, now]);
+  many<{ office: OfficeId; day: string }>(q, "select distinct m.office, m.day from clinic.payments m where m.office = any($1) and m.day < $2 and m.day >= $2::date - 14 and m.void_at is null and m.method <> 'credit' and not exists (select 1 from clinic.closes c where c.office = m.office and c.day = m.day) order by 2 desc", [offices, now]);
 
 /* spending */
 export async function addExpense(db: Db, s: Staff, e: { office: string | null; day: string; kind: string; label: string; toman: number | null }) {
@@ -130,12 +142,12 @@ export type Month = { first: string; last: string; days: { day: string; office: 
 export async function month(q: Q, offices: readonly OfficeId[], day: string, shared: boolean): Promise<Month> {
   const [first, last] = persianMonth(day);
   const [days, billed, spent, visits, bySource] = await Promise.all([
-    many<{ day: string; office: OfficeId; n: number }>(q, "select day, office, sum(toman)::bigint as n from clinic.payments where office = any($1) and day between $2 and $3 and void_at is null group by 1, 2 order by 1", [offices, first, last]),
+    many<{ day: string; office: OfficeId; n: number }>(q, "select day, office, sum(toman)::bigint as n from clinic.payments where office = any($1) and day between $2 and $3 and void_at is null and method <> 'credit' group by 1, 2 order by 1", [offices, first, last]),
     one<{ n: number }>(q, "select coalesce(sum(toman), 0)::bigint as n from clinic.charges where office = any($1) and day between $2 and $3 and void_at is null", [offices, first, last]),
     one<{ n: number }>(q, "select coalesce(sum(toman), 0)::bigint as n from clinic.expenses where day between $2 and $3 and void_at is null and (office = any($1) or (office is null and $4))", [offices, first, last, shared]),
     one<{ came: number; missed: number }>(q, "select count(*) filter (where status in ('arrived', 'done'))::int as came, count(*) filter (where status = 'missed')::int as missed from clinic.visits where office = any($1) and day between $2 and $3", [offices, first, last]),
     many<{ title: string; visits: number; toman: number }>(q, `select coalesce(l.title, '') as title, count(distinct v.id)::int as visits, coalesce(sum(m.n), 0)::bigint as toman from clinic.visits v left join clinic.links l on l.id = v.link_id
-      left join lateral (select sum(toman) as n from clinic.payments where visit_id = v.id and void_at is null) m on true where v.office = any($1) and v.day between $2 and $3 and v.status in ('arrived', 'done') group by 1 order by 2 desc, 3 desc limit 8`, [offices, first, last]),
+      left join lateral (select sum(toman) as n from clinic.payments where visit_id = v.id and void_at is null and method <> 'credit') m on true where v.office = any($1) and v.day between $2 and $3 and v.status in ('arrived', 'done') group by 1 order by 2 desc, 3 desc limit 8`, [offices, first, last]),
   ]);
   const income: Record<string, number> = {};
   for (const d of days) income[d.office] = (income[d.office] ?? 0) + d.n;

@@ -36,11 +36,11 @@ export const synced: readonly Table[] = [
   { name: "messages", key: id, veil: { body: "متن در رایانه‌ی مطب است.", reply: null, hint: null } },
   { name: "passes", key: id, clinical: true }, { name: "checkins", key: id, clinical: true }, { name: "intakes", key: id, clinical: true },
   { name: "loose_ends", key: id, clinical: true }, { name: "plans", key: id, clinical: true }, { name: "followups", key: id, clinical: true }, { name: "pieces", key: id },
-  { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } }, { name: "waitlist", key: id }, { name: "freed", key: id },
+  { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } }, { name: "members", key: ["patient_id"] }, { name: "credits", key: id }, { name: "credit_uses", key: id }, { name: "card_batches", key: id }, { name: "cards", key: id }, { name: "waitlist", key: id }, { name: "freed", key: id },
 ];
 const tableOf = (name: string) => synced.find((t) => t.name === name);
 /** Written once and only ever crossed out, so the crossed-out copy is always the newer one. */
-const keptTables = new Set(["notes", "treatments", "stock_moves", "charges", "payments", "expenses"]);
+const keptTables = new Set(["notes", "treatments", "stock_moves", "charges", "payments", "expenses", "credits", "credit_uses"]);
 /** Where a photo's bytes are is each copy's own business. */
 const LOCAL = new Set(["bytes", "path"]);
 

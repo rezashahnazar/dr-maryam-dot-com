@@ -66,7 +66,7 @@ export const links = (q: Q) =>
       coalesce((select sum(opens) from clinic.link_days d where d.link_id = l.id), 0)::int as opens,
       (select count(*) from clinic.visits v where v.link_id = l.id)::int as asked,
       (select count(*) from clinic.visits v where v.link_id = l.id and v.status in ('arrived', 'done'))::int as came,
-      coalesce((select sum(m.toman) from clinic.payments m join clinic.visits v on v.id = m.visit_id where v.link_id = l.id and m.void_at is null), 0)::bigint as toman
+      coalesce((select sum(m.toman) from clinic.payments m join clinic.visits v on v.id = m.visit_id where v.link_id = l.id and m.void_at is null and m.method <> 'credit'), 0)::bigint as toman
     from clinic.links l order by l.active desc, l.created_at desc`);
 export async function addLink(db: Db, s: Staff, l: { slug: string; title: string; channel: string; target: string }) {
   const slug = l.slug.trim().toLowerCase();

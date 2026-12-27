@@ -11,6 +11,8 @@ import { addReturn, closeReturn, recordTreatment, voidTreatment, type Area, type
 import { addDays, fromPersian, latinDigits, shortDay, today } from "@/lib/days";
 import { askEmail, codesOn } from "@/lib/codes";
 import { pool } from "@/lib/db";
+import { cardBy, editMember, giveCredit, handCard, join, leave, loseCard, makeCards, membersList, saveRules, sellGift, useGift as spendGift } from "@/lib/club";
+import { rateGroups } from "@/content/club";
 import { heard, readDays } from "@/lib/followups";
 import { noteShown, type Note } from "@/lib/guides";
 import { once } from "@/lib/once";
@@ -170,8 +172,8 @@ const forVisit = (f: FormData) => ({ patient: text(f, "patient"), visit: nul(tex
 export const charge = act(async (s, f) => (await addCharge(pool(), s, forVisit(f), text(f, "label"), readToman(text(f, "toman"))), said("ثبت شد.")));
 export const payment = act(async (s, f) => {
   const n = readToman(text(f, "toman"));
-  await addPayment(pool(), s, forVisit(f), text(f, "method"), n !== null && text(f, "refund") ? -Math.abs(n) : n);
-  return said("پرداخت ثبت شد.");
+  const { earned } = await addPayment(pool(), s, forVisit(f), text(f, "method"), n !== null && text(f, "refund") ? -Math.abs(n) : n);
+  return said(earned ? `پرداخت ثبت شد. ${earned.toLocaleString("fa-IR")} تومان اعتبار گرفت.` : "پرداخت ثبت شد.");
 });
 export const lineVoid = act(async (s, f) => {
   const table = text(f, "table");
@@ -377,3 +379,34 @@ export async function guideNote(n: Note) {
   const s = await need();
   if (!demo()) await noteShown(pool(), s, { ...(n?.welcomed && { welcomed: true as const }), ...(typeof n?.hidden === "boolean" && { hidden: n.hidden }), ...(typeof n?.done === "string" && { done: n.done.slice(0, 40) }) });
 }
+
+/* the club */
+export const clubJoin = act(async (s, f) => (await join(pool(), s, text(f, "patient"), { news: Boolean(text(f, "news")), born: text(f, "born"), friend: text(f, "friend") }), said("عضو باشگاه شد.")));
+export const clubEdit = act(async (s, f) => (await editMember(pool(), s, text(f, "patient"), { news: Boolean(text(f, "news")), born: text(f, "born") }), said("ذخیره شد.")));
+export const clubLeave = act(async (s, f) => (await leave(pool(), s, text(f, "patient")), said("عضویت پایان یافت.")));
+export const clubGive = act(async (s, f) => (await giveCredit(pool(), s, text(f, "patient"), readToman(text(f, "toman")), text(f, "why")), said("اعتبار داده شد.")));
+export const cardHand = act(async (s, f) => {
+  const patient = text(f, "patient");
+  await handCard(pool(), s, text(f, "card"), patient);
+  return said("کارت داده شد.", text(f, "open") ? { go: `/clinic/patients/${patient}` } : {});
+});
+export const cardLost = act(async (s, f) => (await loseCard(pool(), s, text(f, "id")), said("کارت بسته شد. اعتبار سر جایش است.")));
+export const giftSell = act(async (s, f) => {
+  await sellGift(pool(), s, { raw: text(f, "card"), buyer: text(f, "patient"), toman: readToman(text(f, "toman")), method: text(f, "method"), office: text(f, "office") });
+  return said("کارت هدیه فروخته شد.", { go: `/clinic/patients/${text(f, "patient")}` });
+});
+export const giftUse = act(async (s, f) => { const n = await spendGift(pool(), s, text(f, "card"), text(f, "patient")); return said(`${n.toLocaleString("fa-IR")} تومان اعتبار اضافه شد.`, { go: `/clinic/patients/${text(f, "patient")}` }); });
+export const cardsMake = act(async (s, f) => (await makeCards(pool(), s, { kind: text(f, "kind"), design: text(f, "design"), n: count(text(f, "n")), note: text(f, "note") }), said("سفارش ساخته شد. فایل چاپ آماده است.")));
+export const clubRulesSave = act(async (s, f) => {
+  const pct = (k: string) => { const n = Number(latinDigits(text(f, k)).replace("٫", ".") || "0"); return Number.isFinite(n) ? n : NaN; }, toman = (k: string) => readToman(text(f, k)) ?? 0;
+  const at = (k: string) => (typeof f.get(k) === "string" ? clockOf(f, k) : "");
+  await saveRules(pool(), s, {
+    on: Boolean(text(f, "on")), rates: Object.fromEntries(rateGroups.map((g) => [g.id, pct(`rate.${g.id}`)])),
+    quiet: { plus: pct("quiet"), hours: f.getAll("calm").map(String).map((k) => { const [office = "", weekday = ""] = k.split("."); return { office, weekday, from: at("calm.from"), to: at("calm.to") }; }) },
+    opens: pct("opens"), months: pct("months"), share: pct("share"), cap: toman("cap"), welcome: toman("welcome"), birthday: toman("birthday"), back: toman("back"), friend: { giver: toman("giver"), guest: toman("guest") },
+    levels: [0, 1, 2].map((i) => ({ name: text(f, `level.${i}.name`, 30), visits: i ? pct(`level.${i}.visits`) : 0, plus: pct(`level.${i}.plus`) })),
+  });
+  return said("قانون‌ها ذخیره شد.");
+});
+export async function clubFind(words: string) { const s = await need(); return membersList(pool(), s, String(words).slice(0, 60)); }
+export async function cardFind(raw: string) { await need(); const c = await cardBy(pool(), String(raw).slice(0, 200)); return c ? { code: c.code } : null; }

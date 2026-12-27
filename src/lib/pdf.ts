@@ -1,0 +1,47 @@
+/** Flat shapes to a print file: a small PDF with exact millimetres, CMYK ink, and the trim and bleed a printer looks for. No fonts, no pictures. */
+import { deflateSync } from "node:zlib";
+import type { Shape } from "./cardface";
+
+const PT = 72 / 25.4, f = (n: number) => String(Math.round(n * 1000) / 1000);
+/** Ink for each color of the cards, mixed by hand so the burgundy does not print as red. */
+const INK: Record<string, string> = {
+  "#651d32": "0.34 0.93 0.55 0.48", "#742a40": "0.34 0.88 0.50 0.38", "#f3e3d8": "0.03 0.10 0.13 0", "#3c0f1d": "0.45 0.92 0.60 0.70",
+  "#f4efe9": "0.03 0.04 0.07 0", "#e9e0d6": "0.07 0.09 0.14 0.01", "#1c1618": "0.65 0.65 0.60 0.80", "#2b2225": "0.60 0.62 0.56 0.70", "#d9b99b": "0.14 0.26 0.40 0.01", "#ecd9c6": "0.06 0.13 0.21 0", "#000000": "0 0 0 1",
+};
+/** SVG path commands (absolute M L H V C Q Z) as PDF ones. */
+export function path(d: string) {
+  const t = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [];
+  let i = 0, cmd = "", x = 0, y = 0, out = "";
+  const n = () => Number(t[i++]);
+  while (i < t.length) {
+    if (/[A-Za-z]/.test(t[i]!)) cmd = t[i++]!;
+    if (cmd === "M") { x = n(); y = n(); out += `${f(x)} ${f(y)} m `; cmd = "L"; }
+    else if (cmd === "L") { x = n(); y = n(); out += `${f(x)} ${f(y)} l `; }
+    else if (cmd === "H") { x = n(); out += `${f(x)} ${f(y)} l `; }
+    else if (cmd === "V") { y = n(); out += `${f(x)} ${f(y)} l `; }
+    else if (cmd === "C") { const p = [n(), n(), n(), n(), n(), n()]; out += `${p.map(f).join(" ")} c `; x = p[4]!; y = p[5]!; }
+    else if (cmd === "Q") { const a = n(), b = n(), c = n(), e = n(); out += `${f(x + (2 / 3) * (a - x))} ${f(y + (2 / 3) * (b - y))} ${f(c + (2 / 3) * (a - c))} ${f(e + (2 / 3) * (b - e))} ${f(c)} ${f(e)} c `; x = c; y = e; }
+    else if (cmd === "Z" || cmd === "z") out += "h ";
+    else throw new Error(`path command ${cmd}`);
+  }
+  return out;
+}
+export function printFile(pages: readonly (readonly Shape[])[], size: { w: number; h: number; bleed: number }, title: string) {
+  const parts: Buffer[] = [Buffer.from("%PDF-1.6\n%\u00e2\u00e3\u00cf\u00d3\n", "latin1")], at: number[] = [];
+  let length = parts[0]!.length;
+  const put = (n: number, ...body: (string | Buffer)[]) => { at[n] = length; for (const b of [`${n} 0 obj\n`, ...body, "\nendobj\n"]) { const x = typeof b === "string" ? Buffer.from(b, "latin1") : b; parts.push(x); length += x.length; } };
+  const W = (size.w + 2 * size.bleed) * PT, H = (size.h + 2 * size.bleed) * PT, b = size.bleed * PT, box = `[${f(b)} ${f(b)} ${f(W - b)} ${f(H - b)}]`, first = 4;
+  put(1, `<</Type/Catalog/Pages 2 0 R>>`);
+  put(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${first + i * 2} 0 R`).join(" ")}]>>`);
+  put(3, `<</Title(${title.replace(/[^\x20-\x7e]|[()\\]/g, "")})>>`);
+  pages.forEach((shapes, i) => {
+    // The page is turned once so millimetres run from the trimmed top left corner.
+    const ops = `q ${f(PT)} 0 0 ${f(-PT)} ${f(b)} ${f(H - b)} cm\n${shapes.map((s) => `q ${s.m.map(f6).join(" ")} cm ${INK[s.fill] ?? "0 0 0 1"} k ${path(s.d)}${s.even ? "f*" : "f"} Q`).join("\n")}\nQ`, z = deflateSync(Buffer.from(ops, "latin1"));
+    put(first + i * 2, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${f(W)} ${f(H)}]/BleedBox[0 0 ${f(W)} ${f(H)}]/TrimBox${box}/Resources<<>>/Contents ${first + i * 2 + 1} 0 R>>`);
+    put(first + i * 2 + 1, `<</Length ${z.length}/Filter/FlateDecode>>\nstream\n`, z, "\nendstream");
+  });
+  const n = first + pages.length * 2, xref = length;
+  parts.push(Buffer.from(`xref\n0 ${n}\n0000000000 65535 f \n${Array.from({ length: n - 1 }, (_, i) => `${String(at[i + 1]).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<</Size ${n}/Root 1 0 R/Info 3 0 R>>\nstartxref\n${xref}\n%%EOF`, "latin1"));
+  return Buffer.concat(parts);
+}
+const f6 = (n: number) => String(Math.round(n * 1e6) / 1e6);

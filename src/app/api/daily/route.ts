@@ -3,6 +3,7 @@ import { readAhead } from "@/lib/ai";
 import { hasDb, pool } from "@/lib/db";
 import { sendFollowups } from "@/lib/followups";
 import { renewInstagram, sweepLetters } from "@/lib/inbound";
+import { morning } from "@/lib/club";
 import { digest, flush } from "@/lib/mail";
 import { forgetOnce } from "@/lib/once";
 import { askReviews } from "@/lib/reviews";
@@ -20,6 +21,7 @@ export async function GET() {
   await sweepLetters(db);
   await sendFollowups(db);
   await askReviews(db);
+  await morning(db);
   await digest(db);
   const out = await flush(db);
   await db.query("delete from clinic.attempts where at < now() - interval '1 day'");

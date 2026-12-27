@@ -8,8 +8,9 @@ import { fastLinks, fetchWhole } from "@/client/fast";
  * What makes the clinic feel like an app on the device and not like pages on the internet: a link opens its screen without
  * loading anything twice, the screens someone is about to open are already here, and what others change shows up by itself.
  */
-const SCREEN = /^\/clinic(?:\/(?:calendar|patients|returns|stock|money|messages|content|settings)(?:\/[^/]+)?)?$/;
-const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messages"], MORE = ["/clinic/returns", "/clinic/money", "/clinic/stock", "/clinic/content", "/clinic/settings"];
+const SCREEN = /^\/clinic(?:\/(?:calendar|patients|returns|stock|money|messages|content|settings|club|card)(?:\/[^/]+)?)?$/;
+const CARD = /(?:^|\/c\/)([a-z0-9]{12})$/;
+const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messages"], MORE = ["/clinic/returns", "/clinic/club", "/clinic/money", "/clinic/stock", "/clinic/content", "/clinic/settings"];
 const QUICK = 9_000, SLOW = 40_000, IDLE = 120_000;
 
 export function Live() {
@@ -49,6 +50,29 @@ export function Live() {
     if (then === null) return;
     if (then !== (seen.current?.n ?? "")) router.refresh(); else check.current();
   }, [path, query, router]);
+
+  // A scanner on the desk types like a very fast hand. Keys are read by their place, so a Persian keyboard changes nothing.
+  useEffect(() => {
+    let line = "", last = 0;
+    const key = (e: KeyboardEvent) => {
+      if (e.timeStamp - last > 45) line = "";
+      last = e.timeStamp;
+      const c = /^Key([A-Z])$/.exec(e.code)?.[1]?.toLowerCase() ?? /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? ({ Slash: "/", Period: ".", Minus: "-", Semicolon: ":" } as Record<string, string>)[e.code];
+      if (c) { line = (line + c).slice(-80); return; }
+      if (e.code !== "Enter" && e.code !== "NumpadEnter") return;
+      const code = line.length > 11 ? CARD.exec(line)?.[1] : undefined;
+      line = "";
+      if (!code) return;
+      e.preventDefault(); e.stopPropagation();
+      const at = document.activeElement as HTMLInputElement | null;
+      // A box that asks for a card gets it; anywhere else the card opens whose it is.
+      if (at?.matches("[data-card]")) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(at, code); at.dispatchEvent(new Event("input", { bubbles: true })); return; }
+      if (at?.matches("input,textarea")) { const p = Object.getPrototypeOf(at); Object.getOwnPropertyDescriptor(p, "value")!.set!.call(at, ""); at.dispatchEvent(new Event("input", { bubbles: true })); }
+      router.push(`/clinic/card/${code}`);
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  }, [router]);
 
   // Changes made by others, the connection, and a new version of the app.
   useEffect(() => {

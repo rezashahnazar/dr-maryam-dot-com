@@ -10,6 +10,8 @@ import { log, type Staff } from "./staff";
 
 const items = priceGroups.flatMap((g) => g.items);
 export const itemName = (id: string) => items.find((i) => i.id === id)?.name ?? id;
+/** Which part of the price list an item is in. */
+export const groupOf = (id: string) => priceGroups.find((g) => g.items.some((i) => i.id === id))?.id ?? null;
 export const isItem = (id: string) => items.some((i) => i.id === id);
 
 /** The prices in force on a day, or null when none were ever saved in the app. */

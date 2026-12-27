@@ -8,7 +8,7 @@ type Reader = (v: HTMLVideoElement) => Promise<string[]>;
 declare global { interface Window { BarcodeDetector?: { new (o: { formats: string[] }): { detect(v: HTMLVideoElement): Promise<{ rawValue: string }[]> }; getSupportedFormats(): Promise<string[]> } } }
 
 /** The phone's own reader where it knows this kind of code, otherwise one that is fetched when first needed. */
-async function reader(): Promise<Reader> {
+export async function reader(): Promise<Reader> {
   const formats = ["data_matrix", "code_128", "ean_13", "qr_code"];
   const own = await window.BarcodeDetector?.getSupportedFormats().catch(() => []) ?? [];
   if (window.BarcodeDetector && formats.slice(0, 3).every((f) => own.includes(f))) { const d = new window.BarcodeDetector({ formats }); return async (v) => (await d.detect(v)).map((x) => x.rawValue); }

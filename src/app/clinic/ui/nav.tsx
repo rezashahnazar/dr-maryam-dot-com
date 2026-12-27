@@ -10,6 +10,7 @@ const every: [string, string, ReactNode][] = [
   ["/clinic/patients", "بیماران", icon(<><circle cx="12" cy="8.5" r="3.8" /><path d="M4.8 20c.6-3.6 3.5-5.6 7.2-5.6s6.6 2 7.2 5.6" /></>)],
   ["/clinic/messages", "پیام‌ها", icon(<path d="M5 5.5h14a1.6 1.6 0 0 1 1.6 1.6v8.3A1.6 1.6 0 0 1 19 17h-7l-4.4 3.4V17H5a1.6 1.6 0 0 1-1.6-1.6V7.1A1.6 1.6 0 0 1 5 5.5z" />)],
   ["/clinic/returns", "برگشت‌ها", icon(<><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20.4 3.6v4h-4" /></>)],
+  ["/clinic/club", "باشگاه", icon(<><rect x="3.500" y="6" width="17" height="12.500" rx="3" /><path d="M12 15.300l-2.500-2.300a1.600 1.600 0 0 1 2.500-2 1.600 1.600 0 0 1 2.500 2z" /></>)],
   ["/clinic/money", "حساب", icon(<><rect x="3.5" y="6" width="17" height="12.5" rx="3" /><path d="M3.5 10.5h17M7.5 15h3" /></>)],
   ["/clinic/stock", "انبار", icon(<><path d="M12 3.6l7.6 4v8.8l-7.6 4-7.6-4V7.600z" /><path d="M4.6 7.700l7.4 4 7.4-4M12 11.700v8.5" /></>)],
   ["/clinic/content", "محتوا", icon(<><rect x="6" y="3.500" width="12" height="17" rx="3" /><path d="M10.500 9.200v5.600l4.600-2.800z" /></>)],

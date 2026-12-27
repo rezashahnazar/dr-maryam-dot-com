@@ -14,8 +14,8 @@ export async function board(q: Q, s: Staff, closed: readonly Closure[], day = to
   const last = addDays(day, 6);
   const [row, due, hours, used] = await Promise.all([
     one<{ taken: number; before: number; asks: number; msgs: number }>(q, `select
-      (select coalesce(sum(toman), 0) from clinic.payments where office = any($1) and day = $2 and void_at is null) as taken,
-      (select coalesce(sum(toman), 0) from clinic.payments where office = any($1) and day = $2::date - 7 and void_at is null) as before,
+      (select coalesce(sum(toman), 0) from clinic.payments where office = any($1) and day = $2 and void_at is null and method <> 'credit') as taken,
+      (select coalesce(sum(toman), 0) from clinic.payments where office = any($1) and day = $2::date - 7 and void_at is null and method <> 'credit') as before,
       (select count(*) from clinic.visits where status = 'new' and office = any($1) and day >= $2::date - 7)::int as asks,
       (select count(*) from clinic.messages where status = 'open' and (office is null or office = any($1)) and need = $3)::int as msgs`, [s.offices, day, s.role === "doctor" ? "doctor" : "assistant"]),
     returnsDue(q, s.offices, last, day), hoursOf(q),

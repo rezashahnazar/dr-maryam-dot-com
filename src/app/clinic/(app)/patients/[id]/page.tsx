@@ -12,7 +12,9 @@ import { isId, pool } from "@/lib/db";
 import { byEmail, followupsOf } from "@/lib/followups";
 import { clinicalOn, demo } from "@/lib/mode";
 import { voiceOn } from "@/lib/model";
-import { ledger, methods, owedBy, type Method } from "@/lib/money";
+import { ledger, methodName, methods, owedBy, type Method } from "@/lib/money";
+import { clubRules, memberOf, moves, spendable } from "@/lib/club";
+import { ClubPart } from "../../../ui/clubpart";
 import { checkinsOf, intakeOf, intakeQuestions, passOf, signs } from "@/lib/passes";
 import { consentName, consentsOf, notesOf, patientOf, warningsOf, type ConsentKind, type Note } from "@/lib/patients";
 import { angles, photosOf, type Photo } from "@/lib/photos";
@@ -22,7 +24,7 @@ import { VISIT_SAID } from "@/lib/samples";
 import { logOpen } from "@/lib/staff";
 import { batches } from "@/lib/stock";
 import { statusName, visitsOf, type Visit } from "@/lib/visits";
-import { charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
+import { clubJoin, charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
 import { need } from "../../../session";
 import { Act, Sheet, Toman } from "../../../ui/client";
 import { After, Before, During } from "../../../ui/desk";
@@ -88,6 +90,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
   ]);
   const [off, loose, plan, checks] = record ? await Promise.all([switchedOff(db), looseOf(db, id), planOf(db, id), followupsOf(db, id)]) : [[], [], undefined, []];
   const ai = { brief: aiOn() && !off.includes("brief"), visit: aiOn() && !off.includes("visit"), plan: aiOn() && !off.includes("plan") }, ready = record && ai.brief ? await readyBrief(db, id) : null;
+  const rulesOf = await clubRules(db), club = rulesOf.on ? await memberOf(db, id, rulesOf) : null, credit = club ? await spendable(db, id, owed) : 0;
   const visit = visits.find((v) => v.id === q.visit) ?? visits.find((v) => v.status === "arrived") ?? null;
   const live = visit && (visit.status === "arrived" || visit.status === "done") ? visit : null;
   const office = live?.office ?? here ?? (s.offices.includes(p.office) ? p.office : s.offices[0]!);
@@ -181,6 +184,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
               <button className="btn wide" type="submit">ثبت پرداخت</button>
               {s.role !== "assistant" && <details className="more"><summary>برگشت پول</summary><label className="check"><input type="checkbox" name="refund" value="1" /><span>این مبلغ به بیمار برگردانده شد</span></label></details>}
             </Act>
+            {credit > 0 && <Act action={payment}><Hidden patient={id} visit={live?.id ?? visit?.id} office={office} method="credit" toman={String(credit)} /><button className="btn ghost wide" type="submit">{money(credit)} از اعتبارش کم شود</button></Act>}
             <details className="more"><summary>هزینه‌ی دیگر</summary>
               <Act action={charge} className="stack"><Hidden patient={id} visit={live?.id ?? visit?.id} office={office} /><label className="f"><span>شرح</span><input name="label" required defaultValue="ویزیت" maxLength={120} /></label><div className="f"><span>مبلغ</span><Toman name="toman" required label="مبلغ" /></div><button className="btn ghost" type="submit">اضافه شود</button></Act>
             </details>
@@ -188,7 +192,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
               <ul className="lines">
                 {lines.slice(0, 4).map((l) => (
                   <li key={l.id} className={`${l.type}${l.void_at ? " void" : ""}`}>
-                    <span>{l.type === "payment" ? `${l.toman < 0 ? "برگشت پول، " : ""}${methods[l.label as Method]}` : l.label}<small>{shortDay(l.day)}{l.by && `، ${l.by}`}</small></span>
+                    <span>{l.type === "payment" ? `${l.toman < 0 ? "برگشت پول، " : ""}${methodName[l.label as Method]}` : l.label}<small>{shortDay(l.day)}{l.by && `، ${l.by}`}</small></span>
                     <b>{l.type === "payment" ? money(-l.toman) : money(l.toman)}</b>
                     {!l.void_at && !l.treatment && (s.role !== "assistant" || l.type === "charge") && <Cross action={lineVoid} fields={{ id: l.id, table: l.type === "charge" ? "charges" : "payments" }} />}
                   </li>
@@ -198,6 +202,17 @@ export default async function PatientPage({ params, searchParams }: Props) {
           </Panel>
 
           <section className="panel flush folds">
+            {rulesOf.on && s.role !== "admin" && (
+              <Fold guide="rec-club" title="باشگاه" side={club ? <b>{money(club.ready)}</b> : "عضو نیست"}>
+                {club ? <ClubPart id={id} m={club} boss={doctor} history={await moves(db, id)} /> : (
+                  <Act action={clubJoin} className="stack"><Hidden patient={id} />
+                    <div className="cols"><label className="f"><span>تولد، ماه و روز</span><input name="born" placeholder="۷/۲۳" autoComplete="off" /></label><label className="f"><span>معرف</span><input name="friend" placeholder="موبایل یا کارت" autoComplete="off" /></label></div>
+                    <label className="check"><input type="checkbox" name="news" value="1" /><span>خبر و پیشنهاد برایش فرستاده شود</span></label>
+                    <button className="btn wide" type="submit">عضو شود</button>
+                  </Act>
+                )}
+              </Fold>
+            )}
             <Fold guide="rec-returns" title="برگشت‌ها" side={returns[0] ? near(returns[0].due) : "ندارد"}>
               {returns.length > 0 && <ul className="plain">{returns.map((r) => <li key={r.id}><span>{r.item ? `${returnKind[r.kind]} ${itemName(r.item)}` : r.note || "تماس"}<small>{shortDay(r.due)}{r.booked && "، نوبت دارد"}</small></span><Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">لازم نیست</button></Act></li>)}</ul>}
               <details className="more"><summary>پیگیری تازه</summary>

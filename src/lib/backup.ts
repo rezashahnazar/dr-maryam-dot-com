@@ -2,7 +2,7 @@
 import type { Q } from "./db";
 
 /** Parents before children, so the copy can be put back in this order. */
-export const tables = ["staff", "audit", "links", "link_days", "patients", "visits", "visit_events", "notes", "consents", "photo_keys", "photos", "products", "batches", "treatments", "stock_moves", "rules", "returns", "prices", "charges", "payments", "obligations", "expenses", "closes", "messages", "passes", "checkins", "intakes", "loose_ends", "plans", "followups", "pieces", "hours", "closures", "gallery", "settings", "outbox", "guide", "hubs", "conflicts", "drafts", "offline_ops", "exams", "waitlist", "freed", "passkeys"] as const;
+export const tables = ["staff", "audit", "links", "link_days", "patients", "visits", "visit_events", "notes", "consents", "photo_keys", "photos", "products", "batches", "treatments", "stock_moves", "rules", "returns", "prices", "charges", "payments", "members", "credits", "credit_uses", "card_batches", "cards", "obligations", "expenses", "closes", "messages", "passes", "checkins", "intakes", "loose_ends", "plans", "followups", "pieces", "hours", "closures", "gallery", "settings", "outbox", "guide", "hubs", "conflicts", "drafts", "offline_ops", "exams", "waitlist", "freed", "passkeys"] as const;
 export type Backup = { made: string; format: 1; tables: Record<string, unknown[]> };
 
 export async function exportAll(q: Q): Promise<Backup> {

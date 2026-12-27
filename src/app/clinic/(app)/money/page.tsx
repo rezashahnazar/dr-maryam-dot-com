@@ -3,7 +3,7 @@ import { isOfficeId, officeIds, offices, type OfficeId } from "@/content/practic
 import { placeToday } from "@/lib/attention";
 import { addDays, addPersianMonths, dayName, faDigits, longDay, monthName, near, persianMonth, persianParts, shortDay, today } from "@/lib/days";
 import { many, pool } from "@/lib/db";
-import { closeOf, expenseKinds, expensesIn, methods, month, obligations, openDays, periods, takings, workingDays, type ExpenseKind, type Method, type Period } from "@/lib/money";
+import { closeOf, expenseKinds, expensesIn, methodName, methods, month, obligations, openDays, periods, takings, type ExpenseKind, type Method, type Period, workingDays } from "@/lib/money";
 import { twoReports, type Rate } from "@/lib/report";
 import { dayClose, expense, lineVoid, obligation, obligationDone, obligationDrop } from "../../actions";
 import { need } from "../../session";
@@ -33,7 +33,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
   async function Day() {
     const [sum, close, left, paid] = await Promise.all([takings(db, office, day), closeOf(db, office, day), openDays(db, s.offices),
-      many<{ id: string; patient_id: string; name: string; method: Method; toman: number; by: string | null; void_at: Date | null }>(db, "select m.id, m.patient_id, p.name, m.method, m.toman, s.name as by, m.void_at from clinic.payments m join clinic.patients p on p.id = m.patient_id left join clinic.staff s on s.id = m.staff_id where m.office = $1 and m.day = $2 order by m.at desc", [office, day])]);
+      many<{ id: string; patient_id: string; name: string; method: Method; toman: number; by: string | null; void_at: Date | null }>(db, "select m.id, m.patient_id, p.name, m.method, m.toman, s.name as by, m.void_at from clinic.payments m join clinic.patients p on p.id = m.patient_id left join clinic.staff s on s.id = m.staff_id where m.office = $1 and m.day = $2 and m.method <> 'credit' order by m.at desc", [office, day])]);
     const total = M.reduce((n, m) => n + sum[m], 0);
     return (
       <>
@@ -44,7 +44,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         {left.length > 0 && <p className="notice">بسته نشده: {left.slice(0, 6).map((d) => <a key={d.office + d.day} href={`/clinic/money?office=${d.office}&day=${d.day}`}>{shortDay(d.day)} {offices[d.office].name}</a>)}</p>}
         <div className="two">
           <Panel guide="money-day" title="دریافتی‌ها" side={<Money n={total} />} className="flush">
-            {paid.length ? <ul className="lines">{paid.map((m) => <li key={m.id} className={m.void_at ? "void" : ""}><span><a href={`/clinic/patients/${m.patient_id}`}>{m.name}</a><small>{methods[m.method]}{m.by && `، ${m.by}`}</small></span><b>{money(m.toman)}</b></li>)}</ul> : <Empty>دریافتی ثبت نشده است.</Empty>}
+            {paid.length ? <ul className="lines">{paid.map((m) => <li key={m.id} className={m.void_at ? "void" : ""}><span><a href={`/clinic/patients/${m.patient_id}`}>{m.name}</a><small>{methodName[m.method]}{m.by && `، ${m.by}`}</small></span><b>{money(m.toman)}</b></li>)}</ul> : <Empty>دریافتی ثبت نشده است.</Empty>}
           </Panel>
           <Panel guide="money-close" title="بستن حساب روز">
             {close ? (
