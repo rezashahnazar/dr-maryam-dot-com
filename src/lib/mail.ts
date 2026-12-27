@@ -86,14 +86,14 @@ export function calendarFile(v: V) {
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//dr-maryam.com//FA", "BEGIN:VEVENT", `UID:${v.id}@dr-maryam.com`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(from)}`, `DTEND:${utc(to)}`, `SUMMARY:نوبت ${doctor.name}`, `LOCATION:${offices[v.office].address.replace(/([,;])/g, "\\$1")}`, `URL:${offices[v.office].map}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
 type Letter = { id: string; kind: string; visit_id: string | null; email: string; subject: string; body: string; send_at: Date; tries: number; provider_id: string | null };
-const call = (path: string, init: RequestInit) => fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...init.headers }, signal: AbortSignal.timeout(15_000) });
+export const resend = (path: string, init: RequestInit) => fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...init.headers }, signal: AbortSignal.timeout(15_000) });
 
 /** Hands over what is waiting, and takes back reminders for visits that changed. Safe to run at any time, by several at once. */
 export async function flush(db: Db, now = new Date()) {
   if (!mailOn()) return { sent: 0, failed: 0 };
   const out = { sent: 0, failed: 0 };
   for (const l of await many<{ id: string; provider_id: string }>(db, "select id, provider_id from clinic.outbox where status = 'dropped' and provider_id is not null and send_at > $1 limit 50", [now])) {
-    const res = await call(`/emails/${l.provider_id}/cancel`, { method: "POST" }).catch(() => null);
+    const res = await resend(`/emails/${l.provider_id}/cancel`, { method: "POST" }).catch(() => null);
     if (res?.ok || res?.status === 404) await db.query("update clinic.outbox set provider_id = null where id = $1", [l.id]);
   }
   for (let i = 0; i < 40; i++) {
@@ -102,7 +102,7 @@ export async function flush(db: Db, now = new Date()) {
       const l = await one<Letter>(c, "select id, kind, visit_id, email, subject, body, send_at, tries, provider_id from clinic.outbox where status = 'waiting' and send_at < $1::timestamptz + interval '29 days' and (tries = 0 or created_at < now() - make_interval(mins => tries * 5)) order by send_at limit 1 for update skip locked", [now]);
       if (!l) return false;
       const v = l.kind === "confirm" && l.visit_id ? await visitFor(c, l.visit_id) : undefined;
-      const res = await call("/emails", { method: "POST", headers: { "Idempotency-Key": l.id }, body: JSON.stringify({
+      const res = await resend("/emails", { method: "POST", headers: { "Idempotency-Key": l.id }, body: JSON.stringify({
         from: process.env.MAIL_FROM, to: [l.email], subject: l.subject, text: l.body, html: html(l.subject, l.body),
         ...(l.send_at.getTime() > now.getTime() + 60_000 ? { scheduled_at: l.send_at.toISOString() } : {}),
         ...(v?.clock ? { attachments: [{ filename: "visit.ics", content: Buffer.from(calendarFile(v)).toString("base64") }] } : {}),

@@ -12,6 +12,7 @@ import { linkNew, linkSet, messageDone, messageHand, messageNew, seen } from "..
 import { need } from "../../session";
 import { Act, Copy, Sheet } from "../../ui/client";
 import { Answer } from "../../ui/ai-text";
+import { Letter } from "../../ui/letter";
 import { AiMark } from "../../ui/mark";
 import { Empty, Hidden, money, Panel, Phone, Tabs, Top } from "../../ui/parts";
 
@@ -20,6 +21,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
   const rows = view === "links" ? [] : await messages(db, s, view as "open" | "done"), list: Talk[] = view === "open" ? talks(rows) : rows.map((m) => ({ ...m, earlier: [] }));
   const sorts = await may(db, "triage");
   const goes = (m: Message) => Boolean(m.thread && isDirect(m.channel) && (demo() || connected(m.channel)));
+  const letter = (m: Message) => m.channel === "email" && m.external_id && !demo() && connected("email") && <Letter id={m.id} />;
   const asked = view === "open" && clinicalOn() && s.role !== "admin" ? await unseen(db, s) : [];
   const mine = (m: Message) => (s.role === "doctor") === (m.need === "doctor");
   return (
@@ -45,9 +47,9 @@ export default async function Messages({ searchParams }: { searchParams: Promise
               <ul className="inbox">
                 {[...list].sort((a, b) => Number(mine(b)) - Number(mine(a))).map((m) => (
                   <li key={m.id} className={mine(m) || view === "done" ? "" : "other"}>
-                    <div><b>{m.who}</b><small>{channels[m.channel]}، {when(m.closed_at ?? m.created_at)}{m.office && `، ${offices[m.office].name}`}</small>{m.hint && !m.hint.line && <em>{topics[m.hint.topic]}</em>}{view === "open" && !mine(m) && <em>با {m.need === "doctor" ? "پزشک" : "دستیار"}</em>}</div>
-                    {m.earlier.map((e) => <p key={e.id} className="soft">{e.body}</p>)}
-                    <p>{m.body}</p>
+                    <div>{m.patient_id ? <a href={`/clinic/patients/${m.patient_id}`}><b>{m.who}</b></a> : <b>{m.who}</b>}<small>{channels[m.channel]}، {when(m.closed_at ?? m.created_at)}{m.office && `، ${offices[m.office].name}`}</small>{m.hint && !m.hint.line && <em>{topics[m.hint.topic]}</em>}{view === "open" && !mine(m) && <em>با {m.need === "doctor" ? "پزشک" : "دستیار"}</em>}</div>
+                    {m.earlier.map((e) => <p key={e.id} className="soft">{e.body}{letter(e)}</p>)}
+                    <p>{m.body}{letter(m)}</p>
                     {m.hint?.line && <p className="hint-line"><AiMark /><b>{topics[m.hint.topic]}</b>{m.hint.line}</p>}
                     {view === "open" && m.delivered_at && <p className="reply">جواب ثابت هشدار همان لحظه فرستاده شد.</p>}
                     {view === "done" ? m.reply && <p className={m.auto ? "reply ai" : "reply"}>{m.auto && <AiMark />}{m.reply}{m.auto ? <small>راهنمای سایت خودش جواب داد</small> : m.closer && <small>{m.closer}</small>}</p> : (

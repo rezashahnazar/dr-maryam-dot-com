@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { readAhead } from "@/lib/ai";
 import { hasDb, pool } from "@/lib/db";
 import { sendFollowups } from "@/lib/followups";
-import { renewInstagram } from "@/lib/inbound";
+import { renewInstagram, sweepLetters } from "@/lib/inbound";
 import { digest, flush } from "@/lib/mail";
 import { askReviews } from "@/lib/reviews";
 
@@ -16,6 +16,7 @@ export async function GET() {
   if (!hasDb()) return Response.json({ ok: true });
   const db = pool();
   await renewInstagram(db);
+  await sweepLetters(db);
   await sendFollowups(db);
   await askReviews(db);
   await digest(db);

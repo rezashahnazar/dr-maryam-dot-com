@@ -98,6 +98,17 @@ write who receives what in **Settings → Email**.
 - With a link to an office's Google page in **Settings → Email**, everyone gets one letter a few days after a visit, in the
   same words, asking for an honest review, at most once a year (`src/lib/reviews.ts`).
 
+People can write back. With receiving on for the domain in Resend (its MX record in DNS), press **Connect** beside email in
+**Settings → Incoming messages** once, and what arrives at the address in `MAIL_FROM` becomes a message in the app, answered
+from there in the same conversation (`src/lib/mailbox.ts`). Only their own words are kept, without the letter they answer.
+Bounces, automatic replies and newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
+patient's record only when the sender's mail service vouches for the address. The daily run looks for letters that could
+not be handed over. While clinical records are off, the words are read from Resend each time and not kept here.
+
+Put `[mail-test]` in a commit message and the build sends one letter to Resend's test inbox and one to the clinic's own
+address, and prints what became of them. Before adding a subdomain in Resend, give that name its own record in DNS: its
+mail records alone take it out of Vercel's `*` record, and the site at that name stops resolving.
+
 Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning (`vercel.json`),
 tries failed letters again and hands over those more than a month ahead.
 
@@ -105,7 +116,7 @@ tries failed letters again and hands over those more than a month ahead.
 
 | Channel | Set | Then |
 | --- | --- | --- |
-| Telegram | `TELEGRAM_BOT_TOKEN` from `@BotFather` | **Settings → Messengers → Connect** |
+| Telegram | `TELEGRAM_BOT_TOKEN` from `@BotFather` | **Settings → Incoming messages → Connect** |
 | Bale | `BALE_BOT_TOKEN` from Bale's `@botfather` | the same |
 | Instagram | `INSTAGRAM_TOKEN` and `INSTAGRAM_APP_SECRET` from a Meta app with Instagram Login and the messaging permission | put the address and verify token shown there into the app's Webhooks page, choose `messages`, then **Connect** |
 | WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_ACCOUNT_ID` and `WHATSAPP_APP_SECRET` from a Meta app with the WhatsApp Business Platform | the same as Instagram |
@@ -114,7 +125,7 @@ Meta delivers messages only while its app is live, and may ask for a review of t
 describes a warning sign gets the fixed answer in `src/lib/warning.ts` at once and goes to the doctor. While clinical
 records are off, the text of messages is not kept.
 
-With the address of her Telegram or Bale channel in **Settings → Messengers**, a published page goes there with one press.
+With the address of her Telegram or Bale channel in **Settings → Incoming messages**, a published page goes there with one press.
 
 ### The question guide
 

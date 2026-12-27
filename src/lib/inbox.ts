@@ -10,11 +10,11 @@ import { clinicalOn } from "./mode";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
-export const channels = { instagram: "اینستاگرام", telegram: "تلگرام", bale: "بله", whatsapp: "واتساپ", phone: "تلفن", page: "صفحه‌ی بیمار" } as const;
+export const channels = { instagram: "اینستاگرام", telegram: "تلگرام", bale: "بله", whatsapp: "واتساپ", email: "ایمیل", phone: "تلفن", page: "صفحه‌ی بیمار" } as const;
 export type Channel = keyof typeof channels;
-export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; delivered_at: Date | null; hint: Hint | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null; auto: boolean };
+export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; external_id: string | null; delivered_at: Date | null; hint: Hint | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null; auto: boolean };
 
-const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.delivered_at, m.hint, m.created_at, s.name as by, m.closed_at, z.name as closer, m.auto";
+const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.external_id, m.delivered_at, m.hint, m.created_at, s.name as by, m.closed_at, z.name as closer, m.auto";
 const from = "from clinic.messages m left join clinic.staff s on s.id = m.created_by left join clinic.staff z on z.id = m.closed_by";
 export const messages = (q: Q, s: Staff, status: "open" | "done") =>
   many<Message>(q, `select ${cols} ${from} where m.status = $1 and (m.office is null or m.office = any($2)) order by ${status === "open" ? "m.created_at" : "m.closed_at desc"} limit 200`, [status, s.offices]);
@@ -42,6 +42,12 @@ export async function closeMessage(db: Db, s: Staff, id: string, reply: string) 
   await db.query("update clinic.messages set status = 'done', reply = case when id = $1 then $2 else reply end, delivered_at = case when id = $1 and $5 then now() else delivered_at end, closed_by = $3, closed_at = now() where status = 'open' and (id = $1 or ($4::text is not null and thread = $4 and channel = $6))", [id, kept, s.id, m.thread, direct, m.channel]);
   return direct;
 }
+/** The letter behind a message, for whoever may see that message. It is read from Resend each time, and not kept. */
+export async function letterOf(q: Q, s: Staff, id: string) {
+  const m = isId(id) ? await one<{ external_id: string }>(q, "select external_id from clinic.messages where id = $1 and channel = 'email' and external_id is not null and (office is null or office = any($2))", [id, s.offices]) : undefined;
+  if (!m) throw new Refused("این ایمیل پیدا نشد.");
+  return m.external_id;
+}
 export type Talk = Message & { earlier: Message[] };
 /** Several messages from one person are one task: the latest, with the ones before it. */
 export function talks(list: readonly Message[]): Talk[] {
@@ -50,7 +56,7 @@ export function talks(list: readonly Message[]): Talk[] {
   return [...by.values()].map((all) => ({ ...all.at(-1)!, need: all.some((m) => m.need === "doctor") ? "doctor" : "assistant", delivered_at: all.find((m) => m.delivered_at)?.delivered_at ?? null, earlier: all.slice(0, -1) }));
 }
 
-export type Link = { id: string; slug: string; title: string; channel: Exclude<Channel, "phone" | "page"> | "other"; target: string; active: boolean; opens: number; asked: number; came: number; toman: number };
+export type Link = { id: string; slug: string; title: string; channel: Exclude<Channel, "phone" | "page" | "email"> | "other"; target: string; active: boolean; opens: number; asked: number; came: number; toman: number };
 /** Each link with what it led to: opened, asked for a visit, came, and paid. */
 export const links = (q: Q) =>
   many<Link>(q, `select l.id, l.slug, l.title, l.channel, l.target, l.active,

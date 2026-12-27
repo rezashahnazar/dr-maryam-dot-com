@@ -50,7 +50,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     ["مطب", [["staff", "کارکنان", boss], ["prices", "قیمت‌ها", boss], ["hours", "ساعت و تعطیلی"]]],
     ["هوش مصنوعی", [["ai", "چه کارهایی بکند", s.role === "doctor"], ["guide", "پاسخ به سؤال‌های سایت", s.role === "doctor"]]],
     ["سایت", [["gallery", "قبل و بعد", s.role === "doctor"]]],
-    ["خبر و پیام", [["mail", "ایمیل", boss], ["channels", "پیام‌رسان‌ها", boss]]],
+    ["خبر و پیام", [["mail", "ایمیل", boss], ["channels", "پیام‌های رسیده", boss]]],
     ["سیستم", [["device", "این دستگاه"], ["hub", "رایانه‌ی مطب", boss], ["backup", "نسخه‌ی پشتیبان", s.role === "doctor"], ["log", "گزارش کارها", boss], ["system", "وضعیت", boss]]],
   ];
   const menu = groups.map(([g, list]) => [g, list.filter(([, , may]) => may !== false)] as const).filter(([, l]) => l.length), all = menu.flatMap(([, l]) => l);
@@ -219,7 +219,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     );
   }
   async function GuideView() {
-    const [stage, t, list, exam, auto, live] = await Promise.all([stageOf(db), trial(db), asked(db), lastExam(db), guideChannels(db), Promise.all(directs.map(async (c) => [c, demo() || (await isConnected(db, c))] as const))]), open = t.ready && (demo() || Boolean(exam?.passed)), ways = live.filter(([, on]) => on).map(([c]) => c);
+    const [stage, t, list, exam, auto, live] = await Promise.all([stageOf(db), trial(db), asked(db), lastExam(db), guideChannels(db), Promise.all(directs.map(async (c) => [c, demo() || (await isConnected(db, c))] as const))]), open = t.ready && (demo() || Boolean(exam?.passed)), ways = live.filter(([c, on]) => on && c !== "email").map(([c]) => c);
     const kinds = { warning: "هشدار", answer: "پاسخ", person: "سپرده به مطب" } as const;
     return (
       <div className="two">
@@ -249,12 +249,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   }
   async function Channels() {
     const mine = await channelsOf(db), state = await Promise.all(directs.map(async (c) => ({ c, set: connected(c), on: await isConnected(db, c) })));
-    const keys = { instagram: "INSTAGRAM_TOKEN و INSTAGRAM_APP_SECRET", whatsapp: "WHATSAPP_TOKEN و WHATSAPP_PHONE_ID و WHATSAPP_ACCOUNT_ID و WHATSAPP_APP_SECRET", telegram: "TELEGRAM_BOT_TOKEN", bale: "BALE_BOT_TOKEN" };
+    const keys = { instagram: "INSTAGRAM_TOKEN و INSTAGRAM_APP_SECRET", whatsapp: "WHATSAPP_TOKEN و WHATSAPP_PHONE_ID و WHATSAPP_ACCOUNT_ID و WHATSAPP_APP_SECRET", telegram: "TELEGRAM_BOT_TOKEN", bale: "BALE_BOT_TOKEN", email: "RESEND_API_KEY و MAIL_FROM" };
     return (
       <div className="two">
       <Panel title="پیام‌هایی که خودشان می‌آیند">
         <ul className="plain">{state.map(({ c, set, on }) => (
-          <li key={c}><span>{channels[c]}<small>{on ? "وصل است. پیام‌ها در بخش «پیام‌ها» می‌آید و پاسخ از همان‌جا می‌رود." : set ? "توکن هست، ولی هنوز وصل نشده." : <>در تنظیمات ورسل <bdi dir="ltr">{keys[c].replaceAll(" و ", ", ")}</bdi> را بگذارید.</>}</small></span>{set && <Act action={channelConnect} stay><Hidden channel={c} /><button className={on ? "text" : "btn small"} type="submit">{on ? "دوباره وصل شود" : "وصل شود"}</button></Act>}</li>
+          <li key={c}><span>{channels[c]}<small>{on ? "وصل است. پیام‌ها در بخش «پیام‌ها» می‌آید و پاسخ از همان‌جا می‌رود." : set ? "کلید هست، ولی هنوز وصل نشده." : <>در تنظیمات ورسل <bdi dir="ltr">{keys[c].replaceAll(" و ", ", ")}</bdi> را بگذارید.</>}</small></span>{set && <Act action={channelConnect} stay><Hidden channel={c} /><button className={on ? "text" : "btn small"} type="submit">{on ? "دوباره وصل شود" : "وصل شود"}</button></Act>}</li>
         ))}</ul>
         {state.filter((x) => x.set && (x.c === "instagram" || x.c === "whatsapp")).map(({ c }) => <div key={c} className="stack meta"><p className="hint">برای {channels[c]}، در تنظیمات اپ متا بخش Webhooks این دو را وارد کنید و فیلد <bdi dir="ltr">messages</bdi> را روشن کنید. بعد دکمه‌ی «وصل شود» را بزنید.</p><label className="f"><span dir="ltr">Callback URL</span><input readOnly dir="ltr" value={hookUrl(c)} /></label><label className="f"><span dir="ltr">Verify token</span><input readOnly dir="ltr" value={verifyToken(c as "instagram" | "whatsapp")} /></label></div>)}
         <p className="hint">اگر کسی علامت هشدار بنویسد، همان لحظه جواب ثابتِ «همین حالا تماس بگیرید» می‌گیرد و پیام به پزشک می‌رسد.{!clinicalOn() && " تا روشن‌شدن پرونده‌ی پزشکی، متن پیام‌ها اینجا نگه داشته نمی‌شود."}</p>

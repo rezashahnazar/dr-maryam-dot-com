@@ -1,24 +1,27 @@
 /**
- * Messages that arrive by themselves from Instagram, WhatsApp, Telegram and Bale, and replies that go back the same way.
+ * Messages that arrive by themselves from Instagram, WhatsApp, Telegram, Bale and email, and replies that go back the same way.
  * A message that describes a warning sign is answered at once with the fixed words, and goes to the doctor. Where the
  * doctor has opened the guide on a channel, a general question the site already answers is answered from there.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { doctorOnly } from "./access";
 import { sortMessage } from "./ai";
-import { one, type Db, type Q } from "./db";
+import { many, one, type Db, type Q } from "./db";
 import { faDigits } from "./days";
 import { askGuide, guideOn, roomToday } from "./guide";
-import { flush, tellDoctor } from "./mail";
+import { flush, mailOn, tellDoctor } from "./mail";
+import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, type Hook } from "./mailbox";
 import { clinicalOn, demo } from "./mode";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
 import { alarmIn, alarmText } from "./warning";
 
-export const directs = ["instagram", "whatsapp", "telegram", "bale"] as const;
+export const directs = ["instagram", "whatsapp", "telegram", "bale", "email"] as const;
 export type Direct = (typeof directs)[number];
 type Meta = "instagram" | "whatsapp";
+type Bot = "telegram" | "bale";
+const isBot = (c: Direct): c is Bot => c === "telegram" || c === "bale";
 const isMetaChannel = (c: Direct): c is Meta => c === "instagram" || c === "whatsapp";
 export const isDirect = (c: string): c is Direct => (directs as readonly string[]).includes(c);
 const env = {
@@ -28,14 +31,14 @@ const env = {
 const graph = () => process.env.INSTAGRAM_API || "https://graph.instagram.com/v24.0";
 const whatsapp = () => process.env.WHATSAPP_API || "https://graph.facebook.com/v24.0";
 const secretOf = (c: Meta) => (c === "instagram" ? process.env.INSTAGRAM_APP_SECRET : process.env.WHATSAPP_APP_SECRET);
-export const connected = (c: Direct) => (c === "instagram" ? Boolean(process.env.INSTAGRAM_TOKEN && secretOf(c)) : c === "whatsapp" ? Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_ACCOUNT_ID && secretOf(c)) : Boolean(env[c]().token));
+export const connected = (c: Direct) => (c === "instagram" ? Boolean(process.env.INSTAGRAM_TOKEN && secretOf(c)) : c === "whatsapp" ? Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_ACCOUNT_ID && secretOf(c)) : c === "email" ? mailOn() : Boolean(env[c]().token));
 
 /* who is calling */
 const mac = (key: string, what: string) => createHmac("sha256", key).update(what).digest("hex");
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 /** The last part of the address each messenger calls. Nobody can guess it without the bot's own token. */
 export const hookKey = (c: "telegram" | "bale") => mac(env[c]().token ?? "", "clinic-hook").slice(0, 40);
-export const hookUrl = (c: Direct) => `${ORIGIN}/api/inbox/${c}${isMetaChannel(c) ? "" : `/${hookKey(c)}`}`;
+export const hookUrl = (c: Direct) => `${ORIGIN}/api/inbox/${c}${isBot(c) ? `/${hookKey(c)}` : ""}`;
 /** What to type as "Verify token" in Meta's settings. */
 export const verifyToken = (c: Meta = "instagram") => mac(secretOf(c) ?? "", "clinic-verify").slice(0, 32);
 export const isVerify = (c: Meta, given: string | null) => connected(c) && same(given ?? "", verifyToken(c));
@@ -71,9 +74,10 @@ async function post(url: string, body: object, token?: string) {
   return why;
 }
 /** Null when it went, otherwise the reason. */
-export async function sendTo(q: Q, c: Direct, thread: string, text: string): Promise<string | null> {
+export async function sendTo(q: Q, c: Direct, thread: string, text: string, auto = false): Promise<string | null> {
   if (demo()) return null;
   if (!connected(c)) return "not connected";
+  if (c === "email") return answerLetter(q, thread, text, auto);
   // Instagram takes a thousand bytes at a time, the others four thousand characters.
   for (const part of split(text, c === "instagram" ? 450 : 4000)) {
     const why = c === "instagram" ? await post(`${graph()}/me/messages`, { recipient: { id: thread }, message: { text: part } }, await igToken(q))
@@ -95,18 +99,20 @@ export function split(text: string, max: number) {
 }
 
 /* arriving */
-type Incoming = { id: string; thread: string; who: string; text: string };
-const HIDDEN = "متن این پیام اینجا نگه داشته نمی‌شود. آن را در خود پیام‌رسان بخوانید.";
+/** `patient` is given where the sender is known, or is known to be uncertain. `quiet` means nothing is answered by itself. */
+type Incoming = { id: string; thread: string; who: string; text: string; patient?: string | null; quiet?: boolean; note?: string };
+const HIDDEN = "متن این پیام اینجا نگه داشته نمی‌شود. آن را در خود پیام‌رسان بخوانید.", HIDDEN_LETTER = "متن این ایمیل اینجا نگه داشته نمی‌شود.";
 /** Saves a message once, however many times it is delivered, and answers a warning sign at once. */
 export async function receive(db: Db, c: Direct, m: Incoming) {
-  const alarm = alarmIn(m.text);
-  const row = await one<{ id: string }>(db, "insert into clinic.messages (channel, who, body, need, thread, external_id, patient_id) values ($1, $2, $3, $4, $5, $6, (select patient_id from clinic.messages where channel = $1 and thread = $5 and patient_id is not null order by created_at desc limit 1)) on conflict (channel, external_id) where external_id is not null do nothing returning id",
-    [c, m.who.slice(0, 80) || "ناشناس", (clinicalOn() ? m.text.trim() || "پیام بدون متن (عکس، صدا یا فیلم)" : HIDDEN).slice(0, 2000), alarm ? "doctor" : "assistant", m.thread, m.id]);
+  const alarm = alarmIn(m.text), said = m.text.trim() || (m.note ? "" : "پیام بدون متن (عکس، صدا یا فیلم)");
+  const patient = m.patient !== undefined ? m.patient : (await one<{ patient_id: string }>(db, "select patient_id from clinic.messages where channel = $1 and thread = $2 and patient_id is not null order by created_at desc limit 1", [c, m.thread]))?.patient_id ?? null;
+  const row = await one<{ id: string }>(db, "insert into clinic.messages (channel, who, body, need, thread, external_id, patient_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (channel, external_id) where external_id is not null do nothing returning id",
+    [c, m.who.slice(0, 80) || "ناشناس", [clinicalOn() ? said.slice(0, 1900) : c === "email" ? HIDDEN_LETTER : HIDDEN, m.note].filter(Boolean).join("\n"), alarm ? "doctor" : "assistant", m.thread, m.id, patient]);
   if (!row) return false;
   if (alarm) {
-    // One fixed answer an hour is enough for one person.
-    const told = await one(db, "select 1 from clinic.messages where channel = $1 and thread = $2 and delivered_at > now() - interval '1 hour' limit 1", [c, m.thread]);
-    if (!told && !(await sendTo(db, c, m.thread, alarmText(alarm)))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
+    // One fixed answer an hour is enough for one person. What someone from the office wrote does not count as one.
+    const told = await one(db, "select 1 from clinic.messages where channel = $1 and thread = $2 and reply is null and delivered_at > now() - interval '1 hour' limit 1", [c, m.thread]);
+    if (!told && !m.quiet && !(await sendTo(db, c, m.thread, alarmText(alarm), true))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
     await tellDoctor(db);
     await flush(db);
   } else if (!(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
@@ -117,7 +123,8 @@ const AUTO_A_DAY = 3;
 const TO_PERSON = `پاسخ خودکار، از روی سایت. اگر جوابتان نبود، همین‌جا بنویسید «دستیار» تا از مطب جواب بگیرید.`;
 /** True when the guide answered. Someone already waiting for a person, or asking for one, is never answered by it. */
 async function guided(db: Db, c: Direct, m: Incoming, id: string) {
-  if (m.text.trim().length < 6 || /دستیار|منشی|با (?:خود )?(?:دکتر|پزشک|مطب)|آدم|انسان|تلفنی/.test(m.text) || !(await guideOn(db, c))) return false;
+  // A letter is always answered by a person.
+  if (c === "email" || m.text.trim().length < 6 || /دستیار|منشی|با (?:خود )?(?:دکتر|پزشک|مطب)|آدم|انسان|تلفنی/.test(m.text) || !(await guideOn(db, c))) return false;
   const before = await one<{ open: number; auto: number }>(db, "select count(*) filter (where status = 'open' and id <> $3)::int as open, count(*) filter (where auto and created_at > now() - interval '1 day')::int as auto from clinic.messages where channel = $1 and thread = $2", [c, m.thread, id]);
   if (before!.open || before!.auto >= AUTO_A_DAY || !(await roomToday(db))) return false;
   const a = await askGuide(db, "patients", m.text).catch(() => null);
@@ -128,7 +135,7 @@ async function guided(db: Db, c: Direct, m: Incoming, id: string) {
 }
 type BotUpdate = { message?: { message_id: number; chat?: { id: number | string; type?: string }; from?: { first_name?: string; last_name?: string; username?: string; is_bot?: boolean }; text?: string; caption?: string } };
 const HELLO = `سلام. پیام شما به مطب دکتر مریم حاجی‌بابایی می‌رسد و دستیار مطب جواب می‌دهد.\nرزرو نوبت: ${ORIGIN}/book\nنام خانوادگی کامل و شماره‌ی کارت را اینجا ننویسید.`;
-export async function fromBot(db: Db, c: "telegram" | "bale", u: BotUpdate) {
+export async function fromBot(db: Db, c: Bot, u: BotUpdate) {
   const m = u.message;
   if (!m?.chat || m.from?.is_bot || (m.chat.type && m.chat.type !== "private")) return;
   const text = m.text ?? m.caption ?? "", thread = String(m.chat.id);
@@ -174,6 +181,32 @@ export async function fromWhatsapp(db: Db, e: WhatsappEvent) {
   }
 }
 
+/* letters */
+/** So that nobody can fill the list, or the model's bill, by writing letters. */
+const LETTERS_A_DAY = { one: 20, all: 300 };
+export async function takeLetter(db: Db, id: string) {
+  if (await one(db, "select 1 from clinic.messages where channel = 'email' and external_id = $1", [id])) return false;
+  const l = await fetchLetter(id);
+  if (!l || !forUs(l) || byMachine(l)) return false;
+  const from = sender(l), files = enclosures(l).length;
+  const n = (await one<{ own: number; total: number }>(db, "select count(*) filter (where thread = $1)::int as own, count(*)::int as total from clinic.messages where channel = 'email' and external_id is not null and created_at > now() - interval '1 day'", [from]))!;
+  if (n.own >= LETTERS_A_DAY.one || n.total >= LETTERS_A_DAY.all) { console.error("Too many letters in one day, this one stays with Resend"); return false; }
+  // Anyone can write any address on a letter. It is tied to a record only when the sender's own mail service vouches for it.
+  const known = vouched(l) ? await many<{ id: string }>(db, "select id from clinic.patients where lower(email) = $1 limit 2", [from]) : [];
+  const text = ownWords(l);
+  return receive(db, "email", { id: l.id, thread: from, who: nameIn(l), text, patient: known.length === 1 ? known[0]!.id : null, quiet: forged(l), note: files ? `${faDigits(files)} پیوست دارد.` : text ? undefined : "ایمیل بدون متن است." });
+}
+const mailHook = async (q: Q) => (await one<{ value: Hook }>(q, "select value from clinic.settings where key = 'hook.email'"))?.value;
+export const isMailbox = async (q: Q, raw: string, h: Pick<Headers, "get">) => connected("email") && isResend((await mailHook(q))?.secret ?? "", raw, h);
+export async function fromResend(db: Db, e: { type?: string; data?: { email_id?: string } }) {
+  if (e.type === "email.received" && e.data?.email_id) await takeLetter(db, e.data.email_id);
+}
+/** Once a day, letters that Resend could not hand over are looked for. */
+export async function sweepLetters(db: Db) {
+  if (!connected("email")) return;
+  try { for (const l of (await recentLetters()).reverse()) await takeLetter(db, l.id); } catch (e) { console.error("The mailbox was not read", (e as Error).message); }
+}
+
 /* her own channels */
 export type Channels = Partial<Record<"telegram" | "bale", string>>;
 export const channelsOf = async (q: Q): Promise<Channels> => (await one<{ value: Channels }>(q, "select value from clinic.settings where key = 'channels'"))?.value ?? {};
@@ -193,6 +226,13 @@ export async function saveChannels(db: Db, s: Staff, next: Record<string, string
 export async function connect(db: Db, s: Staff, c: string) {
   if (s.role === "assistant") doctorOnly(s);
   if (!isDirect(c) || !connected(c)) throw new Refused("اول توکن را در تنظیمات ورسل بگذارید و دوباره منتشر کنید.");
+  if (c === "email") {
+    const hook = await openMailbox(hookUrl(c), await mailHook(db));
+    if (typeof hook === "string") throw new Refused(`وصل نشد: ${hook.slice(0, 160)}`);
+    await db.query("insert into clinic.settings (key, value) values ('hook.email', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(hook)]);
+    await log(db, s.id, "inbox.connect", { detail: { channel: c } });
+    return sweepLetters(db);
+  }
   const why = c === "instagram"
     ? await post(`${graph()}/me/subscribed_apps`, { subscribed_fields: "messages" }, await igToken(db))
     : c === "whatsapp" ? await post(`${whatsapp()}/${process.env.WHATSAPP_ACCOUNT_ID}/subscribed_apps`, {}, process.env.WHATSAPP_TOKEN)
