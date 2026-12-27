@@ -1,4 +1,6 @@
 /** The office computer's side of the sync. It calls the internet copy every few seconds, and says so when it cannot. */
+import { readAhead } from "./ai";
+import { clockNow, today } from "./days";
 import { one, pool, type Db, type Q } from "./db";
 import { apply, changes, cursor, epoch, isHub, version, type Applied, type Page, type Row } from "./hub";
 import { clinicalOn } from "./mode";
@@ -82,7 +84,7 @@ export async function syncOnce(db: Db, base: string, key: string): Promise<HubSt
   return s;
 }
 
-const shared = globalThis as unknown as { hubBusy?: Promise<HubState>; hubTimer?: true };
+const shared = globalThis as unknown as { hubBusy?: Promise<HubState>; hubTimer?: true; hubRead?: string };
 /** Runs a round, or joins the one already running. */
 export const syncNow = () => (shared.hubBusy ??= syncOnce(pool(), process.env.CLINIC_CLOUD ?? "", process.env.CLINIC_HUB_KEY ?? "").finally(() => { shared.hubBusy = undefined; }));
 export function startHub() {
@@ -94,6 +96,8 @@ export function startHub() {
     // Without a line, it tries less and less often, up to every two minutes.
     wait = s && !s.problem ? 20_000 : Math.min(120_000, wait * 1.6);
     setTimeout(round, wait);
+    // The morning's reading of records happens where the records are.
+    if (s && !s.problem && shared.hubRead !== today() && Number(clockNow().slice(0, 2)) >= 7) { shared.hubRead = today(); void readAhead(pool()).catch((e: Error) => console.error("Records were not read ahead", e.message)); }
   };
   setTimeout(round, 4_000);
 }

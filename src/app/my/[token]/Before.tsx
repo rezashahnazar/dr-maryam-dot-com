@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { useForm } from "@/client/form";
 import { answer } from "./actions";
 
 export function Before({ token, questions }: { token: string; questions: [string, string][] }) {
-  const [state, run, busy] = useActionState(answer, {});
+  const [state, run, busy] = useActionState(answer, {}), form = useForm(state, run);
   if (state.ok) return <div className="result" role="status"><h3>ثبت شد.</h3><p>پزشک پیش از ویزیت آن را می‌خواند.</p></div>;
   return (
-    <form action={run} className="before">
+    <form {...form} className="before">
       <input type="hidden" name="token" value={token} />
       {questions.map(([k, q]) => (
         <fieldset key={k}><legend>{q}</legend>{([["yes", "بله"], ["no", "خیر"]] as const).map(([v, name]) => <label key={v}><input type="radio" name={k} value={v} required /><span>{name}</span></label>)}</fieldset>

@@ -40,7 +40,7 @@ const config: NextConfig = {
         { key: "Content-Security-Policy", value: csp },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+        { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
       ],
     },
     // Only her own domain may appear in search, never a *.vercel.app copy of it.
@@ -52,7 +52,7 @@ const config: NextConfig = {
     // The offline worker looks after /clinic itself, one level above its own file.
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     {
-      source: "/:private(clinic|my)/:path*",
+      source: "/:private(clinic|my|how|visit)/:path*",
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Cache-Control", value: "private, no-store" },

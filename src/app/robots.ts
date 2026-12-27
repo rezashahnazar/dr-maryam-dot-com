@@ -3,5 +3,5 @@ import { ORIGIN } from "@/lib/site";
 
 /** Search engines and AI answer engines are welcome on every public page. */
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: "*", allow: "/", disallow: ["/clinic", "/my/", "/api/"] }, sitemap: `${ORIGIN}/sitemap.xml`, host: ORIGIN };
+  return { rules: { userAgent: "*", allow: "/", disallow: ["/clinic", "/my/", "/how/", "/visit/", "/api/"] }, sitemap: `${ORIGIN}/sitemap.xml`, host: ORIGIN };
 }

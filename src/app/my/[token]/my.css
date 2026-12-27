@@ -35,3 +35,5 @@
 .my .before fieldset label{min-height:42px;padding:6px 13px;gap:7px}
 .my .before input[type=radio]{width:17px;height:17px;accent-color:var(--wine)}
 @media (max-width:420px){.my .before fieldset{grid-template-columns:1fr 1fr}.my .before legend{grid-column:1/-1}}
+.my .plan p+p{margin-top:8px}
+.my .plan small{display:block;margin-top:12px;color:var(--soft)}

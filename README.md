@@ -112,15 +112,29 @@ holds none of the sentences a machine may not say here. Everything else is sent 
 on in three steps: off, trial in the office, open to patients. The last one unlocks after 20 of the latest 22 marked
 answers were right, and has to be earned again when the model changes.
 
-### Drafts by a language model
+### AI-assisted journeys
 
-Off unless `OPENROUTER_API_KEY` and `AI_MODEL` are set. It orders the doctor's rough notes, sums up a record before a
-visit, and drafts replies from the site's own pages. Names and numbers are removed first, only providers that keep
-nothing are used, and a person saves or sends every text. Warning signs never pass through it.
+Off unless `OPENROUTER_API_KEY` and `AI_MODEL` are set (`src/lib/ai.ts`). Speaking instead of typing also needs
+`AI_VOICE_MODEL`, a speech-to-text model on OpenRouter. The doctor has a switch for each part in **Settings → AI**, and
+every screen works the same without it.
+
+| Step | What is prepared | What holds it back |
+| --- | --- | --- |
+| Before a visit | Up to six lines from the record. Records of people expected in the next two days are read each morning | A line without a real source, or with a number that is not in the record, is dropped. Each line shows its date |
+| Before a visit | Things an old note left open, on Today and in the record | Only words copied letter for letter from that note |
+| During it | What she says or types becomes the note, the treatment, amounts and dates | A number she did not say, in digits or in words, stays empty and is named. Nothing is saved until she saves it |
+| After it | The patient's plan, from her note | Warnings are put in word for word, not by the model. The patient sees it only after she signs |
+| Later | "How are you?" by email on the days she chose for a treatment, and a list to phone | No model is used. The letter names no treatment |
+| Messages | Topic and a ready answer | It can hand a message up to the doctor, never take one away. Warning signs follow `src/lib/warning.ts` |
+| A reel | Caption, slides and a page under `/read` | Medical claims and new numbers are listed, and each must be ticked before she can publish |
+
+Names and long numbers are taken out before anything is sent, only providers that keep nothing are used, no patient's
+photo is ever sent, and recordings are not stored. Parts that read a record need `CLINICAL_RECORDS=on`.
 
 ### Demo
 
-The preview of the `demo` branch runs on an embedded database with an invented practice. Locally:
+The preview of the `demo` branch runs on an embedded database with an invented practice. No model is called there: its
+AI texts were written beforehand (`src/lib/samples.ts`) and go through the same checks. Locally:
 
 ```sh
 CLINIC_DEMO=1 pnpm dev      # then open /clinic

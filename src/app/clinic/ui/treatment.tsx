@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { treat } from "../actions";
 import { Act, Toman } from "./client";
 
-export type ItemChoice = { id: string; name: string; toman: number | null; review: number | null; repeat: number | null };
+export type ItemChoice = { id: string; name: string; toman: number | null; review: number | null; repeat: number | null; checks: number[] };
+/** What the doctor said, ready to be checked here before it is saved. */
+export type Fill = { item: string | null; amount: number | null; areas: { area: string; amount: number | null }[]; review: number | null; repeat: number | null };
 export type BatchChoice = { id: string; product: string; unit: string; items: string[]; lot: string; expires: string; left: number };
 export type PhotoChoice = { id: string; angle: string; width: number; height: number };
 type Spot = { x: number; y: number; amount: string };
@@ -24,6 +26,7 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
   const [picked, setPhoto] = useState("");
   const [whole, setWhole] = useState("");
   const [round, setRound] = useState(0);
+  const [told, setTold] = useState<(Fill & { n: number }) | null>(null);
 
   const all = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const boxes = item ? batches.filter((b) => b.items.includes(item.id)) : [];
@@ -34,6 +37,19 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
     // The box that expires first is used first.
     setBatch(first?.id ?? "");
   };
+  useEffect(() => {
+    const take = (e: Event) => {
+      const f = (e as CustomEvent<Fill>).detail;
+      if (!f.item) return;
+      pick(f.item);
+      setSpots([]);
+      setPlaces(f.areas.map((a) => ({ area: a.area, amount: a.amount ? fa(a.amount) : "" })));
+      setWhole(f.amount ? fa(f.amount) : "");
+      setTold((x) => ({ ...f, n: (x?.n ?? 0) + 1 }));
+    };
+    window.addEventListener("clinic:fill", take);
+    return () => window.removeEventListener("clinic:fill", take);
+  });
   const parts = spots.length ? spots : places;
   const sum = parts.reduce((n, p) => n + (num(p.amount) ?? 0), 0);
   const total = sum || num(whole) || 0;
@@ -41,10 +57,11 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
   const over = Boolean(box && total > box.left);
   // A photo taken a moment ago is ready to be marked at once.
   const shown = photos.find((p) => p.id === picked) ?? photos[0], photo = shown?.id ?? "";
-  const reset = () => { setItem(null); setBatch(""); setPlaces([]); setSpots([]); setWhole(""); setRound((n) => n + 1); };
+  const reset = () => { setItem(null); setBatch(""); setPlaces([]); setSpots([]); setWhole(""); setTold(null); setRound((n) => n + 1); };
 
   return (
     <Act key={round} action={treat} className="treat" onDone={reset}>
+      {told && <p className="told">از گفته‌ی شما پر شد. ببینید، اگر لازم است عوض کنید، بعد ثبت کنید.</p>}
       <input type="hidden" name="patient" value={patient} />
       <input type="hidden" name="visit" value={visit ?? ""} />
       <input type="hidden" name="office" value={office} />
@@ -101,8 +118,9 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
           {over && <small className="bad">فقط {fa(box!.left)} {unit} مانده</small>}
         </label>
         <div className="f"><span>هزینه</span><Toman key={item?.id ?? "none"} name="toman" value={item?.toman} label="هزینه" /></div>
-        <label className="f"><span>بررسی، چند روز بعد</span><input key={`a${item?.id}`} name="review" inputMode="numeric" defaultValue={item?.review ? fa(item.review) : ""} placeholder="ندارد" /></label>
-        <label className="f"><span>تکرار، چند روز بعد</span><input key={`b${item?.id}`} name="repeat" inputMode="numeric" defaultValue={item?.repeat ? fa(item.repeat) : ""} placeholder="ندارد" /></label>
+        <label className="f"><span>بررسی، چند روز بعد</span><input key={`a${item?.id}${told?.n}`} name="review" inputMode="numeric" defaultValue={told?.review ?? item?.review ? fa((told?.review ?? item?.review)!) : ""} placeholder="ندارد" /></label>
+        <label className="f"><span>تکرار، چند روز بعد</span><input key={`b${item?.id}${told?.n}`} name="repeat" inputMode="numeric" defaultValue={told?.repeat ?? item?.repeat ? fa((told?.repeat ?? item?.repeat)!) : ""} placeholder="ندارد" /></label>
+        <label className="f"><span>احوال‌پرسی، روزهای</span><input key={`c${item?.id}`} name="checks" inputMode="numeric" defaultValue={item?.checks.length ? item.checks.map(fa).join("، ") : ""} placeholder="مثل ۲، ۱۴" /></label>
       </div>
       <label className="f"><span>توضیح</span><input name="note" maxLength={500} autoComplete="off" /></label>
       <button className="btn" type="submit" disabled={!item || over}>ثبت درمان</button>

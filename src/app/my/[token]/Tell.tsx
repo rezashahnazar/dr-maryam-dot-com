@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useForm } from "@/client/form";
 import { tell } from "./actions";
 
-export function Tell({ token, signs, phones }: { token: string; signs: [string, string][]; phones: { name: string; tel: string; phone: string }[] }) {
+export function Tell({ token = "", letter = "", signs, phones }: { token?: string; letter?: string; signs: [string, string][]; phones: { name: string; tel: string; phone: string }[] }) {
   const [state, run, busy] = useActionState(tell, {});
-  const [some, setSome] = useState(0);
+  const form = useForm(state, run), [some, setSome] = useState({ signs: 0, words: false });
   const call = <div className="call">{phones.map((p) => <a key={p.tel} className="btn" href={`tel:${p.tel}`}>تماس با مطب {p.name} <bdi dir="ltr">{p.phone}</bdi></a>)}</div>;
   if (state.how === "warning") return (
     <div className="result now" role="alert" tabIndex={-1}>
@@ -17,15 +18,15 @@ export function Tell({ token, signs, phones }: { token: string; signs: [string, 
   );
   if (state.how) return <div className="result" role="status"><h3>{state.how === "fine" ? "ممنون که خبر دادید." : "سؤال شما رسید."}</h3><p>{state.how === "fine" ? "اگر چیزی تغییر کرد، از همین صفحه بگویید." : "مطب با شما تماس می‌گیرد. اگر عجله دارید، خودتان تماس بگیرید."}</p>{state.how === "question" && call}</div>;
   return (
-    <form action={run}>
-      <input type="hidden" name="token" value={token} />
-      <fieldset onChange={(e) => setSome(e.currentTarget.querySelectorAll("input:checked").length)}>
+    <form {...form} onChange={(e) => setSome({ signs: e.currentTarget.querySelectorAll("input:checked").length, words: Boolean(e.currentTarget.querySelector("textarea")?.value.trim()) })}>
+      <input type="hidden" name="token" value={token} /><input type="hidden" name="letter" value={letter} />
+      <fieldset>
         <legend>آیا یکی از این‌ها را دارید؟</legend>
         {signs.map(([id, name]) => <label key={id}><input type="checkbox" name="sign" value={id} /><span>{name}</span></label>)}
       </fieldset>
       <label><span>اگر سؤالی دارید، اینجا بنویسید</span><textarea name="body" rows={3} maxLength={1000} /></label>
       {state.error && <p className="err" role="alert">{state.error}</p>}
-      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال فرستادن…" : some ? "خبر بده" : "فرستادن"}</button>
+      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال فرستادن…" : some.signs ? "خبر بده" : letter && !some.words ? "حالم خوب است" : "فرستادن"}</button>
     </form>
   );
 }

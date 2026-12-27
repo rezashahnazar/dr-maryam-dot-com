@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { hasDb, pool } from "@/lib/db";
+import { followupAnswered, followupHolder } from "@/lib/followups";
 import { clinicalOn } from "@/lib/mode";
 import { flush, tellDoctor } from "@/lib/mail";
 import { checkIn, holder, intakeQuestions, saveIntake } from "@/lib/passes";
@@ -14,11 +15,12 @@ export async function tell(_: Told, f: FormData): Promise<Told> {
   const text = (k: string) => { const v = f.get(k); return typeof v === "string" ? v : ""; };
   const marked = f.getAll("sign").filter((x): x is string => typeof x === "string");
   try {
-    const who = hasDb() && clinicalOn() ? await holder(pool(), text("token")) : undefined;
-    if (!who) return { error: "این صفحه دیگر باز نیست. با مطب تماس بگیرید." };
+    const letter = text("letter"), who = hasDb() && clinicalOn() ? await (letter ? followupHolder(pool(), letter) : holder(pool(), text("token"))) : undefined;
+    if (!who) return marked.length ? { how: "warning", urgent: true } : { error: "این صفحه دیگر باز نیست. با مطب تماس بگیرید." };
     // Too many messages are not saved again, but someone with a warning sign is still told what to do.
     if (!(await allow(pool(), `tell:${visitorKey(await headers())}`, 12, 60))) return marked.length ? { how: "warning", urgent: true } : { error: "پیام‌های زیادی فرستاده شد. با مطب تماس بگیرید." };
     const told = await checkIn(pool(), who.id, text("feeling"), marked, text("body"));
+    if (letter) await followupAnswered(pool(), letter);
     if (told.how === "warning") after(async () => { await tellDoctor(pool()); await flush(pool()); });
     return { ...told, saved: true };
   } catch (e) {

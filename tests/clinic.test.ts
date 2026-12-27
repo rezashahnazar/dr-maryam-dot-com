@@ -6,7 +6,7 @@ import { createServer, type Server } from "node:http";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { giveReason, mayOpen } from "@/lib/access";
-import { anonymous, draft } from "@/lib/ai";
+import { anonymous, brief } from "@/lib/ai";
 import { attention } from "@/lib/attention";
 import { exportAll, importAll } from "@/lib/backup";
 import { closeReturn, recordTreatment, returnsDue, treatmentsOf, voidTreatment, type NewTreatment } from "@/lib/care";
@@ -325,11 +325,11 @@ describe("clinic", () => {
   });
 
   describe("drafts", () => {
-    let server: Server, asked: { provider?: object; messages: { content: string }[] };
+    let server: Server, reply = "", asked: { provider?: object; messages: { content: string }[] };
     beforeAll(async () => {
       server = createServer((req, res) => {
         let b = "";
-        req.on("data", (d) => (b += d)).on("end", () => { asked = JSON.parse(b); res.end(JSON.stringify({ choices: [{ message: { content: "پیش‌نویس" } }] })); });
+        req.on("data", (d) => (b += d)).on("end", () => { asked = JSON.parse(b); res.end(JSON.stringify({ choices: [{ message: { content: reply } }] })); });
       });
       await new Promise<void>((r) => server.listen(0, r));
     });
@@ -338,18 +338,22 @@ describe("clinic", () => {
       expect(anonymous("سارا رستگار با ۰۹۱۲۱۲۳۴۵۶۷ تماس گرفت، ۳۶ واحد", "سارا رستگار")).toBe("[بیمار] با [شماره] تماس گرفت، 36 واحد");
     });
     it("stays off without a key, and refuses anyone but the doctor for a record", async () => {
-      await refused(draft(db, doctor, "note", { patient, text: "متن" }));
+      await refused(brief(db, doctor, patient));
     });
-    it("asks only providers that keep nothing", async () => {
-      process.env.OPENROUTER_API_KEY = "test-only";
-      process.env.AI_MODEL = "test/model";
-      process.env.OPENROUTER_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-      const { draft: again } = await import("@/lib/ai?fresh" as "@/lib/ai");
-      await refused(again(db, karaj, "note", { patient, text: "متن" }));
-      expect((await again(db, doctor, "brief", { patient })).text).toBe("پیش‌نویس");
-      expect(asked.provider).toEqual({ data_collection: "deny", zdr: true });
-      expect(asked.messages[1]!.content).not.toContain("بیمار یک");
-      delete process.env.OPENROUTER_API_KEY;
+    it("asks only providers that keep nothing, and never sends a name", async () => {
+      Object.assign(process.env, { OPENROUTER_API_KEY: "test-only", AI_MODEL: "test/model", OPENROUTER_URL: `http://127.0.0.1:${(server.address() as { port: number }).port}` });
+      try {
+        await refused(brief(db, karaj, patient));
+        reply = '{"lines":[{"text":"یک خط از پرونده.","from":"t1"},{"text":"بی‌منبع است.","from":"zz"},{"text":"عدد ۹۹۹ ساختگی.","from":"t1"}]}';
+        const b = await brief(db, doctor, patient);
+        expect(b.lines.map((l) => [l.text, l.ref])).toEqual([["یک خط از پرونده.", "t1"]]);
+        expect(asked.provider).toEqual({ data_collection: "deny", zdr: true });
+        expect(asked.messages[1]!.content).not.toContain("بیمار یک");
+        // The same record is not sent twice.
+        asked = undefined as never;
+        expect((await brief(db, doctor, patient)).id).toBe(b.id);
+        expect(asked).toBeUndefined();
+      } finally { delete process.env.OPENROUTER_API_KEY; }
     });
   });
 

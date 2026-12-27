@@ -3,9 +3,11 @@
  * The other office stays silent unless something there cannot wait.
  */
 import { officeOn, offices, type OfficeId } from "@/content/practice";
+import { looseOn } from "./ai";
 import { returnsDue } from "./care";
 import { addDays, faDigits, longDay, near, today, weekdayOf } from "./days";
 import { many, one, type Q } from "./db";
+import { unanswered } from "./followups";
 import { conflicts, isHub } from "./hub";
 import { hubState } from "./hub-run";
 import { clinicalOn } from "./mode";
@@ -43,6 +45,13 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     const asked = list.filter((x) => x.feeling === "question");
     if (asked.length === 1) add("q", "now", `سؤال ${asked[0]!.name}`, asked[0]!.body?.slice(0, 90) ?? "", `/clinic/patients/${asked[0]!.patient_id}`);
     else if (asked.length) add("q", "now", `${n(asked.length)} سؤال از صفحه‌ی بیماران`, asked.slice(0, 3).map((x) => x.name).join("، "), "/clinic/messages");
+  }
+
+  // Something said in an old note, brought back on the day its patient comes.
+  if (clinicalOn() && s.role === "doctor") for (const l of (await looseOn(q, now, mine)).slice(0, 4)) add(`l${l.id}`, "now", `${l.name}${l.clock ? `، ساعت ${faDigits(l.clock)}` : ""}: «${faDigits(l.quote)}»`, `از یادداشت ${near(today(l.at), now)}. ${l.why}`, `/clinic/patients/${l.patient_id}`);
+  if (clinicalOn() && s.role !== "admin") {
+    const quiet = await unanswered(q, mine, now);
+    if (quiet.length) add("how", "soon", `${n(quiet.length)} احوال‌پرسی تلفنی`, quiet.slice(0, 3).map((x) => x.name).join("، "), "/clinic/returns");
   }
 
   const [fresh, msgs, due, unclosed, stock, dates, left] = await Promise.all([

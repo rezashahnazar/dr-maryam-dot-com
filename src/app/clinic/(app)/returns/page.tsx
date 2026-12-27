@@ -2,8 +2,10 @@ import { offices } from "@/content/practice";
 import { returnKind, returnsDue, type Return } from "@/lib/care";
 import { addDays, faDigits, near, shortDay, today } from "@/lib/days";
 import { pool } from "@/lib/db";
+import { byEmail, unanswered } from "@/lib/followups";
+import { clinicalOn } from "@/lib/mode";
 import { itemName } from "@/lib/pricebook";
-import { returnClose } from "../../actions";
+import { followHeard, returnClose } from "../../actions";
 import { need } from "../../session";
 import { Act, Sheet } from "../../ui/client";
 import { BookForm, Empty, Hidden, Panel, Phone, Top } from "../../ui/parts";
@@ -14,7 +16,7 @@ const invite = (r: Return) => {
 };
 
 export default async function Returns() {
-  const s = await need(), now = today(), list = await returnsDue(pool(), s.offices, addDays(now, 45), now);
+  const s = await need(), now = today(), [list, quiet] = await Promise.all([returnsDue(pool(), s.offices, addDays(now, 45), now), clinicalOn() && s.role !== "admin" ? unanswered(pool(), s.offices, now) : []]);
   const parts: [string, Return[]][] = [
     ["وقتش گذشته", list.filter((r) => r.due < now)],
     ["این هفته", list.filter((r) => r.due >= now && r.due <= addDays(now, 7))],
@@ -23,7 +25,19 @@ export default async function Returns() {
   return (
     <>
       <Top title="برگشت‌ها" sub="کسانی که وقت بررسی یا تکرار درمانشان رسیده است" />
-      {!list.length && <Panel><Empty>تا ۴۵ روز آینده کسی در این فهرست نیست.</Empty></Panel>}
+      {quiet.length > 0 && (
+        <Panel title="احوال‌پرسی تلفنی" side={<span>{faDigits(quiet.length)}</span>} className="flush">
+          <ul className="back">{quiet.map((f) => (
+            <li key={f.id}>
+              <div className="who"><a href={`/clinic/patients/${f.patient_id}`}><b>{f.name}</b></a><small><span>بعد از {itemName(f.item)}</span><span>{f.status === "sent" ? "به ایمیل جواب نداده" : byEmail() ? "ایمیل ندارد" : "باید تلفن بزنید"}</span></small></div>
+              <span className="due">{near(f.due, now)}<small>{shortDay(f.due)}</small></span>
+              <Phone mobile={f.mobile} />
+              <div className="do"><Act action={followHeard}><Hidden id={f.id} /><button className="btn small" type="submit">صحبت کردیم</button></Act></div>
+            </li>
+          ))}</ul>
+        </Panel>
+      )}
+      {!list.length && !quiet.length && <Panel><Empty>تا ۴۵ روز آینده کسی در این فهرست نیست.</Empty></Panel>}
       {parts.filter(([, l]) => l.length).map(([title, l]) => (
         <Panel key={title} title={title} side={<span>{faDigits(l.length)}</span>} className="flush">
           <ul className="back">

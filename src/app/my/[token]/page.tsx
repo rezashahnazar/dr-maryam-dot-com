@@ -3,7 +3,8 @@ import lockup from "@/assets/brand/lockup-header-burgundy.svg";
 import { officeIds, offices } from "@/content/practice";
 import { care, fillerWarning } from "@/content/treatments";
 import { returnKind, returnsOf, treatmentsOf } from "@/lib/care";
-import { faDigits, longDay, near, shortDay } from "@/lib/days";
+import { planOf } from "@/lib/ai";
+import { faDigits, longDay, near, shortDay, today } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { clinicalOn } from "@/lib/mode";
 import { careFor, holder, intakeQuestions, isFiller, signs, wantsIntake } from "@/lib/passes";
@@ -21,12 +22,13 @@ export default async function MyPage({ params }: { params: Promise<{ token: stri
   const { token } = await params, who = hasDb() && clinicalOn() ? await holder(pool(), token) : undefined;
   const phones = officeIds.map((o) => ({ name: offices[o].name, tel: offices[o].tel, phone: offices[o].phone }));
   if (!who) return <Frame><h1>این صفحه باز نیست</h1><p>لینک عوض شده یا زمانش تمام شده است. از مطب لینک تازه بخواهید.</p><div className="call">{phones.map((p) => <a key={p.tel} className="btn" href={`tel:${p.tel}`}>مطب {p.name} <bdi dir="ltr">{p.phone}</bdi></a>)}</div></Frame>;
-  const db = pool(), [all, returns] = await Promise.all([treatmentsOf(db, who.id), returnsOf(db, who.id)]), done = all.filter((t) => !t.void_at);
+  const db = pool(), [all, returns, plan] = await Promise.all([treatmentsOf(db, who.id), returnsOf(db, who.id), planOf(db, who.id)]), done = all.filter((t) => !t.void_at);
   const recent = done.slice(0, 4), kinds = [...new Set(recent.map((t) => careFor(t.item)).filter((x) => x !== null))];
   return (
     <Frame>
       <h1>{who.name}</h1>
       {returns.length > 0 && <section className="next"><h2>مراجعه‌ی بعدی</h2>{returns.slice(0, 3).map((r) => <p key={r.id}><b>{r.booked ? longDay(r.booked) : `حدود ${longDay(r.due)}`}</b><span>{r.kind === "call" ? r.note : `${returnKind[r.kind]} ${r.item ? itemName(r.item) : ""}`}، {near(r.booked ?? r.due)}</span></p>)}</section>}
+      {plan && <section className="plan"><h2>برنامه‌ی شما</h2>{plan.body.split(/\n+/).filter(Boolean).map((x, i) => <p key={i}>{x}</p>)}<small>{plan.by}، {shortDay(today(plan.signed_at))}</small></section>}
       {await wantsIntake(db, who.id) && <section><h2>پیش از ویزیت</h2><Before token={token} questions={Object.entries(intakeQuestions)} /></section>}
       <section>
         <h2>حالتان چطور است؟</h2>

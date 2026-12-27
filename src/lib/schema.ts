@@ -62,4 +62,9 @@ export const medicalPage = (t: Treatment) => ({
   author: { "@id": personId },
 });
 
+export const article = (p: { slug: string; title: string; published_at: Date; updated_at: Date }) => ({
+  "@type": "Article", "@id": `${ORIGIN}/read/${p.slug}`, url: `${ORIGIN}/read/${p.slug}`, headline: p.title, inLanguage: "fa-IR",
+  datePublished: p.published_at.toISOString(), dateModified: p.updated_at.toISOString(), author: { "@id": personId }, publisher: { "@id": personId },
+});
+
 export const graph = (...nodes: object[]) => ({ "@context": "https://schema.org", "@graph": nodes });

@@ -6,6 +6,7 @@
 import { doctor, offices, type OfficeId } from "@/content/practice";
 import { addDays, faDigits, longDay, shortDay, today } from "./days";
 import { many, one, transaction, type Db, type Q } from "./db";
+import { signs } from "@/content/signs";
 import { demo } from "./mode";
 import { ORIGIN } from "./origin";
 
@@ -38,6 +39,12 @@ export async function letters(q: Q, id: string, now = new Date()) {
     const at = moment(addDays(v.day, -1), REMIND_AT);
     if (at.getTime() - now.getTime() > 2 * 36e5) await put("remind", `یادآوری نوبت: ${slot(v)}`, `سلام ${v.name}،\n\nفردا، ${slot(v)}، در مطب ${doctor.name} منتظر شما هستیم.\n\n${place(v.office)}\n\n${change(v)}`, at);
   } else if (v.status === "cancelled" && told?.n) await put("cancel", `نوبت شما لغو شد: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot(v)} لغو شد.\nبرای گرفتن وقت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`);
+}
+
+/** Asks how someone is. It names no treatment, and says at once what should not wait for an answer. */
+export async function followupLetter(q: Q, f: { id: string; name: string; email: string }) {
+  await q.query("insert into clinic.outbox (kind, email, subject, body) values ('followup', $1, $2, $3)", [f.email, `حالتان چطور است؟ مطب ${doctor.name}`,
+    `سلام ${f.name}،\n\nمی‌خواهیم بدانیم بعد از آخرین مراجعه حالتان چطور است.\n\nاز اینجا بگویید:\n${ORIGIN}/how/${f.id}\n\nاگر یکی از این‌ها را دارید، منتظر جواب نمانید و همین حالا تماس بگیرید: ${Object.values(signs).join("، ")}.\nکرج: ${offices.karaj.phone}\nتهران: ${offices.tehran.phone}\nاورژانس: ۱۱۵`]);
 }
 
 /* to the people who work here: no names, only that there is something to look at */

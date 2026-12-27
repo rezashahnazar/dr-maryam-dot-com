@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="shell">
         <aside className="rail">
           <a className="mark" href="/clinic" aria-label="امروز"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={658} height={112} /></a>
-          <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} />
+          <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} hide={s.role === "assistant" ? ["/clinic/content"] : []} />
           <div className="self">
             <p><b>{s.name}</b><small>{roleName[s.role]}{s.role === "assistant" && `، ${s.offices.map((o) => offices[o].name).join(" و ")}`}{here && s.role !== "assistant" && `، امروز ${offices[here].name}`}</small></p>
             {!demo() && <form action={logout}><button className="text" type="submit">خروج</button></form>}

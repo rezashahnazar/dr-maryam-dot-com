@@ -275,6 +275,14 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
 .other{margin-top:40px}
 .other a{color:var(--wine);text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--line)}
 
+.reads{margin-top:28px;border-top:1px solid var(--line)}
+.reads a{display:block;padding:18px 0;border-bottom:1px solid var(--line)}
+.reads h2{font-size:17px;color:var(--wine)}
+.reads p{max-width:44em;font-size:14px;color:var(--soft)}
+.reads time{font-size:12px;color:var(--soft)}
+.prose article>p+p{margin-top:12px}
+.prose .cta{margin-top:32px}
+
 .prose h2{font-size:17px;margin:24px 0 4px}
 .prose ul{margin-top:8px}
 .prose li a{color:var(--wine)}

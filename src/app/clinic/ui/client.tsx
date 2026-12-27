@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useActionState, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useForm } from "@/client/form";
 import type { State } from "../actions";
 
 export type Action = (s: State, f: FormData) => Promise<State>;
@@ -37,9 +38,10 @@ export function Act({ action, children, className, stay, onDone }: { action: Act
     if (s.go) router.push(s.go);
     if (!stay && !s.link) close?.();
     return s;
-  }, {});
+  }, {} as State);
+  const form = useForm(state, run);
   return (
-    <form action={run} className={className} data-busy={busy || undefined} aria-busy={busy}>
+    <form {...form} className={className} data-busy={busy || undefined} aria-busy={busy}>
       <fieldset disabled={busy}>{children}</fieldset>
       {state.error && <p className="err" role="alert">{state.error}</p>}
       {state.link && <Hand link={state.link} />}

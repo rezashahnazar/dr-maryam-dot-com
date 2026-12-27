@@ -1,7 +1,7 @@
 import { officeIds, offices, week } from "@/content/practice";
 import { priceGroups } from "@/content/price-list";
 import { bySlug, treatments } from "@/content/treatments";
-import { aiOn } from "@/lib/ai";
+import { aiOn, features, switchedOff, tally, type Feature } from "@/lib/ai";
 import { faDigits, shortDay, today, when } from "@/lib/days";
 import { many, pool } from "@/lib/db";
 import { everyPair } from "@/lib/gallery";
@@ -16,7 +16,7 @@ import { faDate } from "@/lib/prices";
 import { mailOn, mailTrouble, notifyTo } from "@/lib/mail";
 import { bookingRules, closuresFrom, hoursOf, hoursText } from "@/lib/schedule";
 import { members, roleName } from "@/lib/staff";
-import { channelConnect, closureAdd, closureEnd, conflictOk, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, notifySave, pairDrop, pricesSave, staffActive, staffAgain, staffInvite } from "../../actions";
+import { aiSwitches, channelConnect, closureAdd, closureEnd, conflictOk, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, notifySave, pairDrop, pricesSave, staffActive, staffAgain, staffInvite } from "../../actions";
 import { need } from "../../session";
 import { Act, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
@@ -28,6 +28,7 @@ const did: Record<string, string> = {
   "patient.open": "پرونده را باز کرد", "patient.reason": "دلیل باز کردن پرونده", "patient.add": "پرونده ساخت", "patient.edit": "مشخصات را تغییر داد", "treatment.add": "درمان ثبت کرد", "treatments.void": "درمان را خط زد", "notes.void": "یادداشت را خط زد",
   "photo.add": "عکس اضافه کرد", "photo.remove": "عکس را پاک کرد", "consent.given": "رضایت ثبت کرد", "consent.withdrawn": "پس گرفتن رضایت را ثبت کرد", "payment.add": "پرداخت ثبت کرد", "payments.void": "پرداخت را خط زد", "charges.void": "هزینه را خط زد", "expenses.void": "هزینه‌ی مطب را خط زد",
   "stock.in": "بسته به انبار اضافه کرد", "stock.waste": "دور ریختن ثبت کرد", "stock.count": "موجودی را اصلاح کرد", "product.add": "کالا تعریف کرد", "day.close": "حساب روز را بست", "prices.save": "قیمت‌ها را ذخیره کرد", "staff.invite": "دعوت فرستاد", "staff.join": "حسابش را فعال کرد", "staff.first": "حساب اول را ساخت", "staff.on": "حساب را باز کرد", "staff.off": "حساب را بست",
+  "plan.sign": "برنامه‌ی بیمار را امضا کرد", "ai.switch": "کارهای هوش مصنوعی را تغییر داد", "piece.publish": "نوشته‌ای در سایت منتشر کرد", "piece.withdraw": "نوشته‌ای را از سایت برداشت", "followup.heard": "احوال بیمار را پرسید",
   "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "راهنمای سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
   "hours.save": "ساعت کار را تغییر داد", "closure.add": "تعطیلی ثبت کرد",
   signin: "وارد شد", backup: "نسخه‌ی پشتیبان گرفت", "pass.make": "لینک صفحه‌ی بیمار ساخت", "pass.end": "صفحه‌ی بیمار را بست", "link.add": "لینک ساخت", "obligation.done": "سررسید را انجام داد", "return.done": "پیگیری را بست", "return.dropped": "پیگیری را کنار گذاشت", "return.later": "پیگیری را عقب انداخت", "checkin.seen": "به خبر بیمار رسیدگی کرد",
@@ -38,7 +39,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   type Entry = [id: string, name: string, may?: boolean];
   const groups: [string, Entry[]][] = [
     ["مطب", [["staff", "کارکنان", boss], ["prices", "قیمت‌ها", boss], ["hours", "ساعت و تعطیلی"]]],
-    ["سایت", [["gallery", "قبل و بعد", s.role === "doctor"], ["guide", "پاسخ به سؤال‌ها", s.role === "doctor"]]],
+    ["هوش مصنوعی", [["ai", "چه کارهایی بکند", s.role === "doctor"], ["guide", "پاسخ به سؤال‌های سایت", s.role === "doctor"]]],
+    ["سایت", [["gallery", "قبل و بعد", s.role === "doctor"]]],
     ["خبر و پیام", [["mail", "ایمیل", boss], ["channels", "پیام‌رسان‌ها", boss]]],
     ["سیستم", [["device", "این دستگاه"], ["hub", "رایانه‌ی مطب", boss], ["backup", "نسخه‌ی پشتیبان", s.role === "doctor"], ["log", "گزارش کارها", boss], ["system", "وضعیت", boss]]],
   ];
@@ -56,6 +58,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {view === "prices" && <Prices />}
           {view === "hours" && <HoursView />}
           {view === "gallery" && <GalleryView />}
+          {view === "ai" && <AiView />}
           {view === "guide" && <GuideView />}
           {view === "mail" && <Mail />}
           {view === "channels" && <Channels />}
@@ -159,6 +162,27 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </Panel>
         <Panel title="افزودن"><PairMaker treatments={treatments.map((t) => [t.slug, t.name])} /></Panel>
       </div>
+    );
+  }
+  async function AiView() {
+    const [off, use] = await Promise.all([switchedOff(db), tally(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"] };
+    const why: Record<Feature, string> = {
+      brief: "وقتی پرونده‌ای را باز می‌کنید، خلاصه‌اش آماده است. هر خط تاریخ منبعش را دارد.",
+      visit: "بگویید چه شد؛ یادداشت، درمان، مقدارها و تاریخ برگشت پر می‌شود. شما می‌بینید و ثبت می‌کنید.",
+      plan: "از یادداشت خودتان متنی ساده برای بیمار می‌نویسد. فقط با امضای شما در صفحه‌ی او دیده می‌شود.",
+      open: "هر صبح یادداشت‌های کسانی را که می‌آیند می‌خواند و آنچه باز مانده را با عین جمله‌ی خودتان یادآوری می‌کند.",
+      triage: "موضوع هر پیام را می‌گوید و پاسخی آماده می‌کند. می‌تواند پیام را به پزشک بسپارد، ولی از او پس نمی‌گیرد.",
+      piece: "از حرف‌های یک ریل، کپشن، اسلاید و صفحه‌ی سایت می‌نویسد و ادعاها را برای تأیید جدا می‌کند.",
+    };
+    return (
+      <Panel title="چه کارهایی بکند" className="slim">
+        {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> و <bdi dir="ltr">AI_MODEL</bdi> را بگذارید. برای گفتن به‌جای نوشتن، <bdi dir="ltr">AI_VOICE_MODEL</bdi> هم لازم است. همه‌چیز بدون آن هم کار می‌کند.</p>}
+        <Act action={aiSwitches} className="stack" stay>
+          {(Object.keys(features) as Feature[]).map((f) => { const u = use.filter((x) => kindsOf[f].includes(x.kind)), n = u.reduce((a, x) => a + x.n, 0), k = u.reduce((a, x) => a + x.kept, 0); return <label key={f} className="switch"><input type="checkbox" name="on" value={f} defaultChecked={!off.includes(f)} /><span><b>{features[f]}</b><small>{why[f]}</small>{n > 0 && <small>۳۰ روز گذشته: {faDigits(n)} بار{k > 0 && `، ${faDigits(k)} بار پذیرفته شد`}</small>}</span></label>; })}
+          <button className="btn" type="submit">ذخیره</button>
+        </Act>
+        <p className="hint">هیچ متنی خودش ثبت یا فرستاده نمی‌شود. علامت‌های هشدار قانون ثابت دارند و به هوش مصنوعی سپرده نمی‌شوند. نام و شماره پیش از فرستادن حذف می‌شود، و عکس هیچ بیماری فرستاده نمی‌شود.</p>
+      </Panel>
     );
   }
   async function GuideView() {

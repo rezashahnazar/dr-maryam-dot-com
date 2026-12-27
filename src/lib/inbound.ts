@@ -4,6 +4,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { doctorOnly } from "./access";
+import { sortMessage } from "./ai";
 import { one, type Db, type Q } from "./db";
 import { flush, tellDoctor } from "./mail";
 import { clinicalOn, demo } from "./mode";
@@ -98,7 +99,7 @@ export async function receive(db: Db, c: Direct, m: Incoming) {
     if (!told && !(await sendTo(db, c, m.thread, alarmText(alarm)))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
     await tellDoctor(db);
     await flush(db);
-  }
+  } else await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
   return true;
 }
 type BotUpdate = { message?: { message_id: number; chat?: { id: number | string; type?: string }; from?: { first_name?: string; last_name?: string; username?: string; is_bot?: boolean }; text?: string; caption?: string } };

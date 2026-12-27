@@ -1,6 +1,6 @@
 import { offices } from "@/content/practice";
 import { treatments } from "@/content/treatments";
-import { aiOn } from "@/lib/ai";
+import { may, topics } from "@/lib/ai";
 import { faDigits, when } from "@/lib/days";
 import { pool } from "@/lib/db";
 import { connected, isDirect } from "@/lib/inbound";
@@ -11,12 +11,13 @@ import { ORIGIN } from "@/lib/site";
 import { linkNew, linkSet, messageDone, messageHand, messageNew, seen } from "../../actions";
 import { need } from "../../session";
 import { Act, Copy, Sheet } from "../../ui/client";
-import { DraftInto } from "../../ui/draft";
+import { CopyBox, DraftInto } from "../../ui/draft";
 import { Empty, Hidden, money, Panel, Phone, Tabs, Top } from "../../ui/parts";
 
 export default async function Messages({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await need(), q = await searchParams, db = pool(), view = ["open", "done", "links"].includes(q.view ?? "") ? q.view! : "open";
   const rows = view === "links" ? [] : await messages(db, s, view as "open" | "done"), list: Talk[] = view === "open" ? talks(rows) : rows.map((m) => ({ ...m, earlier: [] }));
+  const sorts = await may(db, "triage");
   const goes = (m: Message) => Boolean(m.thread && isDirect(m.channel) && (demo() || connected(m.channel)));
   const asked = view === "open" && clinicalOn() && s.role !== "admin" ? await unseen(db, s) : [];
   const mine = (m: Message) => (s.role === "doctor") === (m.need === "doctor");
@@ -43,16 +44,17 @@ export default async function Messages({ searchParams }: { searchParams: Promise
               <ul className="inbox">
                 {[...list].sort((a, b) => Number(mine(b)) - Number(mine(a))).map((m) => (
                   <li key={m.id} className={mine(m) || view === "done" ? "" : "other"}>
-                    <div><b>{m.who}</b><small>{channels[m.channel]}، {when(m.closed_at ?? m.created_at)}{m.office && `، ${offices[m.office].name}`}</small>{view === "open" && !mine(m) && <em>با {m.need === "doctor" ? "پزشک" : "دستیار"}</em>}</div>
+                    <div><b>{m.who}</b><small>{channels[m.channel]}، {when(m.closed_at ?? m.created_at)}{m.office && `، ${offices[m.office].name}`}</small>{m.hint && !m.hint.line && <em>{topics[m.hint.topic]}</em>}{view === "open" && !mine(m) && <em>با {m.need === "doctor" ? "پزشک" : "دستیار"}</em>}</div>
                     {m.earlier.map((e) => <p key={e.id} className="soft">{e.body}</p>)}
                     <p>{m.body}</p>
+                    {m.hint?.line && <p className="hint-line"><b>{topics[m.hint.topic]}</b>{m.hint.line}</p>}
                     {view === "open" && m.delivered_at && <p className="reply">جواب ثابت هشدار همان لحظه فرستاده شد.</p>}
                     {view === "done" ? m.reply && <p className="reply">{m.reply}{m.closer && <small>{m.closer}</small>}</p> : (
                       <div className="do">
                         {(s.role === "doctor" || m.need === "assistant") && (
-                          <Sheet label="پاسخ" title={`پاسخ به ${m.who}`} className="btn small">
+                          <Sheet label={m.hint?.reply ? "دیدن پاسخ آماده" : "پاسخ"} title={`پاسخ به ${m.who}`} className="btn small">
                             <blockquote>{[...m.earlier, m].map((e) => <p key={e.id}>{e.body}</p>)}</blockquote>
-                            <Act action={messageDone} className="stack"><Hidden id={m.id} /><label className="f"><span>{goes(m) ? "پاسخ" : "پاسخی که دادید"}</span><textarea name="reply" rows={5} maxLength={2000} /></label>{aiOn() && <DraftInto kind="reply" field="reply" label="پیش‌نویس پاسخ" source={m.body} />}{goes(m) ? <p className="hint">پاسخ همین حالا در {channels[m.channel]} به {m.who} می‌رسد. اگر خالی بماند، پیام بدون پاسخ بسته می‌شود.</p> : <p className="hint">پاسخ را خودتان در {channels[m.channel]} بفرستید. اینجا فقط ثبت می‌شود.</p>}<button className="btn wide" type="submit">{goes(m) ? "بفرست" : "پاسخ داده شد"}</button></Act>
+                            <Act action={messageDone} className="stack"><Hidden id={m.id} /><label className="f"><span>{goes(m) ? "پاسخ" : "پاسخی که دادید"}</span><textarea name="reply" rows={5} maxLength={2000} defaultValue={m.hint?.reply ?? ""} /></label>{m.hint?.reply && <p className="hint">این پاسخ پیش‌نویس هوش مصنوعی است. بخوانید و هرچه لازم است عوض کنید.</p>}<div className="acts">{!goes(m) && <CopyBox field="reply" />}{sorts && <DraftInto field="reply" label={m.hint?.reply ? "پیش‌نویس دیگر" : "پیش‌نویس پاسخ"} source={m.body} first={m.hint?.reply ? m.hint.id : ""} />}</div>{goes(m) ? <p className="hint">پاسخ همین حالا در {channels[m.channel]} به {m.who} می‌رسد. اگر خالی بماند، پیام بدون پاسخ بسته می‌شود.</p> : <p className="hint">پاسخ را خودتان در {channels[m.channel]} بفرستید. اینجا فقط ثبت می‌شود.</p>}<button className="btn wide" type="submit">{goes(m) ? "بفرست" : "پاسخ داده شد"}</button></Act>
                           </Sheet>
                         )}
                         <Act action={messageHand}><Hidden id={m.id} need={m.need === "doctor" ? "assistant" : "doctor"} /><button className="text" type="submit">{m.need === "doctor" ? "سپردن به دستیار" : "سپردن به پزشک"}</button></Act>

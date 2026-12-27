@@ -4,25 +4,28 @@ import { offices } from "@/content/practice";
 import { priceGroups } from "@/content/price-list";
 import { treatments as treatmentList } from "@/content/treatments";
 import { hasReason, mayOpen, sees } from "@/lib/access";
-import { aiOn } from "@/lib/ai";
+import { aiOn, looseOf, planOf, readyBrief, switchedOff } from "@/lib/ai";
 import { placeToday } from "@/lib/attention";
 import { areas, returnKind, returnsOf, rules, treatmentsOf, type Treatment } from "@/lib/care";
 import { faDigits, longDay, near, persianParts, shortDay, today, when } from "@/lib/days";
 import { isId, pool } from "@/lib/db";
-import { clinicalOn } from "@/lib/mode";
+import { byEmail, followupsOf } from "@/lib/followups";
+import { clinicalOn, demo } from "@/lib/mode";
+import { voiceOn } from "@/lib/model";
 import { ledger, methods, owedBy, type Method } from "@/lib/money";
 import { checkinsOf, intakeOf, intakeQuestions, passOf, signs } from "@/lib/passes";
 import { consentName, consentsOf, notesOf, patientOf, warningsOf, type ConsentKind, type Note } from "@/lib/patients";
 import { angles, photosOf, type Photo } from "@/lib/photos";
 import { currentPrices, itemName } from "@/lib/pricebook";
 import { Refused } from "@/lib/refused";
+import { VISIT_SAID } from "@/lib/samples";
 import { logOpen } from "@/lib/staff";
 import { batches } from "@/lib/stock";
 import { statusName, visitsOf, type Visit } from "@/lib/visits";
-import { charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, reason, returnAdd, returnClose, seen, step, treatVoid } from "../../../actions";
+import { charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, planEnd, reason, returnAdd, returnClose, seen, step, treatVoid } from "../../../actions";
 import { need } from "../../../session";
 import { Act, Sheet, Toman } from "../../../ui/client";
-import { Brief, DraftInto } from "../../../ui/draft";
+import { After, Before, During } from "../../../ui/desk";
 import { BookForm, Clock, Empty, Hidden, Money, money, Panel, Phone, Top } from "../../../ui/parts";
 import { Compare, Look, PhotoAdd, type Shot } from "../../../ui/photos";
 import { PairMaker } from "../../../ui/gallery";
@@ -83,6 +86,8 @@ export default async function PatientPage({ params, searchParams }: Props) {
     visitsOf(db, s, id), record ? notesOf(db, id) : [], done ? treatmentsOf(db, id) : [], record ? photosOf(db, id) : [], done ? consentsOf(db, id) : [], done ? warningsOf(db, id) : [],
     returnsOf(db, id), ledger(db, id, s.offices), owedBy(db, id), done ? passOf(db, id) : undefined, done ? checkinsOf(db, id) : [], done ? intakeOf(db, id) : undefined,
   ]);
+  const [off, loose, plan, checks] = record ? await Promise.all([switchedOff(db), looseOf(db, id), planOf(db, id), followupsOf(db, id)]) : [[], [], undefined, []];
+  const ai = { brief: aiOn() && !off.includes("brief"), visit: aiOn() && !off.includes("visit"), plan: aiOn() && !off.includes("plan") }, ready = record && ai.brief ? await readyBrief(db, id) : null;
   const visit = visits.find((v) => v.id === q.visit) ?? visits.find((v) => v.status === "arrived") ?? null;
   const live = visit && (visit.status === "arrived" || visit.status === "done") ? visit : null;
   const office = live?.office ?? here ?? (s.offices.includes(p.office) ? p.office : s.offices[0]!);
@@ -96,7 +101,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
     const [prices, saved, boxes] = await Promise.all([currentPrices(), rules(db), batches(db, [office])]), at = office === "karaj" ? 0 : 1;
     form = (
       <TreatmentForm patient={id} visit={live.id} office={office} areas={areas}
-        groups={priceGroups.map((g) => ({ name: g.name, items: g.items.map((i) => { const r = saved.find((x) => x.item === i.id), n = prices?.figures[i.id]?.[at]; return { id: i.id, name: i.name, toman: n ? n * 1000 : null, review: r?.review_days ?? null, repeat: r?.repeat_days ?? null }; }) }))}
+        groups={priceGroups.map((g) => ({ name: g.name, items: g.items.map((i) => { const r = saved.find((x) => x.item === i.id), n = prices?.figures[i.id]?.[at]; return { id: i.id, name: i.name, toman: n ? n * 1000 : null, review: r?.review_days ?? null, repeat: r?.repeat_days ?? null, checks: r?.check_days ?? [] }; }) }))}
         batches={boxes.filter((b) => b.expires >= now).map((b) => ({ id: b.id, product: b.product, unit: b.unit, items: b.items, lot: b.lot, expires: b.expires.slice(0, 7).replace("-", "/"), left: b.left }))}
         photos={photos.map((f) => ({ id: f.id, angle: angles[f.angle], width: f.width, height: f.height }))} />
     );
@@ -147,18 +152,17 @@ export default async function PatientPage({ params, searchParams }: Props) {
       <div className="two record">
         <div className="col">
           {record && live && (
-            <>
-              <Panel title={`ویزیت ${live.day === now ? "امروز" : longDay(live.day)}`} side={aiOn() ? <Brief patient={id} /> : undefined}>
-                <Act action={noteAdd} className="stack">
-                  <Hidden patient={id} visit={live.id} kind="note" />
-                  <label className="f"><span>یادداشت</span><textarea name="body" rows={4} required maxLength={8000} /></label>
-                  <div className="acts"><button className="btn" type="submit">ثبت یادداشت</button>{aiOn() && <DraftInto kind="note" field="body" label="مرتب‌کردن متن" patient={id} />}</div>
-                </Act>
-              </Panel>
-              <Panel title="درمان انجام‌شده">{form}</Panel>
-            </>
+            <Panel title={`ویزیت ${live.day === now ? "امروز" : longDay(live.day)}`} className="visit-path">
+              <ol className="path">
+                {(ai.brief || loose.length > 0) && <li><h3>مرور{ai.brief && <small>با هوش مصنوعی، از پرونده</small>}</h3><Before patient={id} on={ai.brief} auto={live.status === "arrived"} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></li>}
+                <li><h3>ثبت ویزیت</h3><During patient={id} visit={live.id} on={ai.visit} voice={ai.visit && voiceOn()} sample={demo() ? VISIT_SAID : undefined} /><h4>درمان انجام‌شده</h4>{form}</li>
+                <li><h3>برنامه‌ی بیمار</h3><After key={plan?.id} patient={id} visit={live.id} on={ai.plan} now={plan && today(plan.signed_at) === now ? plan.body : ""} /></li>
+              </ol>
+              {demo() && <p className="hint">در نسخه‌ی نمایشی، متن‌های هوش مصنوعی از پیش نوشته شده‌اند.</p>}
+            </Panel>
           )}
-          {done && live && <Panel title="عکس"><PhotoAdd patient={id} visit={live.id} angles={Object.entries(angles)} allowed={given("care") === true} />{record && shots.length > 1 && <details className="more wide"><summary>مقایسه‌ی قبل و بعد</summary><Compare shots={shots} /></details>}</Panel>}
+          {done && live && <Panel title="عکس"><PhotoAdd patient={id} visit={live.id} angles={Object.entries(angles)} allowed={given("care") === true} last={record ? shots : []} />{record && shots.length > 1 && <details className="more wide"><summary>مقایسه‌ی قبل و بعد</summary><Compare shots={shots} /></details>}</Panel>}
+          {!live && record && (ai.brief || loose.length > 0) && <Panel title="مرور"><Before patient={id} on={ai.brief} auto={false} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></Panel>}
           {!live && record && shots.length > 1 && <Panel title="قبل و بعد"><Compare shots={shots} /></Panel>}
           {record && given("publication") && shots.length > 1 && <details className="panel more wide"><summary>انتشار قبل و بعد در سایت</summary><PairMaker patient={id} treatments={treatmentList.map((t) => [t.slug, t.name])} photos={shots.map((f) => ({ id: f.id, label: `${f.angleName}، ${f.day}` }))} /></details>}
           <Panel title="سابقه" className="history">
@@ -215,6 +219,8 @@ export default async function PatientPage({ params, searchParams }: Props) {
             <Panel title="صفحه‌ی خود بیمار">
               <p className="hint">{pass ? `لینک از ${shortDay(today(pass.created_at))} باز است. درمان‌ها، سری ساخت، مراقبت و راه خبر دادن در آن هست.` : "صفحه‌ای خصوصی با درمان‌ها، سری ساخت، مراقبت بعد از درمان و راه خبر دادن."}</p>
               <Act action={passMake} className="stack" stay><Hidden patient={id} /><button className="btn ghost" type="submit">{pass ? "لینک تازه" : "ساختن لینک"}</button></Act>
+              {plan && <details className="more wide"><summary>برنامه‌ی امضاشده، {shortDay(today(plan.signed_at))}</summary><p className="body">{plan.body}</p>{doctor && <Act action={planEnd}><Hidden patient={id} /><button className="text" type="submit">برداشتن از صفحه‌ی بیمار</button></Act>}</details>}
+              {checks.length > 0 && <p className="hint">احوال‌پرسی بعدی: {checks.map((c) => shortDay(c.due)).join("، ")}{!byEmail() ? "، تلفنی" : p.email ? "، با ایمیل" : "، تلفنی، چون ایمیل ندارد"}</p>}
               {pass && <Act action={passEnd}><Hidden patient={id} /><button className="text" type="submit">بستن صفحه</button></Act>}
             </Panel>
           )}

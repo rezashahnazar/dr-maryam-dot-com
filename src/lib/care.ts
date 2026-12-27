@@ -3,6 +3,7 @@ import type { OfficeId } from "@/content/practice";
 import { doctorOnly, mayOpen, mayWorkAt, needClinical } from "./access";
 import { addDays, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { planFollowups } from "./followups";
 import { crossOut } from "./patients";
 import { isItem, itemName, priceOf } from "./pricebook";
 import { Refused } from "./refused";
@@ -23,12 +24,14 @@ export const treatmentsOf = async (q: Q, patient: string) =>
     from clinic.treatments t left join clinic.batches b on b.id = t.batch_id left join clinic.products p on p.id = b.product_id left join clinic.staff s on s.id = t.staff_id
     where t.patient_id = $1 order by t.day desc, t.at desc`, [patient])).map((t) => ({ ...t, name: itemName(t.item) }));
 
-export type Rule = { item: string; review_days: number | null; repeat_days: number | null };
-export const rules = (q: Q) => many<Rule>(q, "select item, review_days, repeat_days from clinic.rules");
+export type Rule = { item: string; review_days: number | null; repeat_days: number | null; check_days: number[] };
+export const rules = (q: Q) => many<Rule>(q, "select item, review_days, repeat_days, check_days from clinic.rules");
 
 export type NewTreatment = {
   id?: string; patient: string; visit: string | null; office: string; item: string; batch: string | null; amount: number | null; unit: string | null; areas: Area[]; photo: string | null; points: Point[]; note: string;
   toman: number | null; review: number | null; repeat: number | null;
+  /** Days after which to ask how the patient is. */
+  checks?: number[];
 };
 export async function recordTreatment(db: Db, s: Staff, t: NewTreatment, now = today()) {
   needClinical();
@@ -63,7 +66,8 @@ export async function recordTreatment(db: Db, s: Staff, t: NewTreatment, now = t
       await c.query("update clinic.returns r set status = 'done', closed_by = $3, closed_at = now() from clinic.treatments x where r.treatment_id = x.id and r.patient_id = $1 and x.item = $2 and r.kind = $4 and r.status = 'open'", [t.patient, t.item, s.id, kind]);
       await c.query("insert into clinic.returns (patient_id, treatment_id, office, kind, due, created_by) values ($1, $2, $3, $4, $5, $6)", [t.patient, id, t.office, kind, addDays(now, n), s.id]);
     }
-    await c.query("insert into clinic.rules (item, review_days, repeat_days) values ($1, $2, $3) on conflict (item) do update set review_days = excluded.review_days, repeat_days = excluded.repeat_days", [t.item, review, repeat]);
+    await c.query("insert into clinic.rules (item, review_days, repeat_days, check_days) values ($1, $2, $3, $4) on conflict (item) do update set review_days = excluded.review_days, repeat_days = excluded.repeat_days, check_days = excluded.check_days", [t.item, review, repeat, t.checks ?? []]);
+    if (t.checks?.length) await planFollowups(c, { patient: t.patient, treatment: id, office: t.office, day: now, days: t.checks });
     await log(c, s.id, "treatment.add", { patient: t.patient, detail: { item: t.item } });
     return id;
   });
@@ -79,6 +83,7 @@ export async function voidTreatment(db: Db, s: Staff, id: string, why: string) {
     await c.query("update clinic.stock_moves set void_at = now(), void_by = $2, void_why = $3 where treatment_id = $1 and void_at is null", [id, s.id, why.trim()]);
     await c.query("update clinic.charges set void_at = now(), void_by = $2, void_why = $3 where treatment_id = $1 and void_at is null", [id, s.id, why.trim()]);
     await c.query("update clinic.returns set status = 'dropped', closed_by = $2, closed_at = now() where treatment_id = $1 and status = 'open'", [id, s.id]);
+    await c.query("update clinic.followups set status = 'dropped' where treatment_id = $1 and status in ('open', 'sent')", [id]);
   });
 }
 export const suggestedPrice = (q: Q, item: string, office: OfficeId) => priceOf(q, item, office);

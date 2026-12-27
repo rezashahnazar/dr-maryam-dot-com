@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { photoRemove } from "../actions";
+import { Camera, canGuide } from "./camera";
 import { Act } from "./client";
 
 export type Shot = { id: string; angle: string; angleName: string; width: number; height: number; day: string };
 const LONG = 1800;
 
 /** Turns whatever the camera gave into one upright JPEG of a sensible size. Its place and time tags are left behind. */
-async function prepare(file: File) {
+async function prepare(file: Blob) {
   const im = await createImageBitmap(file, { imageOrientation: "from-image" });
   const k = Math.min(1, LONG / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
   const c = document.createElement("canvas");
@@ -20,11 +21,11 @@ async function prepare(file: File) {
   return { blob, w, h };
 }
 
-export function PhotoAdd({ patient, visit, angles, allowed }: { patient: string; visit: string | null; angles: [string, string][]; allowed: boolean }) {
-  const [busy, setBusy] = useState(""), [error, setError] = useState("");
+export function PhotoAdd({ patient, visit, angles, allowed, last }: { patient: string; visit: string | null; angles: [string, string][]; allowed: boolean; last: Shot[] }) {
+  const [busy, setBusy] = useState(""), [error, setError] = useState(""), [open, setOpen] = useState(""), [files, setFiles] = useState(false);
   const input = useRef<HTMLInputElement>(null), angle = useRef("front"), router = useRouter();
   if (!allowed) return <p className="hint">برای گرفتن عکس، اول رضایت «درمان و عکس پرونده» را ثبت کنید.</p>;
-  const send = async (file: File) => {
+  const send = async (file: Blob) => {
     setBusy(angle.current); setError("");
     try {
       const { blob, w, h } = await prepare(file), body = new FormData();
@@ -42,8 +43,10 @@ export function PhotoAdd({ patient, visit, angles, allowed }: { patient: string;
   };
   return (
     <div className="angles">
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void send(f); }} />
-      {angles.map(([id, name]) => <button key={id} type="button" className="btn ghost small" disabled={Boolean(busy)} onClick={() => { angle.current = id; input.current?.click(); }}>{busy === id ? "در حال ذخیره…" : name}</button>)}
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void send(f); }} />
+      {angles.map(([id, name]) => <button key={id} type="button" className="btn ghost small" disabled={Boolean(busy)} onClick={() => { angle.current = id; if (!files && canGuide()) setOpen(id); else input.current?.click(); }}>{busy === id ? "در حال ذخیره…" : name}</button>)}
+      <button type="button" className="text" disabled={Boolean(busy)} onClick={() => { setFiles(!files); setError(""); }}>{files ? "با دوربین" : "از فایل‌ها"}</button>
+      {open && <Camera name={angles.find(([id]) => id === open)?.[1] ?? ""} last={last.find((s) => s.angle === open)} onShot={(b) => { setOpen(""); void send(b); }} onClose={() => setOpen("")} onFail={() => { setOpen(""); setFiles(true); setError("دوربین باز نشد. زاویه را دوباره بزنید و عکس را از فایل‌ها انتخاب کنید."); }} />}
       {error && <p className="err" role="alert">{error}</p>}
     </div>
   );

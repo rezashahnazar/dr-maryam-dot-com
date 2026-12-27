@@ -10,6 +10,7 @@ import { doctor, officeIds, offices } from "@/content/practice";
 import { bySlug, care, fillerWarning, groups, inGroup, treatments } from "@/content/treatments";
 import { pairNote, sitePairs } from "@/lib/gallery";
 import { pageMeta } from "@/lib/meta";
+import { sitePieces } from "@/lib/pieces";
 import { currentPrices } from "@/lib/pricebook";
 import { faDate, priced } from "@/lib/prices";
 import { breadcrumbs, graph, medicalPage, person } from "@/lib/schema";
@@ -32,7 +33,7 @@ export default async function TreatmentPage({ params }: Props) {
   if (!t) notFound();
   const group = groups.find((g) => g.id === t.group)!;
   const others = inGroup(t.group).filter((x) => x.slug !== t.slug);
-  const prices = await currentPrices(), pairs = await sitePairs(t.slug);
+  const prices = await currentPrices(), pairs = await sitePairs(t.slug), reads = (await sitePieces()).filter((x) => x.treatment === t.slug).slice(0, 6);
   const rows = prices ? priced(prices, t.slug).flatMap((g) => g.items) : [];
 
   return (
@@ -81,6 +82,12 @@ export default async function TreatmentPage({ params }: Props) {
             <h2 id="pairs">قبل و بعد</h2>
             <Pairs pairs={pairs.slice(0, 6)} titles={false} />
             <p className="note">{pairNote()}</p>
+          </section>
+        )}
+        {reads.length > 0 && (
+          <section className="others" aria-labelledby="reads">
+            <h2 id="reads">بیشتر بخوانید</h2>
+            <ul>{reads.map((r) => <li key={r.slug}><a href={`/read/${r.slug}`}>{r.title}</a></li>)}</ul>
           </section>
         )}
         {others.length > 0 && (

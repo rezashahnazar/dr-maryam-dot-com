@@ -3,6 +3,7 @@ import type { OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
 import { today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
+import type { Hint } from "./ai";
 import { sameId } from "./ids";
 import { isDirect, sendTo, type Direct } from "./inbound";
 import { clinicalOn } from "./mode";
@@ -11,16 +12,16 @@ import { log, type Staff } from "./staff";
 
 export const channels = { instagram: "اینستاگرام", telegram: "تلگرام", bale: "بله", whatsapp: "واتساپ", phone: "تلفن", page: "صفحه‌ی بیمار" } as const;
 export type Channel = keyof typeof channels;
-export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; delivered_at: Date | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null };
+export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; delivered_at: Date | null; hint: Hint | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null };
 
-const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.delivered_at, m.created_at, s.name as by, m.closed_at, z.name as closer";
+const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.delivered_at, m.hint, m.created_at, s.name as by, m.closed_at, z.name as closer";
 const from = "from clinic.messages m left join clinic.staff s on s.id = m.created_by left join clinic.staff z on z.id = m.closed_by";
 export const messages = (q: Q, s: Staff, status: "open" | "done") =>
   many<Message>(q, `select ${cols} ${from} where m.status = $1 and (m.office is null or m.office = any($2)) order by ${status === "open" ? "m.created_at" : "m.closed_at desc"} limit 200`, [status, s.offices]);
 export async function addMessage(db: Db, s: Staff, m: { office: string | null; channel: string; who: string; body: string; need: string }) {
   if (m.office) mayWorkAt(s, m.office);
   if (!(m.channel in channels) || !m.who.trim() || !m.body.trim()) throw new Refused("نام فرستنده و متن پیام را وارد کنید.");
-  await db.query("insert into clinic.messages (office, channel, who, body, need, created_by) values ($1, $2, $3, $4, $5, $6)", [m.office, m.channel, m.who.trim().slice(0, 80), m.body.trim().slice(0, 2000), m.need === "doctor" ? "doctor" : "assistant", s.id]);
+  return (await one<{ id: string }>(db, "insert into clinic.messages (office, channel, who, body, need, created_by) values ($1, $2, $3, $4, $5, $6) returning id", [m.office, m.channel, m.who.trim().slice(0, 80), m.body.trim().slice(0, 2000), m.need === "doctor" ? "doctor" : "assistant", s.id]))!.id;
 }
 export async function handMessage(db: Db, s: Staff, id: string, to: "assistant" | "doctor") {
   const row = isId(id) ? await one(db, "update clinic.messages m set need = $2 from clinic.messages x where x.id = $1 and x.status = 'open' and (x.office is null or x.office = any($3)) and m.status = 'open' and (m.id = x.id or (m.thread = x.thread and m.channel = x.channel)) returning m.id", [id, to, s.offices]) : undefined;

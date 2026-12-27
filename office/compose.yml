@@ -14,6 +14,10 @@ services:
     environment:
       DATABASE_URL: "postgres://clinic:${DB_PASSWORD}@db:5432/clinic"
       CLINIC_CLOUD: "${CLINIC_CLOUD:-https://www.dr-maryam.com}"
+      # Optional: the same model settings as on the website. They need the internet to work.
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_VOICE_MODEL: "${AI_VOICE_MODEL:-}"
       CLINIC_HUB_KEY: "${CLINIC_HUB_KEY:?make a key in the clinic app, Settings, office computer}"
   door:
     image: caddy:2-alpine

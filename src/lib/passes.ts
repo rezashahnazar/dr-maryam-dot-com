@@ -1,6 +1,7 @@
 /** The patient's own page: what was used, when to come back, and how to say that something is wrong. */
 import { randomBytes } from "node:crypto";
 import { priceGroups } from "@/content/price-list";
+import { emergency, signs, type Sign } from "@/content/signs";
 import { bySlug, type CareId } from "@/content/treatments";
 import { doctorOnly, mayOpen, needClinical, patientScope } from "./access";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
@@ -37,17 +38,7 @@ export function careFor(item: string): CareId | null {
 }
 export const isFiller = (item: string) => item.startsWith("filler-") || item === "hair-filler";
 
-/** Signs that do not wait. Fixed words, chosen by the doctor, never by a model. */
-export const signs = {
-  sight: "تاری یا کم‌شدن دید",
-  pain: "درد شدید یا رو به افزایش",
-  colour: "سفید، کبود یا مرمری‌شدن پوست",
-  breath: "تنگی نفس یا تورم صورت",
-  spread: "تب، یا قرمزی و گرمی رو به گسترش",
-} as const;
-export type Sign = keyof typeof signs;
-/** With these, the emergency department comes before the office. */
-export const emergency: readonly Sign[] = ["sight", "breath"];
+export { emergency, signs, type Sign } from "@/content/signs";
 
 export type Checkin = { id: string; patient_id: string; name: string; mobile: string; feeling: "fine" | "question" | "warning"; signs: Sign[]; body: string | null; at: Date };
 export async function checkIn(db: Db, patient: string, feeling: string, marked: readonly string[], body: string) {

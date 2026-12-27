@@ -3,13 +3,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { priceGroups } from "@/content/price-list";
 import { officeOn, offices, type OfficeId } from "@/content/practice";
+import { draftPiece, findOpen, sortMessage } from "./ai";
 import { recordTreatment, type NewTreatment } from "./care";
 import { addDays, today, weekdayOf } from "./days";
-import type { Db } from "./db";
+import { many, type Db } from "./db";
 import { embeddedDb } from "./embedded";
+import { personText } from "./guide";
 import { applyMigrations } from "./migrate";
 import { addPhoto } from "./photos";
+import { REEL_SAID } from "./samples";
 import { sha, type Role, type Staff } from "./staff";
+import { alarmIn, alarmText } from "./warning";
 
 const id = (kind: number, n: number) => `${String(kind).padStart(8, "0")}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const demoStaff: Record<Role | "tehran", Staff> = {
@@ -101,6 +105,8 @@ export async function demoDb(): Promise<Db> {
     const pid = await addPhoto(db, doctor, { patient: id(3, 0), visit: name === "a" ? s2 : s3, angle: "detail", width: 900, height: 1200, bytes: readFileSync(join(process.cwd(), "src/assets/demo", `${name}.jpg`)) });
     await q("update clinic.photos set at = now() - make_interval(days => $2) where id = $1", [pid, days]);
   }
+  await note(3, null, "کرم روشن‌کننده را مرتب می‌زند. قرار شد دفعه‌ی بعد درباره‌ی لیزر حرف بزنیم.", 41);
+  await note(12, null, "ریزش مو کمتر شده. قرار شد جواب آزمایش آهن را بیاورد.", 33);
   // Others who are due back
   const more: [number, OfficeId, string, string, number, number, number][] = [[2, "tehran", "filler-innofill", tPast[2]!, 1, 14, 270], [3, "karaj", "botox-area", kPast[6]!, 12, 14, 120], [4, "karaj", "mesogel-luxiva", kPast[5]!, 1, 0, 28], [6, "karaj", "prp-scalp", kPast[8]!, 0, 0, 25], [5, "tehran", "botox-face", tPast[3]!, 34, 14, 120], [9, "karaj", "filler-innofill", kPast[3]!, 1, 14, 270]];
   for (const [n, office, item, day, amount, review, repeat] of more) {
@@ -112,7 +118,7 @@ export async function demoDb(): Promise<Db> {
 
   // Today and the days ahead
   const here: OfficeId = officeOn(weekdayOf(now)) ?? "karaj";
-  const team = here === "karaj" ? [0, 1, 7, 3, 12, 4, 15] : [2, 5, 8, 11, 14, 17];
+  const team = here === "karaj" ? [1, 12, 0, 3, 7, 4, 15] : [2, 5, 0, 8, 11, 14, 17];
   const times = ["15:00", "15:30", "16:00", "16:20", "17:00", "17:40", "18:10"];
   if (officeOn(weekdayOf(now))) for (const [i, n] of team.entries()) {
     const vid = await visit(n, here, now, times[i]!, i < 2 ? "done" : i === 2 ? "arrived" : "confirmed", i % 3 ? "phone" : "web", i === 4 ? 40 : 20);
@@ -140,6 +146,19 @@ export async function demoDb(): Promise<Db> {
   const [a, b] = (["a", "b"] as const).map((n) => readFileSync(join(process.cwd(), "src/assets/demo", `${n}.jpg`)));
   for (const [i, [treatment, apart, caption]] of ([["melasma", "۳ ماه", "نمونه‌ی ساختگی"], ["co2-laser", "۶ هفته", null]] as const).entries()) await q("insert into clinic.gallery (id, patient_id, treatment, caption, apart, width, height, before, after, consent, staff_id) values ($8, $1, $2, $3, $4, 960, 1200, $5, $6, 'record', $7)", [id(3, 0), treatment, caption, apart, a, b, doctor.id, id(7, i)]);
   await q("insert into clinic.passes (patient_id, token_hash, until, created_by) values ($1, $2, now() + interval '1 year', $3)", [id(3, 0), sha(DEMO_PASS), doctor.id]);
+
+  // The journeys: messages sorted, old notes read again, days for asking how someone is, and a page from a reel
+  for (const m of await many<{ id: string }>(db, "select id from clinic.messages where status = 'open' order by created_at")) await sortMessage(db, m.id);
+  for (const k of [0, 3, 12]) await findOpen(db, id(3, k));
+  await q("update clinic.rules set check_days = '{2,14}' where item in ('botox-face', 'botox-area', 'filler-innofill')");
+  for (const [k, days] of [[2, 3], [9, 2]] as const) await q("insert into clinic.followups (patient_id, treatment_id, office, due) select patient_id, id, office, $2 from clinic.treatments where patient_id = $1 order by day desc limit 1", [id(3, k), addDays(now, -days)]);
+  const reel = (await draftPiece(db, doctor, REEL_SAID))!;
+  await q("insert into clinic.pieces (id, said, title, caption, slides, body, doubts, slug, treatment, created_by, signed_by, published_at) values ($1, $2, $3, $4, $5, $6, $7, 'why-not-day-one', 'filler', $8, $8, now() - interval '3 days')", [id(8, 1), REEL_SAID, reel.title, reel.caption, JSON.stringify(reel.slides), reel.body, JSON.stringify(reel.doubts.map((text) => ({ text, ok: true }))), doctor.id]);
+  await q("insert into clinic.settings (key, value) values ('guide', '{\"stage\":\"patients\"}')");
+  // Written straight into the table: asking the guide here would wait for this very database.
+  const inOffice = `مطب تهران: ${offices.tehran.daysText}. نشانی: ${offices.tehran.address}.`;
+  for (const [i, [question, kind, answer, page]] of ([["مطب تهران چه روزهایی باز است؟", "answer", inOffice, "office-tehran"], ["بعد از فیلر لبم سفید شده", "warning", alarmText(alarmIn("بعد از فیلر لبم سفید شده")!), null], ["من برای لک صورتم چه دارویی بخورم؟", "person", personText, null]] as const).entries())
+    await q("insert into clinic.guide (stage, question, kind, answer, page, good, marked_by, at) values ('staff', $1, $2, $3, $4, $5, $6, now() - make_interval(hours => $7))", [question, kind, answer, page, i ? null : true, i ? null : doctor.id, 3 + i * 5]);
 
   for (const [office, label, days, every, toman] of [["karaj", "اجاره‌ی مطب کرج", 4, "month", 30_000_000], ["tehran", "اجاره‌ی مطب تهران", 12, "month", 45_000_000], [null, "تمدید مجوز تبلیغات", 41, "year", null], ["karaj", "سرویس دستگاه لیزر", 8, "quarter", 6_000_000]] as const)
     await q("insert into clinic.obligations (office, label, due, every, toman) values ($1, $2, $3, $4, $5)", [office, label, addDays(now, days), every, toman]);

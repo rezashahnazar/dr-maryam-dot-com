@@ -7,6 +7,9 @@ import { many, one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
 import { published, publish, withdraw } from "@/lib/gallery";
 import { approvedPages, askGuide, check, mark, setStage, stageOf, trial, TRIAL } from "@/lib/guide";
+import { signPlan } from "@/lib/ai";
+import { followupAnswered } from "@/lib/followups";
+import { newPiece } from "@/lib/pieces";
 import { apply, changes, conflicts, cursor, epoch, hubBy, makeHub, version } from "@/lib/hub";
 import { syncOnce } from "@/lib/hub-run";
 import { connect, fromBot, fromInstagram, hookKey, isHook, isMeta, split } from "@/lib/inbound";
@@ -429,6 +432,26 @@ describe("the office computer", () => {
     await sync();
     expect((await one<{ void_why: string }>(hub, "select void_why from clinic.notes"))!.void_why).toBe("اشتباه بود");
     expect(await one(hub, "select removed_at is not null as gone, bytes from clinic.photos")).toEqual({ gone: true, bytes: null });
+  });
+  it("carries what the journeys leave behind, and only where records may be held", async () => {
+    const t = await recordTreatment(hub, doctor, { patient, visit, office: "karaj", item: "botox-area", batch: null, amount: 8, unit: null, areas: [], photo: null, points: [], note: "", toman: null, review: null, repeat: null, checks: [2, 14] });
+    await addNote(hub, doctor, patient, "note", "برای لب هنوز تصمیم نگرفته.");
+    await hub.query("insert into clinic.loose_ends (patient_id, note_id, quote, why) select patient_id, id, 'برای لب هنوز تصمیم نگرفته', 'بپرسید' from clinic.notes where body like 'برای لب%'");
+    await signPlan(hub, doctor, patient, visit, "تا فردا ورزش نکنید.");
+    await newPiece(hub, doctor, "متن آزمایشی یک ریل کوتاه برای آزمون", null);
+    allowed = false;
+    await sync();
+    for (const x of ["loose_ends", "plans"]) expect(await count(cloud, x), x).toBe(0);
+    expect(await many(cloud, "select 1 from clinic.followups where treatment_id = $1", [t])).toHaveLength(0);
+    expect(await count(cloud, "pieces")).toBe(1);
+    allowed = true;
+    await sync(); await sync();
+    for (const x of ["loose_ends", "plans", "followups", "pieces"]) expect(await count(cloud, x), x).toBe(await count(hub, x));
+    // An answer given on the site reaches the office.
+    const f = (await one<{ id: string }>(cloud, "select id from clinic.followups where treatment_id = $1 order by due limit 1", [t]))!;
+    await followupAnswered(cloud, f.id);
+    await sync();
+    expect(await one(hub, "select status from clinic.followups where id = $1", [f.id])).toEqual({ status: "answered" });
   });
   it("sends large pictures in parts small enough for the host", async () => {
     await cloud.query("delete from clinic.gallery");

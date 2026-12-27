@@ -33,8 +33,9 @@ export const synced: readonly Table[] = [
   { name: "returns", key: id, veil: { treatment_id: null, note: null } }, { name: "prices", key: ["item", "office", "since"] },
   { name: "charges", key: id, veil: { treatment_id: null, label: "خدمت مطب", void_why: null } }, { name: "payments", key: id, veil: { note: null, void_why: null } },
   { name: "obligations", key: id }, { name: "expenses", key: id }, { name: "closes", key: ["office", "day"] },
-  { name: "messages", key: id, veil: { body: "متن در رایانه‌ی مطب است.", reply: null } },
+  { name: "messages", key: id, veil: { body: "متن در رایانه‌ی مطب است.", reply: null, hint: null } },
   { name: "passes", key: id, clinical: true }, { name: "checkins", key: id, clinical: true }, { name: "intakes", key: id, clinical: true },
+  { name: "loose_ends", key: id, clinical: true }, { name: "plans", key: id, clinical: true }, { name: "followups", key: id, clinical: true }, { name: "pieces", key: id },
   { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } },
 ];
 const tableOf = (name: string) => synced.find((t) => t.name === name);
