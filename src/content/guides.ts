@@ -1,7 +1,7 @@
 /**
  * The guides inside the clinic app. Each is a few steps that point at the real screen. `at` names a part of the page
  * (data-guide), and a step whose part is not there is shown in the middle, so a guide never breaks on an empty screen.
- * `{patient}` in a path becomes a real record when there is one.
+ * `{patient}` in a path becomes a real record when there is one, and `{card}` a card that nobody has yet.
  */
 import type { Role } from "@/lib/staff";
 
@@ -61,14 +61,14 @@ export const guides: readonly Guide[] = [
     { path: "/clinic/content", at: "content-list", title: "نوشته‌ها", text: "با امضای پزشک در سایت دیده می‌شود، و با یک دکمه به کانال می‌رود." },
   ] },
   { id: "club", group: "باشگاه و کارت", title: "باشگاه", line: "عضویت، اعتبار و پرداخت با اعتبار", roles: desk, steps: [
-    { path: "/clinic/club", at: "club-members", title: "اعضا", text: "هر عضو از هر پرداخت اعتبار می‌گیرد. بیشترین اعتبار بالای فهرست است. روی نام بزنید تا پرونده باز شود." },
+    { path: "/clinic/club?view=members", at: "club-members", title: "اعضا", text: "هر عضو از هر پرداخت اعتبار می‌گیرد. بیشترین اعتبار بالای فهرست است. روی نام بزنید تا پرونده باز شود." },
     { path: "{patient}", at: "rec-club", title: "عضو کردن", text: "در پرونده، «باشگاه» را باز کنید و «عضو شود» را بزنید. از بیمار بپرسید خبر و پیشنهاد می‌خواهد یا نه؛ فقط با بله‌ی خودش علامت بزنید." },
     { path: "{patient}", at: "rec-pay", title: "پرداخت با اعتبار", text: "پرداخت را مثل همیشه ثبت کنید؛ اعتبار خودش حساب می‌شود. اگر اعتبار داشته باشد، دکمه‌ی «از اعتبارش کم شود» همین‌جا می‌آید." },
   ] },
   { id: "cards", group: "باشگاه و کارت", title: "کارت‌ها", line: "دادن کارت، خواندن کارت، کارت هدیه", steps: [
     { path: "/clinic/club?view=cards", at: "club-card", title: "خواندن کارت", text: "کارت را با دوربین یا کارت‌خوان رومیزی بخوانید، یا شماره‌اش را بنویسید. کارت عضو، پرونده‌اش را باز می‌کند. کارت تازه می‌پرسد به چه کسی می‌دهید." },
     { path: "/clinic/club?view=cards", at: "club-batches", title: "سفارش چاپ", text: "پزشک طرح و تعداد را انتخاب می‌کند. «فایل چاپ» را همان‌طور به چاپخانه بدهید. روی کارت نه نام بیمار هست و نه کلمه‌ای از درمان." },
-    { path: "/clinic/club?view=cards", at: "card-give", title: "کارت تازه در دست", text: "بعد از خواندن کارت، بیمار را پیدا کنید و «کارت را بگیرد» را بزنید. کارت هدیه همین‌جا فروخته یا استفاده می‌شود. کارت گم‌شده از پرونده بسته می‌شود و اعتبار سر جایش می‌ماند." },
+    { path: "{card}", at: "card-give", title: "کارت تازه در دست", text: "بعد از خواندن کارت، بیمار را پیدا کنید و «کارت را بگیرد» را بزنید. کارت هدیه همین‌جا فروخته یا استفاده می‌شود. کارت گم‌شده از پرونده بسته می‌شود و اعتبار سر جایش می‌ماند." },
   ] },
   { id: "club-rules", group: "باشگاه و کارت", title: "قانون‌های باشگاه", line: "درصدها، هدیه‌ها، سطح‌ها و مهلت", roles: boss, steps: [
     { path: "/clinic/club", at: "club-tabs", title: "سه بخش", text: "اعضا، کارت‌ها و قانون‌ها. قانون‌ها فقط برای پزشک و مدیر است." },
@@ -78,7 +78,7 @@ export const guides: readonly Guide[] = [
     { path: "/clinic/club?view=rules", at: "club-levels", title: "سطح‌ها", text: "سطح با تعداد ویزیت در یک سال بالا می‌رود، نه با مبلغ. درصد هر سطح به درصد گروه اضافه می‌شود." },
     { path: "/clinic/club?view=rules", at: "club-calm", title: "ساعت خلوت", text: "ساعت‌هایی را که معمولاً خالی می‌ماند علامت بزنید تا نوبت در آن‌ها اعتبار بیشتری بیاورد." },
     { path: "/clinic/club?view=rules", at: "club-limits", title: "حد و مهلت", text: "اعتبار، حداکثر چه سهمی از یک حساب را می‌پردازد و چند ماه می‌ماند. یک ماه پیش از تمام شدن، یک ایمیل به بیمار می‌رود." },
-    { path: "/clinic/club", at: "club-numbers", title: "می‌ارزد؟", text: "«اعتبار باز» پولی است که هنوز به بیماران بدهکارید. «سر وقت آمدند» اعضا را با بقیه مقایسه می‌کند؛ اگر فرقی نبود، درصدها را کم کنید." },
+    { path: "/clinic/club?view=members", at: "club-numbers", title: "می‌ارزد؟", text: "«اعتبار باز» پولی است که هنوز به بیماران بدهکارید. «سر وقت آمدند» اعضا را با بقیه مقایسه می‌کند؛ اگر فرقی نبود، درصدها را کم کنید." },
   ] },
   { id: "their-page", group: "باشگاه و کارت", title: "صفحه‌ی خود بیمار", line: "نوبت، برنامه، اعتبار و کارت روی گوشی او", steps: [
     { path: "/clinic/patients", at: "patients-find", title: "با موبایل خودش وارد می‌شود", text: "بیمار در dr-maryam.com/me موبایلش را می‌نویسد و کد به ایمیلی می‌رود که در پرونده است. پس ایمیل را در پرونده ثبت کنید." },
