@@ -1,7 +1,56 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  /* config options here */
+const preview = process.env.VERCEL_ENV === "preview";
+const dev = process.env.NODE_ENV === "development";
+
+const csp = [
+  "default-src 'self'",
+  "img-src 'self' data: blob:",
+  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${preview ? " https://vercel.live" : ""}`,
+  "font-src 'self'",
+  `connect-src 'self'${dev ? " ws:" : ""}${preview ? " https://vercel.live wss://ws-us3.pusher.com" : ""}`,
+  `frame-src 'self'${preview ? " https://vercel.live" : ""}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+const config: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  serverExternalPackages: ["pg"],
+  headers: async () => [
+    {
+      source: "/(.*)",
+      headers: [
+        { key: "Content-Security-Policy", value: csp },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      ],
+    },
+    // Only her own domain may appear in search, never a *.vercel.app copy of it.
+    {
+      source: "/(.*)",
+      has: [{ type: "host", value: "(?<vercel>.*)\\.vercel\\.app" }],
+      headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+    },
+    {
+      source: "/desk/:path*",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ],
+    },
+  ],
+  // Addresses from the earlier sites.
+  redirects: async () => [
+    { source: "/gallery", destination: "/treatments", permanent: true },
+    { source: "/auth/:path*", destination: "/book", permanent: false },
+    { source: "/dashboard/:path*", destination: "/book", permanent: false },
+  ],
 };
 
-export default nextConfig;
+export default config;

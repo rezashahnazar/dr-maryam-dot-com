@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# dr-maryam.com
 
-## Getting Started
+The website of Dr. Maryam Hajibabaei, dermatologist, with offices in Karaj and Tehran. Persian, right to left.
 
-First, run the development server:
+Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+## What is here
+
+| Address | What it is |
+| --- | --- |
+| `/` | Opening page: treatments, offices, common questions |
+| `/treatments`, `/treatments/…` | One page for each treatment, with its schematic animation |
+| `/offices/karaj`, `/offices/tehran` | Address, days, phone and map for each office |
+| `/book` | Request a visit (office and day). The office phones to set the time |
+| `/desk` | Reception: confirm times, record phone requests |
+| `/llms.txt`, `/sitemap.xml`, `/robots.txt` | For search engines and assistants |
+
+Facts about the practice are in `src/content/practice.ts`, treatment text in `src/content/treatments.ts`,
+common questions in `src/content/faq.ts`.
+
+## Turning on online booking
+
+Without a database **and** a desk password for every office, the site asks visitors to phone and collects nothing.
+
+1. In the Vercel project, open **Storage** and connect a Neon Postgres database. This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+2. In **Settings → Environment Variables**, add `DESK_PASSWORD` (both offices), and if wanted
+   `DESK_PASSWORD_KARAJ` and `DESK_PASSWORD_TEHRAN`. At least 10 characters each.
+3. Redeploy. The build applies the database migrations and booking opens. (`DESK_PASSWORD` alone is enough; with only one reception password it stays closed.)
+
+Optional, to email an office when a request arrives: `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_KARAJ`, `MAIL_TEHRAN`.
+The email holds no patient details.
+
+## Working on it
+
+```sh
+pnpm install
 pnpm dev
-# or
-bun dev
+pnpm typecheck
+TEST_DATABASE_URL=postgres://… pnpm test   # drops and rebuilds the `clinic` schema of that database
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+See `.env.example` for every setting.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Rules
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- No price figures, patient information, secrets or licensed font files in this repository.
+- The site stores name, mobile, office and day. It does not store health information.
+- Treatment text and animations are general. The doctor approves changes to them.

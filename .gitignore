@@ -41,3 +41,15 @@ yarn-error.log*
 next-env.d.ts
 
 data/
+
+!.env.example
+
+# never in a public repo: price lists, licensed fonts, local previews
+/private/
+/src/assets/fonts/licensed/
+/preview-out/
+/TRANSLATION.md
+*Ravi*
+*Ekraan*
+*IRANYekan*
+prices*.json
