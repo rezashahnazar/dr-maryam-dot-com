@@ -10,7 +10,7 @@ export default async function Patients() {
   const s = await need(), list = await search("");
   return (
     <>
-      <Top title="بیماران">
+      <Top guide="patients-top" title="بیماران">
         <Sheet label="پرونده‌ی تازه" title="پرونده‌ی تازه">
           <Act action={patientNew} className="stack">
             <label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} maxLength={80} autoComplete="off" /></label>
@@ -22,7 +22,7 @@ export default async function Patients() {
           </Act>
         </Sheet>
       </Top>
-      <Find first={list} />
+      <div data-guide="patients-find"><Find first={list} /></div>
     </>
   );
 }

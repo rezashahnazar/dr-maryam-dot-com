@@ -12,6 +12,8 @@ import { addDays, fromPersian, latinDigits, shortDay, today } from "@/lib/days";
 import { askEmail, codesOn } from "@/lib/codes";
 import { pool } from "@/lib/db";
 import { heard, readDays } from "@/lib/followups";
+import { noteShown, type Note } from "@/lib/guides";
+import { once } from "@/lib/once";
 import { newPiece, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
 import { dropKey } from "@/lib/passkeys";
@@ -54,7 +56,7 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
   return async (_: State, f: FormData): Promise<State> => {
     const s = await need();
     try {
-      const out = await work(s, f);
+      const out = await once(pool(), s.id, f.get("once"), () => work(s, f));
       revalidatePath("/clinic", "layout");
       // Letters this change made go out after the answer, so nobody waits for them.
       if (mailOn()) after(() => flush(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
@@ -369,3 +371,9 @@ export const hubSync = act(async () => {
   return said("هماهنگ شد.");
 });
 export const conflictOk = act(async (_s, f) => (await conflictSeen(pool(), text(f, "id")), said("ثبت شد.")));
+
+/** What someone has been shown. Nothing on the page depends on it, so nothing is read again. */
+export async function guideNote(n: Note) {
+  const s = await need();
+  if (!demo()) await noteShown(pool(), s, { ...(n?.welcomed && { welcomed: true as const }), ...(typeof n?.hidden === "boolean" && { hidden: n.hidden }), ...(typeof n?.done === "string" && { done: n.done.slice(0, 40) }) });
+}

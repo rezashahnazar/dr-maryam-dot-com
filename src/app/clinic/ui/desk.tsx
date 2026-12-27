@@ -5,7 +5,7 @@ import type { Filled } from "@/lib/ai";
 import { traces, type Trace } from "@/lib/spoken";
 import { briefFor, looseClose, noteAdd, planDraft, planSign, visitFill } from "../actions";
 import { still } from "./ai-text";
-import { Act } from "./client";
+import { Act, Row } from "./client";
 import { AiMark } from "./mark";
 import { Mic } from "./mic";
 
@@ -29,9 +29,9 @@ export function Before({ patient, ready, loose, auto, on }: { patient: string; r
         <div className="loose">
           <h3>باز مانده از دفعه‌های قبل</h3>
           <ul>{loose.map((l) => (
-            <li key={l.id}><p>«{l.quote}»</p><small>{l.when}. {l.why}</small>
-              <div className="do"><Act action={looseClose}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="done" value="yes" /><button className="btn ghost small" type="submit">انجام شد</button></Act><Act action={looseClose}><input type="hidden" name="id" value={l.id} /><button className="text" type="submit">لازم نیست</button></Act></div>
-            </li>
+            <Row key={l.id} kind="" status=""><p>«{l.quote}»</p><small>{l.when}. {l.why}</small>
+              <div className="do"><Act action={looseClose} now="gone"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="done" value="yes" /><button className="btn ghost small" type="submit">انجام شد</button></Act><Act action={looseClose} now="gone"><input type="hidden" name="id" value={l.id} /><button className="text" type="submit">لازم نیست</button></Act></div>
+            </Row>
           ))}</ul>
         </div>
       )}

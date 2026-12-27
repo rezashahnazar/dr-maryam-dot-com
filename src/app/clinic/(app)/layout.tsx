@@ -1,21 +1,27 @@
 import lockup from "@/assets/brand/lockup-header-burgundy.svg";
+import { Suspense } from "react";
 import { pool, one } from "@/lib/db";
 import { demo } from "@/lib/mode";
+import { firstSteps, guidesFor, shownTo } from "@/lib/guides";
 import { roleName } from "@/lib/staff";
+import { placesFor } from "@/content/sections";
 import { pretend } from "../actions";
 import { logout } from "../door";
 import { need } from "../session";
-import { Refresh } from "../ui/client";
 import { Keeper } from "../ui/device";
+import { GuideButton, GuideRoot } from "../ui/guide";
+import { Jump } from "../ui/jump";
+import { Live } from "../ui/live";
 import { Nav } from "../ui/nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await need();
   const n = (await one<{ asks: number; msgs: number }>(pool(), `select (select count(*) from clinic.visits where status = 'new' and office = any($1) and day >= current_date - 7)::int as asks,
     (select count(*) from clinic.messages where status = 'open' and (office is null or office = any($1)) and need = $2)::int as msgs`, [s.offices, s.role === "doctor" ? "doctor" : "assistant"]))!;
+  const [guides, first, shown] = await Promise.all([guidesFor(pool(), s), firstSteps(pool(), s), shownTo(pool(), s)]);
   return (
-    <>
-      <Refresh />
+    <GuideRoot guides={guides} first={first} state={demo() ? {} : shown} remember={!demo()} welcome={!demo()} name={s.name} role={s.role}>
+      <Suspense><Live /></Suspense>
       {demo() && (
         <form className="demo" action={pretend}>
           <p>نسخه‌ی نمایشی. بیماران، قیمت‌ها و مبلغ‌ها ساختگی‌اند و هر روز از نو شروع می‌شود. اطلاعات بیمار واقعی وارد نکنید.</p>
@@ -26,7 +32,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="shell">
         <aside className="rail">
           <a className="mark" href="/clinic" aria-label="امروز"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={658} height={112} /></a>
+          <Jump places={placesFor(s.role)} />
           <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} hide={s.role === "assistant" ? ["/clinic/content"] : []} />
+          <GuideButton />
           <div className="self">
             <a href="/clinic/settings?view=device"><b>{s.name}</b><small>{roleName[s.role]}</small></a>
             {!demo() && <form action={logout}><button className="text" type="submit">خروج</button></form>}
@@ -34,6 +42,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </aside>
         <main className="main"><Keeper />{children}</main>
       </div>
-    </>
+    </GuideRoot>
   );
 }

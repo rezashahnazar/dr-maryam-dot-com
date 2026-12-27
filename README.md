@@ -179,6 +179,15 @@ filled value keeps the color until someone changes it, and the words it came fro
 Names and long numbers are taken out before anything is sent, only providers that keep nothing are used, no patient's
 photo is ever sent, and recordings are not stored. Parts that read a record need `CLINICAL_RECORDS=on`.
 
+### How it stays instant
+- Every plain `<a>` opens without loading the page again (`src/client/fast.ts`, one listener). A screen is fetched when a hand comes near its link; the main ones are fetched ahead.
+- `GET /clinic/pulse` returns one number that moves with every change (a sequence, migration 0009). Open screens ask every few seconds and read again only when it has moved.
+- A form with `now="gone"`, `"void"` or a visit's next status shows its result at once and takes it back if the clinic refuses.
+- Each press carries a key (`src/lib/once.ts`), so an answer lost on the way can be asked for again without doing the work twice.
+
+### Guides
+Steps are in `src/content/guides.ts` and point at parts marked `guide="…"`. A test fails when a screen, a settings section or a marked part has no guide for someone who can see it.
+
 ### Demo
 
 The preview of the `demo` branch runs on an embedded database with an invented practice. No model is called there: its
@@ -190,10 +199,10 @@ CLINIC_DEMO=1 pnpm dev      # then open /clinic
 
 ## Licensed typeface
 
-The site is set up for a licensed variable font (Ravi). Its licence allows web use only once the site is registered, and forbids sharing the file, so the file is never in this repository. To turn it on:
+The site is set up for a licensed variable font (IRANYekanX). Its licence allows web use only once the site is registered, and forbids sharing the file, so the file is never in this repository. To turn it on:
 
 1. Register a web licence for this site in the fontiran.com panel.
-2. In Vercel, create a **private** Blob store, connect it to this project, and upload `Ravi-VF.woff2` (unchanged) to it.
+2. In Vercel, create a **private** Blob store, connect it to this project, and upload `IRANYekanXVF.woff2` (unchanged) to it.
 3. Set the environment variable `FONT_LICENSE_CODE` to the licence code and redeploy.
 
 The build log says which fonts it used. If any step is missing, the site uses the open fonts.

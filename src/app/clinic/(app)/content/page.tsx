@@ -38,10 +38,10 @@ export default async function Content({ searchParams }: { searchParams: Promise<
     <>
       <Top title="محتوا" sub="از یک ریل تا کپشن، اسلاید و صفحه‌ی سایت" />
       <div className="two">
-        <Panel title="نوشته‌ها" className="flush">
+        <Panel guide="content-list" title="نوشته‌ها" className="flush">
           {all.length ? <ul className="pieces">{all.map((p) => <li key={p.id}><a href={`/clinic/content?id=${p.id}`}><b>{p.title || p.said.slice(0, 60)}</b><small>{state(p)}، {shortDay(today(p.updated_at))}</small></a></li>)}</ul> : <Empty>هنوز نوشته‌ای نیست.</Empty>}
         </Panel>
-        <Panel title="از یک ریل تازه"><ReelIn on={on} voice={on && voiceOn()} sample={demo() ? REEL_SAID : undefined} /></Panel>
+        <Panel guide="content-new" title="از یک ریل تازه"><ReelIn on={on} voice={on && voiceOn()} sample={demo() ? REEL_SAID : undefined} /></Panel>
       </div>
     </>
   );

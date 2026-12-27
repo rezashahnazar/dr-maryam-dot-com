@@ -6,7 +6,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 const dir = new URL("../src/assets/fonts/licensed/", import.meta.url);
 const out = new URL("main.woff2", dir);
 // The variable web font. An upload from the dashboard may carry a random suffix.
-const WANTED = /(^|\/)Ravi-VF(-[A-Za-z0-9]+)?\.woff2$/i;
+const WANTED = /(^|\/)IRANYekanXVF(-[A-Za-z0-9]+)?\.woff2$/i;
 const open = (why) => console.log(`fonts: open fonts (${why})`);
 
 async function fromStore() {

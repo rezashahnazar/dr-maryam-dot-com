@@ -10,7 +10,7 @@ import { signs, unseen } from "@/lib/passes";
 import { ORIGIN } from "@/lib/site";
 import { linkNew, linkSet, messageDone, messageHand, messageNew, seen } from "../../actions";
 import { need } from "../../session";
-import { Act, Copy, Sheet } from "../../ui/client";
+import { Act, Row, Copy, Sheet } from "../../ui/client";
 import { Answer } from "../../ui/ai-text";
 import { Letter } from "../../ui/letter";
 import { AiMark } from "../../ui/mark";
@@ -36,17 +36,17 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           </Act>
         </Sheet>
       </Top>
-      <Tabs base="/clinic/messages" now={view} items={[["open", "باز"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"]]} />
+      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "باز"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"]]} />
       {view === "links" ? <Links /> : (
         <>
           {asked.length > 0 && (
-            <Panel title="از صفحه‌ی بیماران" className="flush"><ul className="inbox">{asked.map((c) => <li key={c.id} className={c.feeling}><div><a href={`/clinic/patients/${c.patient_id}`}><b>{c.name}</b></a><small>{when(c.at)}</small></div><p>{[c.signs.map((x) => signs[x]).join("، "), c.body].filter(Boolean).join(". ")}</p><div className="do"><Phone mobile={c.mobile} />{(s.role === "doctor" || c.feeling === "question") && <Act action={seen}><Hidden id={c.id} /><button className="btn ghost small" type="submit">رسیدگی شد</button></Act>}</div></li>)}</ul></Panel>
+            <Panel title="از صفحه‌ی بیماران" className="flush"><ul className="inbox">{asked.map((c) => <Row key={c.id} kind="" status={c.feeling}><div><a href={`/clinic/patients/${c.patient_id}`}><b>{c.name}</b></a><small>{when(c.at)}</small></div><p>{[c.signs.map((x) => signs[x]).join("، "), c.body].filter(Boolean).join(". ")}</p><div className="do"><Phone mobile={c.mobile} />{(s.role === "doctor" || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className="btn ghost small" type="submit">رسیدگی شد</button></Act>}</div></Row>)}</ul></Panel>
           )}
-          <Panel className="flush">
+          <Panel guide="msg-list" className="flush">
             {list.length ? (
               <ul className="inbox">
                 {[...list].sort((a, b) => Number(mine(b)) - Number(mine(a))).map((m) => (
-                  <li key={m.id} className={mine(m) || view === "done" ? "" : "other"}>
+                  <Row key={m.id} kind="" status={mine(m) || view === "done" ? "" : "other"}>
                     <div>{m.patient_id ? <a href={`/clinic/patients/${m.patient_id}`}><b>{m.who}</b></a> : <b>{m.who}</b>}<small>{channels[m.channel]}، {when(m.closed_at ?? m.created_at)}{m.office && `، ${offices[m.office].name}`}</small>{m.hint && !m.hint.line && <em>{topics[m.hint.topic]}</em>}{view === "open" && !mine(m) && <em>با {m.need === "doctor" ? "پزشک" : "دستیار"}</em>}</div>
                     {m.earlier.map((e) => <p key={e.id} className="soft">{e.body}{letter(e)}</p>)}
                     <p>{m.body}{letter(m)}</p>
@@ -57,13 +57,13 @@ export default async function Messages({ searchParams }: { searchParams: Promise
                         {(s.role === "doctor" || m.need === "assistant") && (
                           <Sheet label={m.hint?.reply ? <><AiMark quiet />دیدن پاسخ آماده</> : "پاسخ"} title={`پاسخ به ${m.who}`} className={m.hint?.reply ? "btn small ai soft" : "btn small"}>
                             <blockquote>{[...m.earlier, m].map((e) => <p key={e.id}>{e.body}</p>)}</blockquote>
-                            <Act action={messageDone} className="stack"><Hidden id={m.id} /><Answer label={goes(m) ? "پاسخ" : "پاسخی که دادید"} value={m.hint?.reply ?? ""} draft={m.hint?.reply ? m.hint.id : ""} source={m.body} ask={sorts} copy={!goes(m)} />{goes(m) ? <p className="hint">پاسخ همین حالا در {channels[m.channel]} به {m.who} می‌رسد. اگر خالی بماند، پیام بدون پاسخ بسته می‌شود.</p> : <p className="hint">پاسخ را خودتان در {channels[m.channel]} بفرستید. اینجا فقط ثبت می‌شود.</p>}<button className="btn wide" type="submit">{goes(m) ? "بفرست" : "پاسخ داده شد"}</button></Act>
+                            <Act action={messageDone} className="stack" now="gone"><Hidden id={m.id} /><Answer label={goes(m) ? "پاسخ" : "پاسخی که دادید"} value={m.hint?.reply ?? ""} draft={m.hint?.reply ? m.hint.id : ""} source={m.body} ask={sorts} copy={!goes(m)} />{goes(m) ? <p className="hint">پاسخ همین حالا در {channels[m.channel]} به {m.who} می‌رسد. اگر خالی بماند، پیام بدون پاسخ بسته می‌شود.</p> : <p className="hint">پاسخ را خودتان در {channels[m.channel]} بفرستید. اینجا فقط ثبت می‌شود.</p>}<button className="btn wide" type="submit">{goes(m) ? "بفرست" : "پاسخ داده شد"}</button></Act>
                           </Sheet>
                         )}
-                        <Act action={messageHand}><Hidden id={m.id} need={m.need === "doctor" ? "assistant" : "doctor"} /><button className="text" type="submit">{m.need === "doctor" ? "سپردن به دستیار" : "سپردن به پزشک"}</button></Act>
+                        <Act action={messageHand} now="other"><Hidden id={m.id} need={m.need === "doctor" ? "assistant" : "doctor"} /><button className="text" type="submit">{m.need === "doctor" ? "سپردن به دستیار" : "سپردن به پزشک"}</button></Act>
                       </div>
                     )}
-                  </li>
+                  </Row>
                 ))}
               </ul>
             ) : <Empty>{view === "open" ? "پیام بی‌پاسخی نیست." : "هنوز پاسخی ثبت نشده است."}</Empty>}

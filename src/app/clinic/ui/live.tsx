@@ -1,0 +1,95 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { fastLinks, fetchWhole } from "@/client/fast";
+
+/**
+ * What makes the clinic feel like an app on the device and not like pages on the internet: a link opens its screen without
+ * loading anything twice, the screens someone is about to open are already here, and what others change shows up by itself.
+ */
+const SCREEN = /^\/clinic(?:\/(?:calendar|patients|returns|stock|money|messages|content|settings)(?:\/[^/]+)?)?$/;
+const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messages"], MORE = ["/clinic/returns", "/clinic/money", "/clinic/stock", "/clinic/content", "/clinic/settings"];
+const QUICK = 9_000, SLOW = 40_000, IDLE = 120_000;
+
+export function Live() {
+  const router = useRouter(), path = usePathname(), query = useSearchParams().toString(), [going, go] = useTransition(), [off, setOff] = useState(false);
+  const warm = useRef(new Map<string, string>()), pressed = useRef<HTMLAnchorElement | null>(null), seen = useRef<{ n: string; v: string } | null>(null), asked = useRef<string | null>(null), due = useRef(false), check = useRef<() => void>(() => {});
+
+  // Links.
+  useEffect(() => {
+    const ready = (k: string) => {
+      if (warm.current.has(k) || k === location.pathname + location.search) return;
+      warm.current.set(k, seen.current?.n ?? "");
+      fetchWhole(router, k, () => warm.current.delete(k));
+    };
+    const stop = fastLinks({
+      inside: (u) => SCREEN.test(u.pathname), ready,
+      go: (href, a) => {
+        pressed.current?.removeAttribute("data-going");
+        a.setAttribute("data-going", ""); pressed.current = a;
+        asked.current = warm.current.get(href.split("#")[0]!) ?? null;
+        go(() => router.push(href));
+      },
+    });
+    // The main screens are fetched the first time a hand moves, and again after something has changed.
+    const main = () => { for (const p of MAIN) ready(p); };
+    document.addEventListener("pointermove", main, { passive: true }); document.addEventListener("touchstart", main, { passive: true });
+    const t = setTimeout(main, 700), later = setTimeout(() => { const have = new Set([...document.querySelectorAll<HTMLAnchorElement>(".rail-nav a")].map((a) => a.pathname)); for (const p of MORE) if (have.has(p)) ready(p); }, 1_600);
+    return () => {
+      clearTimeout(t); clearTimeout(later);
+      stop(); document.removeEventListener("pointermove", main); document.removeEventListener("touchstart", main);
+    };
+  }, [router]);
+  // A screen that was waiting here is shown at once. It is read again behind it only if something has changed since it was fetched.
+  useEffect(() => {
+    pressed.current?.removeAttribute("data-going"); pressed.current = null;
+    const then = asked.current;
+    asked.current = null;
+    if (then === null) return;
+    if (then !== (seen.current?.n ?? "")) router.refresh(); else check.current();
+  }, [path, query, router]);
+
+  // Changes made by others, the connection, and a new version of the app.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>, misses = 0, gone = false, touched = Date.now(), last = 0;
+    const typing = () => Boolean(document.querySelector("dialog[open]") || (document.activeElement as HTMLElement | null)?.matches("input,textarea,select"));
+    const again = () => { if (typing()) { due.current = true; return; } due.current = false; router.refresh(); };
+    const beat = async () => {
+      clearTimeout(timer);
+      if (gone) return;
+      if (!document.hidden) {
+        last = Date.now();
+        try {
+          const r = await fetch("/clinic/pulse", { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+          if (r.status === 401) { location.reload(); return; }
+          if (!r.ok) throw new Error();
+          const now = (await r.json()) as { n: string; v: string }, was = seen.current;
+          if (misses >= 2) again();
+          misses = 0; setOff(false);
+          seen.current = now;
+          // A new version is taken when nobody is in the middle of something.
+          if (was && was.v !== now.v && !typing()) { location.reload(); return; }
+          // The change is announced a moment before it can be read.
+          if (was && was.n !== now.n) setTimeout(again, 600); else if (due.current) again();
+        } catch { if (++misses >= 2 || !navigator.onLine) setOff(true); }
+      }
+      if (!gone) timer = setTimeout(beat, misses ? 5_000 : Date.now() - touched > IDLE ? SLOW : QUICK);
+    };
+    check.current = () => { if (Date.now() - last > 2_500) void beat(); };
+    const hand = () => { const slept = Date.now() - touched > IDLE; touched = Date.now(); if (slept) void beat(); };
+    const wake = () => { if (!document.hidden) { touched = Date.now(); void beat(); } };
+    const cut = () => setOff(true);
+    void beat();
+    document.addEventListener("visibilitychange", wake); addEventListener("online", wake); addEventListener("offline", cut);
+    document.addEventListener("pointerdown", hand, { passive: true }); document.addEventListener("keydown", hand);
+    return () => { gone = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); removeEventListener("online", wake); removeEventListener("offline", cut); document.removeEventListener("pointerdown", hand); document.removeEventListener("keydown", hand); };
+  }, [router]);
+
+  return (
+    <>
+      <div className="going" data-on={going || undefined} aria-hidden="true" />
+      <div className="line-off" role="status">{off && <p>اینترنت قطع است. چیزی که می‌نویسید می‌ماند. <a href="/clinic/offline">کار بدون اینترنت</a></p>}</div>
+    </>
+  );
+}

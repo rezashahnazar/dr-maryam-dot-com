@@ -18,7 +18,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
   const [list, boxes, trouble] = await Promise.all([products(db), batches(db, [office]), stockTrouble(db, [office], now)]);
   return (
     <>
-      <Top title="انبار" sub={`مطب ${offices[office].name}`}>
+      <Top guide="stock-top" title="انبار" sub={`مطب ${offices[office].name}`}>
         <Sheet label="بسته‌ی تازه رسید" title={`رسیدن بسته به مطب ${offices[office].name}`} className="btn">
           {list.length ? (
             <Delivery office={office} products={list.map((p) => ({ id: p.id, name: p.name, unit: p.unit, gtins: p.gtins }))} />
@@ -35,13 +35,13 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
         </Sheet>
       </Top>
       {s.offices.length > 1 && <nav className="tabs">{s.offices.map((o) => <a key={o} href={`/clinic/stock?office=${o}`} aria-current={o === office ? "page" : undefined}>{offices[o].name}</a>)}</nav>}
-      {list.length === 0 && <Panel><Empty>هنوز کالایی تعریف نشده است.</Empty></Panel>}
+      {list.length === 0 && <Panel guide="stock-list"><Empty>هنوز کالایی تعریف نشده است.</Empty></Panel>}
       <div className="shelf">
         {list.map((p) => {
           const mine = boxes.filter((b) => b.product_id === p.id), left = mine.filter((b) => b.expires >= now).reduce((n, b) => n + b.left, 0), bad = trouble.filter((t) => t.product === p.name);
           const full = Math.max(p.low * 3, left, 1);
           return (
-            <section key={p.id} className="panel">
+            <section key={p.id} className="panel" data-guide="stock-list">
               <header><h2>{p.name}</h2><b className={left <= p.low ? "bad" : ""}>{faDigits(left)}<i> {p.unit}</i></b></header>
               <div className="level" aria-hidden="true"><i style={{ width: `${(left / full) * 100}%` }} />{p.low > 0 && <em style={{ insetInlineStart: `${(p.low / full) * 100}%` }} />}</div>
               {bad.filter((t) => t.kind === "low" || t.kind === "out").map((t) => <p key={t.kind} className="bad">{word[t.kind]}</p>)}

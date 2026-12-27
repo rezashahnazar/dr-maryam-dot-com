@@ -7,7 +7,8 @@ import { pool } from "@/lib/db";
 import { closuresFrom } from "@/lib/schedule";
 import { deskDays } from "@/lib/slots";
 import { book, joinTo, later, step, visitMinutes } from "../actions";
-import { Act, Sheet } from "./client";
+import { Act, Row, Sheet, Word } from "./client";
+import { HelpAt } from "./guide";
 
 /** Read once for a page, however many forms are on it. */
 export const shut = cache(() => closuresFrom(pool()));
@@ -18,15 +19,16 @@ export const Money = ({ n, unit = true }: { n: number; unit?: boolean }) => <spa
 export const Phone = ({ mobile }: { mobile: string }) => <a className="phone" href={`tel:${mobile}`}><bdi dir="ltr">{faDigits(`${mobile.slice(0, 4)} ${mobile.slice(4, 7)} ${mobile.slice(7)}`)}</bdi></a>;
 export const Clock = ({ at }: { at: string | null }) => <bdi dir="ltr" className="clock">{at ? faDigits(at) : "—"}</bdi>;
 
-export function Top({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
-  return <header className="top"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{children && <div className="acts">{children}</div>}</header>;
+export function Top({ title, sub, children, guide }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; guide?: string }) {
+  return <header className="top"><div data-guide={guide}><h1>{title}{guide && <HelpAt at={guide} />}</h1>{sub && <p>{sub}</p>}</div>{children && <div className="acts" data-guide={guide?.replace(/-top$/, "-new")}>{children}</div>}</header>;
 }
-export function Panel({ title, side, children, className = "" }: { title?: ReactNode; side?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`panel ${className}`}>{title && <header><h2>{title}</h2>{side}</header>}{children}</section>;
+/** `guide` is the name by which the guides point at this part. */
+export function Panel({ title, side, children, className = "", guide }: { title?: ReactNode; side?: ReactNode; children: ReactNode; className?: string; guide?: string }) {
+  return <section className={`panel ${className}`} data-guide={guide}>{title && <header><h2>{title}{guide && <HelpAt at={guide} />}</h2>{side}</header>}{children}</section>;
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
-export function Tabs({ base, now, items }: { base: string; now: string; items: [string, ReactNode][] }) {
-  return <nav className="tabs">{items.map(([k, label]) => <a key={k} href={`${base}${base.includes("?") ? "&" : "?"}view=${k}`} aria-current={k === now ? "page" : undefined}>{label}</a>)}</nav>;
+export function Tabs({ base, now, items, guide }: { base: string; now: string; items: [string, ReactNode][]; guide?: string }) {
+  return <nav className="tabs" data-guide={guide}>{items.map(([k, label]) => <a key={k} href={`${base}${base.includes("?") ? "&" : "?"}view=${k}`} aria-current={k === now ? "page" : undefined}>{label}</a>)}</nav>;
 }
 export const Hidden = (all: Record<string, string | null | undefined>) => <>{Object.entries(all).map(([k, v]) => <input key={k} type="hidden" name={k} value={v ?? ""} />)}</>;
 
@@ -70,16 +72,16 @@ export function BookForm({ offices: mine, who, office, day, back, walkin }: { of
 export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visit; mine: readonly OfficeId[]; clash?: boolean; record: boolean; known?: { id: string; name: string }[] }) {
   const closed = await shut();
   const Step = ({ to, children, className = "btn small", clock }: { to: string; children: ReactNode; className?: string; clock?: string | null }) => (
-    <Act action={step}><Hidden id={v.id} to={to} clock={clock} /><button className={className} type="submit">{children}</button></Act>
+    <Act action={step} now={to}><Hidden id={v.id} to={to} clock={clock} /><button className={className} type="submit">{children}</button></Act>
   );
   const file = v.patient_id && `/clinic/patients/${v.patient_id}?visit=${v.id}`;
   return (
-    <li className={`visit ${v.status}`}>
+    <Row kind="visit" status={v.status} id={`v-${v.id}`}>
       <Clock at={v.clock} />
       <div className="who">
         {file ? <a href={file}><b>{v.name}</b></a> : <b>{v.name}</b>}
         <small>
-          <span className="state">{statusName[v.status]}</span>
+          <Word of={statusName} />
           {v.before > 0 ? <span>مراجعه‌ی {faDigits(v.before + 1)}</span> : v.status !== "missed" && <span>بار اول</span>}
           {v.link && <span>از {v.link}</span>}
           {v.owed > 0 && <span className="owes">{money(v.owed)} مانده</span>}
@@ -120,22 +122,22 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
               </Act>
               <h3>مدت</h3>
               <Act action={visitMinutes} className="cols"><Hidden id={v.id} /><label className="f"><span>دقیقه</span><input name="minutes" inputMode="numeric" defaultValue={faDigits(v.minutes)} /></label><button className="btn ghost" type="submit">ذخیره</button></Act>
-              {v.status === "confirmed" && <details className="more"><summary>لغو نوبت</summary><Act action={step}><Hidden id={v.id} to="cancelled" /><button className="btn danger small" type="submit">لغو شود</button></Act></details>}
+              {v.status === "confirmed" && <details className="more"><summary>لغو نوبت</summary><Act action={step} now="gone"><Hidden id={v.id} to="cancelled" /><button className="btn danger small" type="submit">لغو شود</button></Act></details>}
             </>
           )}
         </Sheet>
       </div>
       {mine.length > 1 && <span className="at">{offices[v.office].name}</span>}
-    </li>
+    </Row>
   );
 }
 /** A request that still needs a phone call. */
 export function RequestRow({ v }: { v: Visit }) {
   return (
-    <li className="ask">
+    <Row kind="ask" status="new" id={`v-${v.id}`}>
       <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span>{v.clock && <span className="state">ساعت {faDigits(v.clock)} را خواسته</span>}{v.link && <span>از {v.link}</span>}</small></div>
-      <Act action={step} className="set"><Hidden id={v.id} to="confirmed" /><input type="time" name="clock" required defaultValue={v.clock ?? ""} aria-label={`ساعت نوبت ${v.name}`} step={300} /><button className="btn small" type="submit">قطعی شد</button></Act>
-      <Act action={step}><Hidden id={v.id} to="cancelled" /><button className="text" type="submit">لغو</button></Act>
-    </li>
+      <Act action={step} className="set" now="gone"><Hidden id={v.id} to="confirmed" /><input type="time" name="clock" required defaultValue={v.clock ?? ""} aria-label={`ساعت نوبت ${v.name}`} step={300} /><button className="btn small" type="submit">قطعی شد</button></Act>
+      <Act action={step} now="gone"><Hidden id={v.id} to="cancelled" /><button className="text" type="submit">لغو</button></Act>
+    </Row>
   );
 }

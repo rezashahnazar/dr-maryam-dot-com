@@ -1,4 +1,5 @@
 import { BookingDialog } from "@/components/BookingDialog";
+import { Fast } from "@/components/Fast";
 import { bookingOpen } from "@/lib/site";
 import "./site.css";
 
@@ -10,6 +11,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       {children}
       <BookingDialog open={await bookingOpen()} />
+      <Fast />
     </>
   );
 }

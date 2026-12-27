@@ -7,7 +7,7 @@ import { clinicalOn } from "@/lib/mode";
 import { itemName } from "@/lib/pricebook";
 import { followHeard, returnClose } from "../../actions";
 import { need } from "../../session";
-import { Act, Sheet } from "../../ui/client";
+import { Act, Row, Sheet } from "../../ui/client";
 import { BookForm, Empty, Hidden, Panel, Phone, Top } from "../../ui/parts";
 
 const invite = (r: Return) => {
@@ -28,35 +28,35 @@ export default async function Returns() {
       {quiet.length > 0 && (
         <Panel title="احوال‌پرسی تلفنی" side={<span>{faDigits(quiet.length)}</span>} className="flush">
           <ul className="back">{quiet.map((f) => (
-            <li key={f.id}>
+            <Row key={f.id} kind="" status="">
               <div className="who"><a href={`/clinic/patients/${f.patient_id}`}><b>{f.name}</b></a><small><span>بعد از {itemName(f.item)}</span><span>{f.status === "sent" ? "به ایمیل جواب نداده" : byEmail() ? "ایمیل ندارد" : "باید تلفن بزنید"}</span></small></div>
               <span className="due">{near(f.due, now)}<small>{shortDay(f.due)}</small></span>
               <Phone mobile={f.mobile} />
-              <div className="do"><Act action={followHeard}><Hidden id={f.id} /><button className="btn small" type="submit">صحبت کردیم</button></Act></div>
-            </li>
+              <div className="do"><Act action={followHeard} now="gone"><Hidden id={f.id} /><button className="btn small" type="submit">صحبت کردیم</button></Act></div>
+            </Row>
           ))}</ul>
         </Panel>
       )}
-      {!list.length && !quiet.length && <Panel><Empty>تا ۴۵ روز آینده کسی در این فهرست نیست.</Empty></Panel>}
+      {!list.length && !quiet.length && <Panel guide="ret-list"><Empty>تا ۴۵ روز آینده کسی در این فهرست نیست.</Empty></Panel>}
       {parts.filter(([, l]) => l.length).map(([title, l]) => (
-        <Panel key={title} title={title} side={<span>{faDigits(l.length)}</span>} className="flush">
+        <Panel key={title} guide="ret-list" title={title} side={<span>{faDigits(l.length)}</span>} className="flush">
           <ul className="back">
             {l.map((r) => (
-              <li key={r.id} className={r.booked ? "booked" : ""}>
+              <Row key={r.id} kind="" status={r.booked ? "booked" : ""}>
                 <div className="who"><a href={`/clinic/patients/${r.patient_id}`}><b>{r.name}</b></a><small><span>{returnKind[r.kind]}{r.item && ` ${itemName(r.item)}`}</span>{r.note && <span>{r.note}</span>}{s.offices.length > 1 && <span>{offices[r.office].name}</span>}</small></div>
                 <span className="due">{near(r.due, now)}<small>{shortDay(r.due)}</small></span>
                 {r.booked ? <span className="ok">نوبت دارد، {near(r.booked, now)}</span> : <Phone mobile={r.mobile} />}
                 <div className="do">
-                  {r.booked ? <Act action={returnClose}><Hidden id={r.id} how="done" /><button className="btn ghost small" type="submit">بستن</button></Act> : (
+                  {r.booked ? <Act action={returnClose} now="gone"><Hidden id={r.id} how="done" /><button className="btn ghost small" type="submit">بستن</button></Act> : (
                     <>
                       <Sheet label="نوبت" title={`نوبت برای ${r.name}`} className="btn small"><BookForm offices={s.offices} who={{ id: r.patient_id, name: r.name, mobile: r.mobile }} office={r.office} day={r.due > now ? r.due : undefined} back={r.id} /></Sheet>
                       <a className="btn ghost small" href={invite(r)}>پیامک</a>
-                      <Act action={returnClose}><Hidden id={r.id} how="later" /><button className="text" type="submit">هفته‌ی بعد</button></Act>
-                      <Act action={returnClose}><Hidden id={r.id} how="dropped" /><button className="text" type="submit">نمی‌آید</button></Act>
+                      <Act action={returnClose} now="gone"><Hidden id={r.id} how="later" /><button className="text" type="submit">هفته‌ی بعد</button></Act>
+                      <Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">نمی‌آید</button></Act>
                     </>
                   )}
                 </div>
-              </li>
+              </Row>
             ))}
           </ul>
         </Panel>

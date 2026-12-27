@@ -35,7 +35,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<str
 
 /** A row that can be crossed out, with its reason asked first. */
 const Cross = ({ action, fields, label = "خط زدن" }: { action: typeof noteVoid; fields: Record<string, string>; label?: string }) => (
-  <details className="more"><summary>{label}</summary><Act action={action} className="set"><Hidden {...fields} /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>
+  <details className="more"><summary>{label}</summary><Act action={action} className="set" now="void"><Hidden {...fields} /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>
 );
 
 function Done({ t, doctor }: { t: Treatment; doctor: boolean }) {
@@ -129,7 +129,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
       {alarms.map((c) => (
         <div key={c.id} className={`alarm ${c.feeling}`}>
           <p><b>{c.feeling === "warning" ? c.signs.map((x) => signs[x]).join("، ") : "سؤال بیمار"}</b>{c.body && <span>{c.body}</span>}<small>{when(c.at)}</small></p>
-          {(doctor || c.feeling === "question") && <Act action={seen}><Hidden id={c.id} /><button className="btn small" type="submit">رسیدگی شد</button></Act>}
+          {(doctor || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className="btn small" type="submit">رسیدگی شد</button></Act>}
         </div>
       ))}
 
@@ -152,7 +152,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
       <div className="two record">
         <div className="col">
           {record && live && (
-            <Panel title={`ویزیت ${live.day === now ? "امروز" : longDay(live.day)}`} className="visit-path">
+            <Panel guide="rec-visit" title={`ویزیت ${live.day === now ? "امروز" : longDay(live.day)}`} className="visit-path">
               <ol className="path">
                 {(ai.brief || loose.length > 0) && <li><h3>مرور</h3><Before patient={id} on={ai.brief} auto={live.status === "arrived"} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></li>}
                 <li><h3>ثبت ویزیت</h3><During patient={id} visit={live.id} on={ai.visit} voice={ai.visit && voiceOn()} sample={demo() ? VISIT_SAID : undefined} /><h4>درمان انجام‌شده</h4>{form}<details className="more wide"><summary>کد رهگیری نسخه‌ی الکترونیک</summary><Act action={rxAdd} className="set"><Hidden patient={id} visit={live.id} /><input name="code" dir="ltr" inputMode="numeric" required maxLength={30} autoComplete="off" aria-label="کد رهگیری نسخه" /><button className="btn ghost small" type="submit">ثبت</button></Act></details></li>
@@ -161,7 +161,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
               {demo() && <p className="hint">در نسخه‌ی نمایشی، متن‌های هوش مصنوعی از پیش نوشته شده‌اند.</p>}
             </Panel>
           )}
-          {done && live && <Panel title="عکس"><PhotoAdd patient={id} visit={live.id} angles={Object.entries(angles)} allowed={given("care") === true} last={record ? shots : []} />{record && shots.length > 1 && <details className="more wide"><summary>مقایسه‌ی قبل و بعد</summary><Compare shots={shots} /></details>}</Panel>}
+          {done && live && <Panel guide="rec-photo" title="عکس"><PhotoAdd patient={id} visit={live.id} angles={Object.entries(angles)} allowed={given("care") === true} last={record ? shots : []} />{record && shots.length > 1 && <details className="more wide"><summary>مقایسه‌ی قبل و بعد</summary><Compare shots={shots} /></details>}</Panel>}
           {!live && record && (ai.brief || loose.length > 0) && <Panel title="مرور"><Before patient={id} on={ai.brief} auto={false} ready={ready ? ready.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) : null} loose={loose.map((l) => ({ id: l.id, quote: faDigits(l.quote), why: l.why, when: shortDay(today(l.at)) }))} /></Panel>}
           {!live && record && shots.length > 1 && <Panel title="قبل و بعد"><Compare shots={shots} /></Panel>}
           {record && given("publication") && shots.length > 1 && <details className="panel more wide"><summary>انتشار قبل و بعد در سایت</summary><PairMaker patient={id} treatments={treatmentList.map((t) => [t.slug, t.name])} photos={shots.map((f) => ({ id: f.id, label: `${f.angleName}، ${f.day}` }))} /></details>}
@@ -197,15 +197,15 @@ export default async function PatientPage({ params, searchParams }: Props) {
             )}
           </Panel>
 
-          <Panel title="برگشت‌ها">
-            {returns.length ? <ul className="plain">{returns.map((r) => <li key={r.id}><span>{r.item ? `${returnKind[r.kind]} ${itemName(r.item)}` : r.note || "تماس"}<small>{near(r.due)}، {shortDay(r.due)}{r.booked && "، نوبت دارد"}</small></span><Act action={returnClose}><Hidden id={r.id} how="dropped" /><button className="text" type="submit">لازم نیست</button></Act></li>)}</ul> : <p className="hint">تاریخ برگشتی تعیین نشده است.</p>}
+          <Panel guide="rec-returns" title="برگشت‌ها">
+            {returns.length ? <ul className="plain">{returns.map((r) => <li key={r.id}><span>{r.item ? `${returnKind[r.kind]} ${itemName(r.item)}` : r.note || "تماس"}<small>{near(r.due)}، {shortDay(r.due)}{r.booked && "، نوبت دارد"}</small></span><Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">لازم نیست</button></Act></li>)}</ul> : <p className="hint">تاریخ برگشتی تعیین نشده است.</p>}
             <details className="more wide"><summary>پیگیری تازه</summary>
               <Act action={returnAdd} className="stack"><Hidden patient={id} office={office} /><label className="f"><span>چند روز دیگر</span><input name="days" inputMode="numeric" required placeholder="۳۰" /></label><label className="f"><span>برای چه</span><input name="note" maxLength={300} autoComplete="off" /></label><button className="btn ghost" type="submit">ثبت</button></Act>
             </details>
           </Panel>
 
           {done && (
-            <Panel title="هشدار و رضایت">
+            <Panel guide="rec-warn" title="هشدار و رضایت">
               <ul className="plain">
                 {(Object.keys(consentName) as ConsentKind[]).map((k) => <li key={k}><span>{consentName[k]}<small>{given(k) === null ? "پرسیده نشده" : given(k) ? "رضایت دارد" : "رضایت ندارد"}</small></span><Act action={consent}><Hidden patient={id} kind={k} given={given(k) ? "no" : "yes"} /><button className="text" type="submit">{given(k) ? "پس گرفت" : "رضایت داد"}</button></Act></li>)}
               </ul>
@@ -216,7 +216,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
           )}
 
           {done && clinicalOn() && (
-            <Panel title="صفحه‌ی خود بیمار">
+            <Panel guide="rec-page" title="صفحه‌ی خود بیمار">
               <p className="hint">{pass ? `لینک از ${shortDay(today(pass.created_at))} باز است. درمان‌ها، سری ساخت، مراقبت و راه خبر دادن در آن هست.` : "صفحه‌ای خصوصی با درمان‌ها، سری ساخت، مراقبت بعد از درمان و راه خبر دادن."}</p>
               <Act action={passMake} className="stack" stay><Hidden patient={id} /><button className="btn ghost" type="submit">{pass ? "لینک تازه" : "ساختن لینک"}</button></Act>
               {plan && <details className="more wide"><summary>برنامه‌ی امضاشده، {shortDay(today(plan.signed_at))}</summary><p className="body">{plan.body}</p>{doctor && <Act action={planEnd}><Hidden patient={id} /><button className="text" type="submit">برداشتن از صفحه‌ی بیمار</button></Act>}</details>}

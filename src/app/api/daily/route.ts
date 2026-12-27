@@ -4,6 +4,7 @@ import { hasDb, pool } from "@/lib/db";
 import { sendFollowups } from "@/lib/followups";
 import { renewInstagram, sweepLetters } from "@/lib/inbound";
 import { digest, flush } from "@/lib/mail";
+import { forgetOnce } from "@/lib/once";
 import { askReviews } from "@/lib/reviews";
 
 export const maxDuration = 300;
@@ -24,6 +25,7 @@ export async function GET() {
   await db.query("delete from clinic.attempts where at < now() - interval '1 day'");
   await db.query("delete from clinic.challenges where until < now()");
   await db.query("delete from clinic.outbox where created_at < now() - interval '120 days'");
+  await forgetOnce(db);
   // Reading records ahead takes longer than the answer has to.
   after(() => readAhead(db).then(() => {}, (e: Error) => console.error("Records were not read ahead", e.message)));
   return Response.json({ ok: true, ...out }, { headers: { "Cache-Control": "no-store" } });

@@ -21,7 +21,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <Top title="حساب" />
-      <Tabs base="/clinic/money" now={view} items={[["day", "روز"], ...(boss ? [["month", "ماه"]] as [string, string][] : []), ["spent", "هزینه‌ها"], ...(boss ? [["dates", "سررسیدها"], ["practice", "کار مطب"]] as [string, string][] : [])]} />
+      <Tabs guide="money-tabs" base="/clinic/money" now={view} items={[["day", "روز"], ...(boss ? [["month", "ماه"]] as [string, string][] : []), ["spent", "هزینه‌ها"], ...(boss ? [["dates", "سررسیدها"], ["practice", "کار مطب"]] as [string, string][] : [])]} />
       {view === "day" && <Day />}
       {view === "month" && boss && <MonthView />}
       {view === "spent" && <Spent />}
@@ -42,10 +42,10 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         </div>
         {left.length > 0 && <p className="notice">حساب این روزها بسته نشده: {left.slice(0, 6).map((d) => <a key={d.office + d.day} href={`/clinic/money?office=${d.office}&day=${d.day}`}>{shortDay(d.day)} {offices[d.office].name}</a>)}</p>}
         <div className="two">
-          <Panel title="دریافتی‌ها" side={<Money n={total} />} className="flush">
+          <Panel guide="money-day" title="دریافتی‌ها" side={<Money n={total} />} className="flush">
             {paid.length ? <ul className="lines">{paid.map((m) => <li key={m.id} className={m.void_at ? "void" : ""}><span><a href={`/clinic/patients/${m.patient_id}`}>{m.name}</a><small>{methods[m.method]}{m.by && `، ${m.by}`}</small></span><b>{money(m.toman)}</b></li>)}</ul> : <Empty>دریافتی ثبت نشده است.</Empty>}
           </Panel>
-          <Panel title="بستن حساب روز">
+          <Panel guide="money-close" title="بستن حساب روز">
             {close ? (
               <>
                 <table className="count"><thead><tr><th /><th>در سیستم</th><th>شمرده‌شده</th><th>اختلاف</th></tr></thead><tbody>
@@ -125,7 +125,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     return (
       <div className="two">
         <Panel title="این ماه و ماه پیش" className="flush">
-          {list.length ? <ul className="lines">{list.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{expenseKinds[e.kind]}، {shortDay(e.day)}، {e.office ? offices[e.office].name : "هر دو مطب"}</small></span><b>{money(e.toman)}</b>{boss && !e.void_at && <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set"><Hidden id={e.id} table="expenses" /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>)}</ul> : <Empty>هزینه‌ای ثبت نشده است.</Empty>}
+          {list.length ? <ul className="lines">{list.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{expenseKinds[e.kind]}، {shortDay(e.day)}، {e.office ? offices[e.office].name : "هر دو مطب"}</small></span><b>{money(e.toman)}</b>{boss && !e.void_at && <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set" now="void"><Hidden id={e.id} table="expenses" /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>)}</ul> : <Empty>هزینه‌ای ثبت نشده است.</Empty>}
         </Panel>
         <Panel title="هزینه‌ی تازه">
           <Act action={expense} className="stack">
@@ -149,8 +149,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             <ul className="lines">{list.map((o) => (
               <li key={o.id}><span>{o.label}<small className={o.due < now ? "bad" : ""}>{near(o.due, now)}، {shortDay(o.due)}، {periods[o.every]}{o.office && `، ${offices[o.office].name}`}</small></span>{o.toman ? <b>{money(o.toman)}</b> : <b />}
                 <Sheet label="انجام شد" title={o.label} className="btn ghost small">
-                  <Act action={obligationDone} className="stack"><Hidden id={o.id} /><div className="f"><span>چقدر پرداخت شد؟ (اگر پولی نبود خالی بگذارید)</span><Toman name="toman" value={o.toman} label="مبلغ" /></div><label className="f"><span>نوع هزینه</span><select name="kind" defaultValue={o.label.includes("اجاره") ? "rent" : o.label.includes("دستگاه") ? "device" : "other"}>{(Object.keys(expenseKinds) as ExpenseKind[]).map((k) => <option key={k} value={k}>{expenseKinds[k]}</option>)}</select></label><button className="btn wide" type="submit">ثبت{o.every !== "once" && " و رفتن به نوبت بعد"}</button></Act>
-                  <details className="more wide"><summary>دیگر لازم نیست</summary><Act action={obligationDrop}><Hidden id={o.id} /><button className="btn danger small" type="submit">حذف شود</button></Act></details>
+                  <Act action={obligationDone} className="stack" now="gone"><Hidden id={o.id} /><div className="f"><span>چقدر پرداخت شد؟ (اگر پولی نبود خالی بگذارید)</span><Toman name="toman" value={o.toman} label="مبلغ" /></div><label className="f"><span>نوع هزینه</span><select name="kind" defaultValue={o.label.includes("اجاره") ? "rent" : o.label.includes("دستگاه") ? "device" : "other"}>{(Object.keys(expenseKinds) as ExpenseKind[]).map((k) => <option key={k} value={k}>{expenseKinds[k]}</option>)}</select></label><button className="btn wide" type="submit">ثبت{o.every !== "once" && " و رفتن به نوبت بعد"}</button></Act>
+                  <details className="more wide"><summary>دیگر لازم نیست</summary><Act action={obligationDrop} now="gone"><Hidden id={o.id} /><button className="btn danger small" type="submit">حذف شود</button></Act></details>
                 </Sheet>
               </li>
             ))}</ul>
