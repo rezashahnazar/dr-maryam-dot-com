@@ -40,7 +40,9 @@ export async function sharedDemo(seed: () => Promise<Db>): Promise<Db> {
       console.error("The demo could not catch up", e instanceof Error ? e.message : e);
     } finally { c.release(); }
   }
-  const catchUp = () => (checking ??= (async () => {
+  /** Before a change, always: writing over a newer copy would undo what someone just did. */
+  const catchUp = async (sure = false) => { if (sure && checking) await checking; if (sure) seen = Math.min(seen, Date.now() - FRESH); return look(); };
+  const look = () => (checking ??= (async () => {
     if (Date.now() - seen < FRESH) return;
     try {
       const name = await newest();
@@ -54,13 +56,13 @@ export async function sharedDemo(seed: () => Promise<Db>): Promise<Db> {
   if (!at) await keep();
   return {
     async query(text, values) {
-      await catchUp();
+      await catchUp(writes(text));
       const out = await db.query(text, values);
       if (writes(text)) await keep();
       return out as never;
     },
     async connect() {
-      await catchUp();
+      await catchUp(true);
       const c = await db.connect();
       let changed = false, free = false;
       const release = () => { if (!free) { free = true; c.release(); } };

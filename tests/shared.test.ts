@@ -12,12 +12,16 @@ import { move, dayVisits } from "@/lib/visits";
 import { photosOf, readPhoto } from "@/lib/photos";
 import { addNote, notesOf } from "@/lib/patients";
 import { today } from "@/lib/days";
+import { logOpen } from "@/lib/staff";
 it("keeps two copies of the demo in step", async () => {
   process.env.CLINIC_DEMO = "1";
   const a = await sharedDemo(demoDb), b = await sharedDemo(demoDb), d = demoStaff.doctor;
   const v = (await dayVisits(a, d, today())).find((x) => x.status === "confirmed")!;
   await move(a, d, v.id, "arrived");
+  // The other copy writes at once, before it has had a reason to look. The first change must survive.
+  await logOpen(b, d.id, v.patient_id!);
   await new Promise((r) => setTimeout(r, 1300));
+  expect((await dayVisits(a, d, today())).find((x) => x.id === v.id)!.status).toBe("arrived");
   expect((await dayVisits(b, d, today())).find((x) => x.id === v.id)!.status).toBe("arrived");
   await addNote(b, d, v.patient_id!, "note", "از نسخه‌ی دوم");
   await new Promise((r) => setTimeout(r, 1300));
