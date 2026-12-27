@@ -73,6 +73,8 @@ async function give(c: Q, r: ClubRules, x: { patient: string; kind: CreditKind; 
   const made = await one(c, "insert into clinic.credits (patient_id, kind, toman, opens, ends, payment_id, tag, why, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (patient_id, tag) where tag is not null and void_at is null do nothing returning 1", [x.patient, x.kind, x.toman, opens, ends, x.payment ?? null, x.tag ?? null, x.why ?? null, x.staff ?? null]);
   return made ? x.toman : 0;
 }
+/** Credit that comes with a campaign's letter. */
+export const giveFor = (c: Q, r: ClubRules, x: { patient: string; toman: number; tag: string; why: string; ends: string }, day = today()) => give(c, r, { ...x, kind: "campaign" }, day);
 async function newNumber(q: Q) {
   for (;;) {
     const seven = String(randomInt(1_000_000, 10_000_000)), n = seven + check(seven);
@@ -292,18 +294,18 @@ export async function useGift(db: Db, s: Staff | null, raw: string, patient: str
 }
 
 /* each morning */
-const letter = (q: Q, email: string, subject: string, body: string) => q.query("insert into clinic.outbox (kind, email, subject, body) values ('club', $1, $2, $3)", [email, subject, body]);
+const letter = (q: Q, p: { email: string; news_key: string }, subject: string, body: string) => q.query("insert into clinic.outbox (kind, email, subject, body) values ('club', $1, $2, $3)", [p.email, subject, `${body}\n\nدیگر از این ایمیل‌ها نفرستید: ${ORIGIN}/n/${p.news_key}`]);
 export async function morning(db: Db, day = today()) {
   const r = await clubRules(db);
   if (!r.on) return { birthdays: 0, ending: 0 };
   const [year, month, d] = persianParts(day), hello = (name: string) => `سلام ${name}،\n\n`, bye = `\n\nصفحه‌ی شما: ${ORIGIN}/me\nمطب ${she.name}`;
   let birthdays = 0, ending = 0;
-  if (r.birthday) for (const p of await many<{ id: string; name: string; email: string | null; news: boolean }>(db, "select p.id, p.name, p.email, p.news from clinic.members m join clinic.patients p on p.id = m.patient_id where m.left_at is null and m.born_month = $1 and m.born_day = $2", [month, d]))
-    if (await give(db, r, { patient: p.id, kind: "birthday", toman: r.birthday, tag: `birthday:${year}`, ends: addDays(day, 60) }, day)) { birthdays++; if (p.email && p.news) await letter(db, p.email, "تولدتان مبارک", `${hello(p.name)}تولدتان مبارک. ${r.birthday.toLocaleString("fa-IR")} تومان اعتبار تا ${longDay(addDays(day, 60))} در باشگاه شماست.${bye}`); }
+  if (r.birthday) for (const p of await many<{ id: string; name: string; email: string | null; news: boolean; news_key: string }>(db, "select p.id, p.name, p.email, p.news, p.news_key from clinic.members m join clinic.patients p on p.id = m.patient_id where m.left_at is null and m.born_month = $1 and m.born_day = $2", [month, d]))
+    if (await give(db, r, { patient: p.id, kind: "birthday", toman: r.birthday, tag: `birthday:${year}`, ends: addDays(day, 60) }, day)) { birthdays++; if (p.email && p.news) await letter(db, { email: p.email, news_key: p.news_key }, "تولدتان مبارک", `${hello(p.name)}تولدتان مبارک. ${r.birthday.toLocaleString("fa-IR")} تومان اعتبار تا ${longDay(addDays(day, 60))} در باشگاه شماست.${bye}`); }
   // One note a month before credit ends, never a second.
-  for (const p of await many<{ id: string; name: string; email: string; toman: number; ends: string }>(db, `select p.id, p.name, p.email, sum(x.rest)::bigint as toman, min(x.ends) as ends from clinic.members m join clinic.patients p on p.id = m.patient_id
+  for (const p of await many<{ id: string; name: string; email: string; news_key: string; toman: number; ends: string }>(db, `select p.id, p.name, p.email, p.news_key, sum(x.rest)::bigint as toman, min(x.ends) as ends from clinic.members m join clinic.patients p on p.id = m.patient_id
     join lateral (select c.ends, c.toman - coalesce((select sum(u.toman) from clinic.credit_uses u where u.credit_id = c.id and u.void_at is null), 0) as rest from clinic.credits c where c.patient_id = p.id and c.void_at is null and c.ends = $1::date + 30) x on x.rest > 0
-    where m.left_at is null and p.news and p.email is not null group by 1, 2, 3`, [day])) { ending++; await letter(db, p.email, "اعتبار شما رو به پایان است", `${hello(p.name)}${p.toman.toLocaleString("fa-IR")} تومان از اعتبار شما تا ${longDay(p.ends)} مهلت دارد.${bye}`); }
+    where m.left_at is null and p.news and p.email is not null group by 1, 2, 3, 4`, [day])) { ending++; await letter(db, p, "اعتبار شما رو به پایان است", `${hello(p.name)}${p.toman.toLocaleString("fa-IR")} تومان از اعتبار شما تا ${longDay(p.ends)} مهلت دارد.${bye}`); }
   return { birthdays, ending };
 }
 
@@ -329,7 +331,7 @@ export async function clubNumbers(q: Q, day = today()): Promise<ClubNumbers> {
 export async function whatIf(q: Q, r: ClubRules, day = today()) {
   const from = addDays(day, -90);
   const rows = await many<{ item: string | null; paid: number; patient: string; visit: string | null }>(q, `select t.item, m.patient_id as patient, m.visit_id as visit, sum(c.toman * least(1, m.n::numeric / b.n))::bigint as paid from (select patient_id, visit_id, sum(toman) as n from clinic.payments where void_at is null and method <> 'credit' and day >= $1 and visit_id is not null group by 1, 2 having sum(toman) > 0) m
-    join (select visit_id, sum(toman) as n from clinic.charges where void_at is null group by 1) b on b.visit_id = m.visit_id join clinic.charges c on c.visit_id = m.visit_id and c.void_at is null left join clinic.treatments t on t.id = c.treatment_id group by 1, 2, 3`, [from]);
+    join (select visit_id, sum(toman) as n from clinic.charges where void_at is null group by 1) b on b.visit_id = m.visit_id join clinic.charges c on c.visit_id = m.visit_id and c.void_at is null left join clinic.treatments t on t.id = c.treatment_id group by 1, 2, 3, 4`, [from]);
   const paid = rows.reduce((n, x) => n + x.paid, 0), per = new Map<string, number>();
   for (const x of rows) per.set(x.visit!, (per.get(x.visit!) ?? 0) + (x.paid * (r.rates[(x.item && groupOf(x.item)) || OTHER] ?? 0)) / 100);
   const back = [...per.values()].reduce((n, x) => n + down(r.cap ? Math.min(x, r.cap) : x), 0);

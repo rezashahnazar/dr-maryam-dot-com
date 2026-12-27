@@ -104,6 +104,9 @@ export async function sendNow(to: string, subject: string, body: string) {
   return false;
 }
 
+/** Mail programs show their own button for this, and it works with one press. */
+const stopHeaders = (l: Letter) => { const url = l.kind === "campaign" || l.kind === "club" ? /https:\/\/\S+\/n\/[0-9a-f-]{36}/.exec(l.body)?.[0] : undefined; return url ? { headers: { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}; };
+
 /** Hands over what is waiting, and takes back reminders for visits that changed. Safe to run at any time, by several at once. */
 export async function flush(db: Db, now = new Date()) {
   if (!mailOn()) return { sent: 0, failed: 0 };
@@ -121,6 +124,7 @@ export async function flush(db: Db, now = new Date()) {
       const res = await resend("/emails", { method: "POST", headers: { "Idempotency-Key": l.id }, body: JSON.stringify({
         from: process.env.MAIL_FROM, to: [l.email], subject: l.subject, text: l.body, html: html(l.subject, l.body),
         ...(l.send_at.getTime() > now.getTime() + 60_000 ? { scheduled_at: l.send_at.toISOString() } : {}),
+        ...stopHeaders(l),
         ...(v?.clock ? { attachments: [{ filename: "visit.ics", content: Buffer.from(calendarFile(v)).toString("base64") }] } : {}),
       }) }).catch((e: Error) => e);
       const body = res instanceof Response && res.ok ? ((await res.json().catch(() => ({}))) as { id?: string }) : null;
@@ -138,3 +142,5 @@ export async function flush(db: Db, now = new Date()) {
   return out;
 }
 export const mailTrouble = (q: Q) => one<{ failed: number; waiting: number; last: string | null }>(q, "select count(*) filter (where status = 'failed')::int as failed, count(*) filter (where status = 'waiting' and send_at < now())::int as waiting, (select problem from clinic.outbox where problem is not null order by created_at desc limit 1) as last from clinic.outbox where created_at > now() - interval '14 days'");
+/** Everything that is waiting, however much. */
+export async function flushAll(db: Db) { for (let i = 0; i < 25; i++) { const r = await flush(db); if (r.sent + r.failed < 40) return; } }
