@@ -39,6 +39,10 @@ export async function GET() {
         ]
       : []),
     "",
+    "## For agents",
+    `Model Context Protocol, no key needed: ${ORIGIN}/mcp/site (offices, treatments, prices, open times, asking for a visit).`,
+    `People who work at the clinic connect their own agent at ${ORIGIN}/mcp and sign in.`,
+    "",
     "## Treatments",
     ...groups.flatMap((g) => inGroup(g.id).map((t) => `- [${t.english} (${t.name})](${ORIGIN}/treatments/${t.slug}): ${t.line}`)),
     "",

@@ -4,6 +4,7 @@ import { officeIds, type OfficeId } from "@/content/practice";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { sameId } from "./ids";
 import { Refused } from "./refused";
+import { through } from "./through";
 
 export type Role = "doctor" | "assistant" | "admin";
 export type Staff = { id: string; name: string; role: Role; offices: OfficeId[]; email?: string | null; verified?: boolean };
@@ -192,7 +193,7 @@ export const members = (q: Q) => many<Member>(q, "select id, name, role, offices
 
 /* the log */
 export async function log(q: Q, staffId: string | null, action: string, more: { patient?: string; detail?: object } = {}) {
-  await q.query("insert into clinic.audit (staff_id, action, patient_id, detail) values ($1, $2, $3, $4)", [staffId, action, more.patient ?? null, JSON.stringify(more.detail ?? {})]);
+  await q.query("insert into clinic.audit (staff_id, action, patient_id, detail) values ($1, $2, $3, $4)", [staffId, action, more.patient ?? null, JSON.stringify({ ...more.detail, ...(through.getStore() && { through: through.getStore()!.agent }) })]);
 }
 
 /** Notes that a record was opened, once for each sitting. */

@@ -3,7 +3,7 @@ import { may, settings } from "@/content/sections";
 import { priceGroups } from "@/content/price-list";
 import { bySlug, treatments } from "@/content/treatments";
 import { aiOn, features, switchedOff, tally, type Feature } from "@/lib/ai";
-import { faDigits, shortDay, today, when } from "@/lib/days";
+import { faDigits, near, shortDay, today, when } from "@/lib/days";
 import { many, pool } from "@/lib/db";
 import { everyPair } from "@/lib/gallery";
 import { lastExam, parts } from "@/lib/exam";
@@ -18,12 +18,15 @@ import { currentPrices } from "@/lib/pricebook";
 import { faDate } from "@/lib/prices";
 import { mailOn, mailTrouble } from "@/lib/mail";
 import { bookingRules, closuresFrom, hoursOf, hoursText, onlineOn } from "@/lib/schedule";
+import { ORIGIN } from "@/lib/origin";
 import { passkeysOf } from "@/lib/passkeys";
 import { reviewRules } from "@/lib/reviews";
 import { everyOfficeStaffed, invites, members, roleName } from "@/lib/staff";
-import { aiExam, aiSwitches, alertsSave, channelConnect, channelsSave, closureAdd, closureEnd, conflictOk, emailChange, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, inviteEnd, inviteMore, keyDrop, onlineSet, pairDrop, pricesSave, reviewsSave, staffActive, staffAgain, staffInvite, staffOffices } from "../../actions";
+import { agentAnswer, agentEnd, agentRecord, aiExam, aiSwitches, alertsSave, channelConnect, channelsSave, closureAdd, closureEnd, conflictOk, emailChange, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, inviteEnd, inviteMore, keyDrop, onlineSet, pairDrop, pricesSave, reviewsSave, staffActive, staffAgain, staffInvite, staffOffices } from "../../actions";
+import { agentsOf, asksFor, recordOpen } from "@/lib/agents";
+import { areasOf, toolOf } from "@/lib/tools";
 import { need } from "../../session";
-import { Act, Sheet, Toman } from "../../ui/client";
+import { Act, Copy, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
 import { PairMaker } from "../../ui/gallery";
 import { Empty, Hidden, Panel, Phone, Top } from "../../ui/parts";
@@ -42,7 +45,7 @@ const did: Record<string, string> = {
   "plan.sign": "برنامه‌ی بیمار را امضا کرد", "ai.switch": "کارهای هوش مصنوعی را تغییر داد", "ai.exam": "از مدل آزمون گرفت", "passkey.add": "ورود با چهره یا اثر انگشت را روشن کرد", "passkey.drop": "یک دستگاه را از ورود با چهره برداشت", "reviews.save": "درخواست نظر را تغییر داد", "piece.post": "نوشته‌ای به کانال فرستاد",
   "piece.publish": "نوشته‌ای در سایت منتشر کرد", "piece.withdraw": "نوشته‌ای را از سایت برداشت", "followup.heard": "احوال بیمار را پرسید",
   "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "راهنمای سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
-  "campaign.new": "پیش‌نویس کمپین ساخت", "campaign.start": "کمپینی را امضا و روشن کرد", "campaign.stop": "کمپینی را بست", "club.join": "عضو باشگاه کرد", "club.leave": "عضویت را پایان داد", "club.card": "کارت باشگاه داد", "club.cards": "کارت سفارش داد", "club.lost": "کارت گم‌شده را بست", "club.gift": "اعتبار هدیه داد", "club.giftcard": "کارت هدیه فروخت", "club.giftused": "کارت هدیه را به اعتبار بیمار اضافه کرد", "club.rules": "قانون‌های باشگاه را تغییر داد",
+  "agent.on": "دستیار هوشمند وصل کرد", "agent.off": "دستیار هوشمند را قطع کرد", "agent.record.on": "پرونده‌ی پزشکی را برای دستیار هوشمند باز کرد", "agent.record.off": "پرونده‌ی پزشکی را برای دستیار هوشمند بست", "campaign.new": "پیش‌نویس کمپین ساخت", "campaign.start": "کمپینی را امضا و روشن کرد", "campaign.stop": "کمپینی را بست", "club.join": "عضو باشگاه کرد", "club.leave": "عضویت را پایان داد", "club.card": "کارت باشگاه داد", "club.cards": "کارت سفارش داد", "club.lost": "کارت گم‌شده را بست", "club.gift": "اعتبار هدیه داد", "club.giftcard": "کارت هدیه فروخت", "club.giftused": "کارت هدیه را به اعتبار بیمار اضافه کرد", "club.rules": "قانون‌های باشگاه را تغییر داد",
   "hours.save": "ساعت کار را تغییر داد", "closure.add": "تعطیلی ثبت کرد",
   signin: "وارد شد", backup: "نسخه‌ی پشتیبان گرفت", "pass.make": "لینک صفحه‌ی بیمار ساخت", "pass.end": "صفحه‌ی بیمار را بست", "link.add": "لینک ساخت", "obligation.done": "سررسید را انجام داد", "return.done": "پیگیری را بست", "return.dropped": "پیگیری را کنار گذاشت", "return.later": "پیگیری را عقب انداخت", "checkin.seen": "به خبر بیمار رسیدگی کرد",
 };
@@ -66,6 +69,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {view === "gallery" && <GalleryView />}
           {view === "ai" && <AiView />}
           {view === "guide" && <GuideView />}
+          {view === "agents" && <Agents />}
           {view === "mail" && <Mail />}
           {view === "channels" && <Channels />}
           {view === "log" && <Log />}
@@ -221,7 +225,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     );
   }
   async function AiView() {
-    const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"], campaign: ["campaign"] };
+    const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"], campaign: ["campaign"], command: ["command"] };
     const why: Record<Feature, string> = {
       brief: "وقتی پرونده‌ای را باز می‌کنید، خلاصه‌اش آماده است. هر خط تاریخ منبعش را دارد.",
       visit: "بگویید چه شد؛ یادداشت، درمان، مقدارها و تاریخ برگشت پر می‌شود. شما می‌بینید و ثبت می‌کنید.",
@@ -230,6 +234,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       triage: "موضوع هر پیام را می‌گوید و پاسخی آماده می‌کند. می‌تواند پیام را به پزشک بسپارد، ولی از او پس نمی‌گیرد.",
       piece: "از حرف‌های یک ریل، کپشن، اسلاید و صفحه‌ی سایت می‌نویسد و ادعاها را برای تأیید جدا می‌کند.",
       campaign: "متن یک ایمیل کوتاه، از دلیل و روزی که خودتان انتخاب کرده‌اید. به پرونده‌ها کاری ندارد و پزشک امضا می‌کند.",
+      command: "در جعبه‌ی جست‌وجو یک جمله بنویسید؛ فرمش را پر می‌کند و شما تأیید می‌کنید. نام و شماره فرستاده نمی‌شود.",
     };
     const wrong = exam?.sheet.marks.filter((m) => !m.ok) ?? [];
     return (
@@ -360,11 +365,35 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </div>
     );
   }
+  async function Agents() {
+    const [asks, list, open] = await Promise.all([asksFor(db, s), agentsOf(db, s, true), recordOpen(db)]), url = `${ORIGIN}/mcp`;
+    return (
+      <div className="stack-panels" data-guide="agents">
+        {asks.length > 0 && <Panel guide="agents-asks" title="منتظر تأیید شما"><ul className="asks-list">{asks.map((k) => (
+          <li key={k.id}><header><b>{toolOf(k.tool)?.title}</b><small>{k.agent}، {when(k.at)}</small></header>
+            <dl>{k.lines.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+            <div className="do start"><Act action={agentAnswer}><Hidden id={k.id} yes="1" /><button className="btn small" type="submit">انجام شود</button></Act><Act action={agentAnswer} now="gone"><Hidden id={k.id} /><button className="text" type="submit">نه</button></Act></div></li>
+        ))}</ul></Panel>}
+        <Panel guide="agents-connect" title="اتصال">
+          <div className="set"><input readOnly dir="ltr" value={url} aria-label="نشانی اتصال" /><Copy text={url} className="btn">کپی نشانی</Copy></div>
+          <div className="folds-in">
+            <details className="more"><summary>در کلود</summary><ol className="how"><li>تنظیمات، بخش اتصال‌ها (Connectors)، افزودن اتصال دلخواه.</li><li>همین نشانی را بگذارید و «وصل شود» را بزنید.</li><li>صفحه‌ی مطب باز می‌شود. وارد شوید و بگویید چه چیزی را ببیند.</li></ol></details>
+            <details className="more"><summary>در چت‌جی‌پی‌تی و برنامه‌های دیگر</summary><ol className="how"><li>در تنظیمات برنامه، جایی که اتصال یا ابزار تازه اضافه می‌شود.</li><li>همین نشانی را بگذارید. اگر روش ورود پرسید، OAuth را انتخاب کنید.</li><li>در صفحه‌ی مطب وارد شوید و اجازه بدهید.</li></ol></details>
+            <details className="more"><summary>بعد چه بگویم؟</summary><ul className="how"><li>«امروز چه خبر است؟»</li><li>«فهرست تماس‌های امروز را بساز.»</li><li>«برای خانم رستگار سه‌شنبه بعدازظهر وقت پیدا کن.»</li><li>«جواب پیام‌ها را آماده کن تا ببینم.»</li></ul></details>
+          </div>
+        </Panel>
+        <Panel guide="agents-list" title="وصل‌ها" className="flush">
+          {list.length ? <ul className="lines">{list.map((a) => <li key={a.id}><span>{a.name}<small>{a.areas.map((x) => areasOf[x].name).join("، ")}{a.writes ? "" : "، فقط دیدن"}</small></span><small>{a.owner !== s.name && `${a.owner}، `}{a.used_at ? near(today(a.used_at)) : "هنوز استفاده نشده"}</small><Act action={agentEnd} now="gone"><Hidden id={a.id} /><button className="text" type="submit">قطع شود</button></Act></li>)}</ul> : <Empty>هنوز چیزی وصل نیست.</Empty>}
+        </Panel>
+        {s.role === "doctor" && clinicalOn() && <Panel guide="agents-record"><Act action={agentRecord} stay><Hidden on={open ? "" : "1"} /><div className="switch-line"><span><b>پرونده‌ی پزشکی {open ? "برای دستیار هوشمند شما باز است" : "بسته است"}</b><small>یادداشت و درمان از مطب به شرکت سازنده‌ی دستیارتان می‌رود.</small></span><button className="btn ghost small" type="submit">{open ? "بسته شود" : "باز شود"}</button></div></Act></Panel>}
+      </div>
+    );
+  }
   async function Log() {
-    const rows = await many<{ id: string; at: Date; action: string; by: string | null; patient: string | null; patient_id: string | null; detail: { reason?: string; who?: string; lot?: string; label?: string } }>(db, "select a.id, a.at, a.action, s.name as by, p.name as patient, a.patient_id, a.detail from clinic.audit a left join clinic.staff s on s.id = a.staff_id left join clinic.patients p on p.id = a.patient_id order by a.at desc limit 250");
+    const rows = await many<{ id: string; at: Date; action: string; by: string | null; patient: string | null; patient_id: string | null; detail: { reason?: string; who?: string; lot?: string; label?: string; through?: string; name?: string } }>(db, "select a.id, a.at, a.action, s.name as by, p.name as patient, a.patient_id, a.detail from clinic.audit a left join clinic.staff s on s.id = a.staff_id left join clinic.patients p on p.id = a.patient_id order by a.at desc limit 250");
     return (
       <Panel guide="log" title="چه کسی چه کرد" className="flush">
-        {rows.length ? <ul className="log">{rows.map((r) => <li key={r.id} className={r.action === "patient.reason" ? "mark" : ""}><time dateTime={r.at.toISOString()}>{when(r.at)}</time><b>{r.by ?? "سیستم"}</b><span>{did[r.action] ?? r.action}{r.patient && <>، <a href={`/clinic/patients/${r.patient_id}`}>{r.patient}</a></>}{r.detail.reason && `: ${r.detail.reason}`}{r.detail.who && `: ${r.detail.who}`}{r.detail.label && `: ${r.detail.label}`}{r.detail.lot && <>، <bdi dir="ltr">{r.detail.lot}</bdi></>}</span></li>)}</ul> : <Empty>هنوز چیزی ثبت نشده است.</Empty>}
+        {rows.length ? <ul className="log">{rows.map((r) => <li key={r.id} className={r.action === "patient.reason" ? "mark" : ""}><time dateTime={r.at.toISOString()}>{when(r.at)}</time><b>{r.by ?? "سیستم"}</b><span>{did[r.action] ?? r.action}{r.patient && <>، <a href={`/clinic/patients/${r.patient_id}`}>{r.patient}</a></>}{r.detail.reason && `: ${r.detail.reason}`}{r.detail.who && `: ${r.detail.who}`}{r.detail.label && `: ${r.detail.label}`}{r.detail.lot && <>، <bdi dir="ltr">{r.detail.lot}</bdi></>}{r.action.startsWith("agent.") && r.detail.name && `: ${r.detail.name}`}{r.detail.through && <small className="via">با {r.detail.through}</small>}</span></li>)}</ul> : <Empty>هنوز چیزی ثبت نشده است.</Empty>}
       </Panel>
     );
   }

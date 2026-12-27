@@ -3,7 +3,7 @@ import { demo } from "@/lib/mode";
 import { addKey, askNew, askSignIn, signInWithKey } from "@/lib/passkeys";
 import { Refused } from "@/lib/refused";
 import { allow, visitorKey } from "@/lib/staff";
-import { me, open } from "../session";
+import { homeFrom, me, open } from "../session";
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 /** One address for the four steps: ask for a new key, save it, ask to sign in, sign in. */
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
       const t = b.response ? await signInWithKey(db, origin, b.response) : null;
       if (!t) return reply({ why: "وارد نشد. با ایمیل و رمز وارد شوید." }, 401);
       await open(t);
-      return reply({ ok: true });
+      return reply({ ok: true, go: await homeFrom() });
     }
     const s = await me();
     if (!s) return reply({ why: "دوباره وارد شوید." }, 401);

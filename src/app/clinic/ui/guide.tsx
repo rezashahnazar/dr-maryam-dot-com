@@ -57,7 +57,7 @@ export function GuideRoot({ guides, first, state: saved, name, role, remember, w
   );
 }
 
-const same = (path: string, now: string) => { const [p, q = ""] = path.split("?"), [np, nq = ""] = now.split("?"), have = new URLSearchParams(nq); return p === np && [...new URLSearchParams(q)].every(([k, v]) => have.get(k) === v); };
+const same = (path: string, now: string) => { const [p, q = ""] = path.split("?"), [np, nq = ""] = now.split("?"), have = new URLSearchParams(nq); return p === np && (Boolean(q) || !(have.has("id") || have.has("view"))) && [...new URLSearchParams(q)].every(([k, v]) => have.get(k) === v); };
 type Box = { x: number; y: number; w: number; h: number };
 /** A light on one part of the real screen, with a few words beside it. Everything under the light still works. */
 function Pointer({ guide, i, go, close, finish }: { guide: Guide; i: number; go: (i: number) => void; close: () => void; finish: () => void }) {

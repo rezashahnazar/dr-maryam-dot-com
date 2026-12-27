@@ -56,6 +56,9 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     if (quiet.length) add("how", "soon", `${n(quiet.length)} احوال‌پرسی تلفنی`, quiet.slice(0, 3).map((x) => x.name).join("، "), "/clinic/returns");
   }
 
+  const own = await one<{ k: number; agent: string }>(q, "select count(*)::int as k, min(a.name) as agent from clinic.agent_asks x join clinic.agents a on a.id = x.agent_id where x.staff_id = $1 and x.state = 'waiting' and x.at > now() - interval '24 hours'", [s.id]);
+  if (own?.k) add("own", "now", own.k === 1 ? `${own.agent} منتظر تأیید شماست` : `${n(own.k)} کار منتظر تأیید شماست`, "از دستیار هوشمند خودتان", "/clinic/settings?view=agents");
+
   const [fresh, msgs, due, unclosed, stock, dates, left] = await Promise.all([
     waiting(q, s),
     many<{ who: string; need: string; created_at: Date }>(q, "select who, need, created_at from clinic.messages where status = 'open' and (office is null or office = any($1)) order by created_at", [s.offices]),

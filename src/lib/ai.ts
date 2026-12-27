@@ -27,7 +27,7 @@ export { aiOn } from "./model";
 export const VERSION = "3";
 
 /* each part has its own switch */
-export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب‌کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت", campaign: "پیش‌نویس کمپین" } as const;
+export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب‌کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت", campaign: "پیش‌نویس کمپین", command: "انجام کار با یک جمله" } as const;
 export type Feature = keyof typeof features;
 export const switchedOff = async (q: Q): Promise<Feature[]> => (await one<{ value: { off: Feature[] } }>(q, "select value from clinic.settings where key = 'ai'"))?.value.off ?? [];
 export const may = async (q: Q, f: Feature) => aiOn() && !(await switchedOff(q)).includes(f);

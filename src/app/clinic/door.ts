@@ -11,7 +11,7 @@ import { demo } from "@/lib/mode";
 import { Refused } from "@/lib/refused";
 import { allow, firstAccount, join, knownBy, log, openSession, secret, signOut, visitorKey } from "@/lib/staff";
 import type { State } from "./actions";
-import { deviceToken, endSession, endStep, holder, open, setDevice, setStep, stepHere, token } from "./session";
+import { deviceToken, endSession, endStep, holder, homeFrom, open, setDevice, setStep, stepHere, token } from "./session";
 
 /* Everything that happens before someone is inside. */
 const text = (f: FormData, k: string, max = 300) => { const v = f.get(k); return typeof v === "string" ? v.slice(0, max) : ""; };
@@ -41,7 +41,7 @@ export async function login(_: State, f: FormData): Promise<State> {
     // Someone whose email is not proved yet gets no further than the page that asks for it.
     await open(await openSession(db, who.id));
     await log(db, who.id, "signin");
-    redirect("/clinic");
+    redirect(await homeFrom());
   });
 }
 export async function logout() {
@@ -58,7 +58,7 @@ export async function setup(_: State, f: FormData): Promise<State> {
     if (!email && (codesOn() || text(f, "email").trim())) throw new Refused("نشانی ایمیل درست نیست.");
     await open(await firstAccount(pool(), text(f, "key"), { name, mobile, email, role: text(f, "role") === "admin" ? "admin" : "doctor", offices: [] }, text(f, "password")));
     revalidatePath("/", "layout");
-    redirect("/clinic");
+    redirect(await homeFrom());
   });
 }
 export async function accept(_: State, f: FormData): Promise<State> {
@@ -69,7 +69,7 @@ export async function accept(_: State, f: FormData): Promise<State> {
     await slow("join", 20);
     await open(await join(pool(), text(f, "token"), text(f, "password"), fresh ? { name, mobile: mobile! } : undefined));
     revalidatePath("/", "layout");
-    redirect("/clinic");
+    redirect(await homeFrom());
   });
 }
 
@@ -78,7 +78,7 @@ export async function proveEmail(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const s = await holder(), email = readEmail(text(f, "email"));
     if (!s) redirect("/clinic/login");
-    if (s.verified) redirect("/clinic");
+    if (s.verified) redirect(await homeFrom());
     if (!email) throw new Refused("نشانی ایمیل درست نیست.");
     await setStep("email", await askEmail(pool(), s, email));
     redirect("/clinic/code");
@@ -96,7 +96,7 @@ export async function enterCode(_: State, f: FormData): Promise<State> {
     await endStep();
     // Booking on the site opens once the people who answer it are really here.
     if (p.first) revalidatePath("/", "layout");
-    redirect("/clinic");
+    redirect(await homeFrom());
   });
 }
 export async function codeAgain(_: State, _f: FormData): Promise<State> {
@@ -126,6 +126,6 @@ export async function chooseNew(_: State, f: FormData): Promise<State> {
     if (text(f, "password") !== text(f, "again")) throw new Refused("دو رمز یکی نیستند.");
     const p = await newPassword(pool(), step.token, text(f, "password"));
     await setDevice(p.device); await open(p.session); await endStep();
-    redirect("/clinic");
+    redirect(await homeFrom());
   });
 }

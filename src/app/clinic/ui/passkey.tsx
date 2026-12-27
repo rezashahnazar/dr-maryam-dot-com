@@ -22,8 +22,7 @@ export function PasskeyEnter() {
     setBusy(true); setError("");
     try {
       const response = await startAuthentication({ optionsJSON: await call<PublicKeyCredentialRequestOptionsJSON>({ step: "ask" }) });
-      await call({ step: "enter", response });
-      location.href = "/clinic";
+      location.href = (await call<{ go?: string }>({ step: "enter", response })).go ?? "/clinic";
     } catch (e) { setError(said(e)); setBusy(false); }
   };
   return <><button type="button" className="btn ghost wide" disabled={busy} onClick={go}>ورود با چهره یا اثر انگشت</button>{error && <p className="err" role="alert">{error}</p>}</>;

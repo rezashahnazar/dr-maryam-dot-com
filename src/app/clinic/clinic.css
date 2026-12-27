@@ -978,3 +978,35 @@ html.held{overflow:hidden}
 @media (max-width:900px){.camps a,.ideas li{min-height:58px;padding-inline:15px}.camps a:has(>span+span){flex-wrap:wrap;gap:0 14px}.letter-view{padding:18px 16px}}
 .cl:has(.main .acts.save) .said{bottom:92px}
 @media (max-width:900px){.cl:has(.main .acts.save) .said{bottom:calc(146px + env(safe-area-inset-bottom))}}
+
+/* an agent of one's own */
+.asks-list{display:grid;gap:10px}
+.asks-list li{padding:14px;border-radius:12px;background:var(--fill)}
+.asks-list header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+:is(.asks-list,.understood) dl{display:grid;gap:4px;margin:8px 0 12px}
+:is(.asks-list,.understood) dl>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px}
+:is(.asks-list,.understood) dt{color:var(--soft);font-size:12.5px}
+:is(.asks-list,.understood) dd{font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
+.folds-in{display:grid;gap:2px;margin-top:8px}
+.how{display:grid;gap:4px;padding:2px 0 8px;color:var(--soft);font-size:13px}
+ol.how{counter-reset:how}
+ol.how li{counter-increment:how;padding-inline-start:20px;position:relative}
+ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-start:0;color:var(--ink);font-weight:600}
+.log .via{margin-inline-start:8px;color:var(--ai);font-size:12px}
+.lines li:has(>small+form){grid-template-columns:minmax(0,1fr) auto auto}
+.switch-line small{display:block}
+.consent{margin-top:22px;gap:12px}
+.consent ul{display:grid;gap:1px}
+.consent li,.consent .write{padding:9px 14px;background:var(--card)}
+.consent li:first-child{border-radius:12px 12px 3px 3px}
+.consent li:last-child{border-radius:3px 3px 12px 12px}
+.consent .write{border-radius:12px}
+.door .consent .btn{margin:0}
+/* a sentence, understood */
+.finder .say-it small{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--ai);font-weight:600}
+.finder .say-it b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.understood{margin:0 8px 8px;padding:14px 16px;border-radius:10px}
+.understood h2{display:flex;align-items:center;gap:8px;font-size:14px}
+.understood:not(.ai)>p{margin-bottom:4px}
+.understood .choose{padding:0;max-height:none}
+.understood .choose li{display:block;padding:0;min-height:0}

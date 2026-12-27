@@ -44,6 +44,8 @@ import { HOST } from "@/lib/site";
 import { allow, endInvite, invite, inviteAgain, knownBy, reinvite, roleName, setActive, setAlerts, setOffices, type Role, type Staff } from "@/lib/staff";
 import { addProduct, adjust, receive } from "@/lib/stock";
 import { createRequest, isClock, joinPatient, move, reschedule, visitOf, type Status } from "@/lib/visits";
+import { answerAsk, endAgent, setRecordOpen } from "@/lib/agents";
+import { planFor, runCommand, type Plan } from "@/lib/command";
 import { cookieOptions, DEMO_COOKIE, need, setStep } from "./session";
 
 export type State = { ok?: string; error?: string; go?: string; link?: string; text?: string; id?: string; n?: number; data?: unknown };
@@ -386,6 +388,20 @@ export async function guideNote(n: Note) {
   const s = await need();
   if (!demo()) await noteShown(pool(), s, { ...(n?.welcomed && { welcomed: true as const }), ...(typeof n?.hidden === "boolean" && { hidden: n.hidden }), ...(typeof n?.done === "string" && { done: n.done.slice(0, 40) }) });
 }
+
+/* someone's own agent, and one sentence in the finder */
+export const agentAnswer = act(async (s, f) => {
+  const yes = Boolean(text(f, "yes")), r = await answerAsk(pool(), s, text(f, "id"), yes);
+  if (r.refresh) refreshSite();
+  return said(yes ? `${r.title}: انجام شد.` : "انجام نمی‌شود.");
+});
+export const agentEnd = act(async (s, f) => (await endAgent(pool(), s, text(f, "id")), said("قطع شد.")));
+export const agentRecord = act(async (s, f) => (await setRecordOpen(pool(), s, Boolean(text(f, "on"))), said("ذخیره شد.")));
+export async function commandPlan(words: string, chosen?: string): Promise<Plan> {
+  const s = await need();
+  try { await pace(s); return await planFor(pool(), s, String(words), chosen); } catch (e) { if (e instanceof Refused) return { why: e.message }; console.error("A sentence was not understood", e instanceof Error ? e.message : e); return { why: "انجام نشد. دوباره امتحان کنید." }; }
+}
+export const commandRun = act(async (s, f) => { const r = await runCommand(pool(), s, text(f, "tool"), JSON.parse(text(f, "input", 4000) || "{}")); return said(r.said, r.go ? { go: r.go } : {}); });
 
 /* campaigns */
 export const campaignNew = act(async (s, f) => said("", { go: `/clinic/campaigns?id=${await newCampaign(pool(), s, text(f, "kind"), { office: (nul(text(f, "office")) ?? undefined) as OfficeId | undefined, day: nul(text(f, "day")) ?? undefined, slug: nul(text(f, "slug")) ?? undefined, season: nul(text(f, "season")) ?? undefined })}` }));
