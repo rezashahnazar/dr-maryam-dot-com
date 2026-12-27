@@ -178,7 +178,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     return (
       <Panel title="چه کارهایی بکند" className="slim">
         <div className="ai legend"><AiMark /><p>این نشان و این رنگ یعنی هوش مصنوعی آماده کرده و هنوز کار شما نیست. با ویرایش، ثبت یا امضای شما، رنگ برداشته می‌شود.</p></div>
-        {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> و <bdi dir="ltr">AI_MODEL</bdi> را بگذارید. برای گفتن به‌جای نوشتن، <bdi dir="ltr">AI_VOICE_MODEL</bdi> هم لازم است. همه‌چیز بدون آن هم کار می‌کند.</p>}
+        {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> را بگذارید. همه‌چیز بدون آن هم کار می‌کند.</p>}
         <Act action={aiSwitches} className="stack switches" stay>
           {(Object.keys(features) as Feature[]).map((f) => { const u = use.filter((x) => kindsOf[f].includes(x.kind)), n = u.reduce((a, x) => a + x.n, 0), k = u.reduce((a, x) => a + x.kept, 0); return <label key={f} className="switch"><input type="checkbox" name="on" value={f} defaultChecked={!off.includes(f)} /><span><b>{features[f]}</b><small>{why[f]}</small>{n > 0 && <small>۳۰ روز گذشته: {faDigits(n)} بار{k > 0 && `، ${faDigits(k)} بار پذیرفته شد`}</small>}</span></label>; })}
           <button className="btn" type="submit">ذخیره</button>
@@ -203,7 +203,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </Panel>
         <div className="col">
           <Panel title="چه کسی ببیند">
-            {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> و <bdi dir="ltr">AI_MODEL</bdi> را بگذارید.</p>}
+            {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> را بگذارید.</p>}
             <Act action={guideStage} className="stack" stay>
               {([["off", "خاموش"], ["staff", "فقط آزمایش در مطب"], ["patients", "بیماران در سایت"]] as const).map(([v, name]) => <label key={v} className="check"><input type="radio" name="stage" value={v} defaultChecked={v === stage} disabled={!aiOn() || (v === "patients" && !t.ready && stage !== "patients")} /><span>{name}</span></label>)}
               <p className="hint">فقط از روی صفحه‌های همین سایت جواب می‌دهد. علامت‌های هشدار همیشه جواب ثابت می‌گیرند و به هوش مصنوعی نمی‌رسند. از {faDigits(TRIAL.of)} پاسخ آخری که علامت زده‌اید، {faDigits(t.good)} تا درست بوده؛ برای باز کردن روی سایت {faDigits(TRIAL.right)} تا لازم است.</p>
@@ -284,7 +284,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     const rows: [string, boolean, string][] = [
       ["پرونده‌ی پزشکی", clinicalOn(), "یادداشت، درمان، عکس و صفحه‌ی بیمار. پس از موافقت کتبی میزبان، با CLINICAL_RECORDS=on روشن می‌شود."],
       ["محل نگهداری عکس", store, isHub() ? "پایگاه داده‌ی همین رایانه. هر عکس با کلید همان بیمار رمز می‌شود." : "فضای خصوصی Blob. هر عکس پیش از ذخیره با کلید همان بیمار رمز می‌شود."],
-      ["پیش‌نویس و پاسخ هوشمند", aiOn(), "با OPENROUTER_API_KEY و AI_MODEL روشن می‌شود. نام و شماره پیش از ارسال حذف می‌شود."],
+      ["پیش‌نویس و پاسخ هوشمند", aiOn(), "با OPENROUTER_API_KEY روشن می‌شود. نام و شماره پیش از ارسال حذف می‌شود."],
       ["ایمیل", mailOn(), "با RESEND_API_KEY و MAIL_FROM. نشانی‌ها در بخش «ایمیل» نوشته می‌شود."],
     ];
     const n = (await many<{ k: string; n: number }>(db, "select 'بیمار' as k, count(*)::int as n from clinic.patients union all select 'ویزیت', count(*)::int from clinic.visits where status = 'done'"));

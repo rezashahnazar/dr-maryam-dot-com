@@ -325,7 +325,7 @@ describe("clinic", () => {
   });
 
   describe("drafts", () => {
-    let server: Server, reply = "", asked: { provider?: object; messages: { content: string }[] };
+    let server: Server, reply = "", asked: { provider?: object; reasoning?: object; max_tokens?: number; messages: { content: string }[] };
     beforeAll(async () => {
       server = createServer((req, res) => {
         let b = "";
@@ -348,6 +348,9 @@ describe("clinic", () => {
         const b = await brief(db, doctor, patient);
         expect(b.lines.map((l) => [l.text, l.ref])).toEqual([["یک خط از پرونده.", "t1"]]);
         expect(asked.provider).toEqual({ data_collection: "deny", zdr: true });
+        // A model that thinks first must have room left for its answer.
+        expect(asked.reasoning).toEqual({ effort: "low", exclude: true });
+        expect(asked.max_tokens).toBeGreaterThan(4000);
         expect(asked.messages[1]!.content).not.toContain("بیمار یک");
         // The same record is not sent twice.
         asked = undefined as never;

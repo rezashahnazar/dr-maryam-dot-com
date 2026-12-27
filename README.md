@@ -114,8 +114,8 @@ answers were right, and has to be earned again when the model changes.
 
 ### AI-assisted journeys
 
-Off unless `OPENROUTER_API_KEY` and `AI_MODEL` are set (`src/lib/ai.ts`). Speaking instead of typing also needs
-`AI_VOICE_MODEL`, a speech-to-text model on OpenRouter. The doctor has a switch for each part in **Settings → AI**, and
+Off unless `OPENROUTER_API_KEY` is set (`src/lib/ai.ts`). The models are named in `src/lib/model.ts`, chosen because their
+providers keep nothing at all; `AI_MODEL` and `AI_VOICE_MODEL` can name others. The doctor has a switch for each part in **Settings → AI**, and
 every screen works the same without it.
 
 | Step | What is prepared | What holds it back |

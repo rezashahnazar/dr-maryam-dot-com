@@ -1,3 +1,4 @@
+import { heardTerms } from "@/lib/ai";
 import { pool } from "@/lib/db";
 import { transcribe, voiceOn } from "@/lib/model";
 import { allow } from "@/lib/staff";
@@ -13,6 +14,6 @@ export async function POST(req: Request) {
   if (!(await allow(pool(), `voice:${s.id}`, 40, 60))) return no("کمی بعد دوباره امتحان کنید.", 429);
   const sound = Buffer.from(await req.arrayBuffer());
   if (sound.length < 2000 || sound.length > MAX || sound.toString("latin1", 0, 4) !== "RIFF") return no("صدا خوانده نشد. کوتاه‌تر بگویید.");
-  const text = await transcribe(sound);
+  const text = await transcribe(sound, heardTerms);
   return text ? Response.json({ text }, { headers: { "Cache-Control": "no-store" } }) : no("صدا به متن تبدیل نشد. دوباره بگویید یا بنویسید.");
 }

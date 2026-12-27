@@ -111,6 +111,8 @@ export async function brief(db: Db, s: Staff, patient: string) {
 /* 2. during it: what she said becomes the note, the treatment and the dates, for her to check and save */
 export type Filled = { id: string; said: string; note: string; item: string | null; name: string | null; amount: number | null; areas: { area: string; amount: number | null }[]; review: number | null; repeat: number | null; warning: string | null; missed: string[] };
 const items = priceGroups.flatMap((g) => g.items);
+/** Names a speech model should expect here. */
+export const heardTerms = [...new Set([...areas, ...items.map((i) => i.name.split(/،| یا | با |\(/)[0]!.trim()), "بوتاکس", "فیلر", "هیالاز", "مزوتراپی", "پی‌آر‌پی", "لیدوکائین", "ایزوترتینوئین", "رواکوتان", "کبودی", "اریتم", "پاپول", "آکنه", "ملاسما", "روزاسه", "کانولا", "سی‌سی", "واحد"])].filter((x) => x.length < 40);
 const VISIT = `${HOUSE}
 The doctor has just seen a patient and says what happened. Put her words in order. Reply with one JSON object and nothing else:
 {"note":"...","item":"<id or null>","amount":<number or null>,"areas":[{"area":"<from the list>","amount":<number or null>}],"review":<days or null>,"repeat":<days or null>,"warning":"<an allergy, pregnancy or medicine she mentioned, or null>"}
