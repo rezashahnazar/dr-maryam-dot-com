@@ -8,11 +8,12 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/licensed-font.mjs && tsx src/lib/migrate.ts --if-configured && tsx scripts/ai-test.ts --if-asked && next build",
+    "build": "node scripts/licensed-font.mjs && tsx src/lib/migrate.ts --if-configured && tsx scripts/ai-test.ts --if-asked && tsx scripts/mail-test.ts --if-asked && next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "ai:test": "tsx scripts/ai-test.ts",
+    "mail:test": "tsx scripts/mail-test.ts",
     "db:migrate": "tsx src/lib/migrate.ts"
   },
   "dependencies": {
