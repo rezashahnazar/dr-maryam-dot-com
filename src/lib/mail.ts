@@ -73,7 +73,7 @@ export async function digest(q: Q, day = today()) {
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export function html(subject: string, body: string) {
   const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, (_, words: string | undefined, u: string) => `<a href="${u}" style="color:#651d32">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`).split("\n\n").map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`).join("");
-  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body style="margin:0;background:#fbf8f6"><div style="max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p style="margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid #e8dcd9;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;
+  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body style="margin:0;background:#fffdfc"><div style="max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p style="margin:0 0 24px;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;
 }
 const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 export function calendarFile(v: V) {
