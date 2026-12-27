@@ -49,15 +49,16 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     else if (asked.length) add("q", "now", `${n(asked.length)} سؤال از صفحه‌ی بیماران`, asked.slice(0, 3).map((x) => x.name).join("، "), "/clinic/messages");
   }
 
+  // Her own agent stands still until she answers.
+  const own = await one<{ k: number; agent: string }>(q, "select count(*)::int as k, min(a.name) as agent from clinic.agent_asks x join clinic.agents a on a.id = x.agent_id where x.staff_id = $1 and x.state = 'waiting' and x.at > now() - interval '24 hours'", [s.id]);
+  if (own?.k) add("own", "now", own.k === 1 ? `${own.agent} منتظر تأیید شماست` : `${n(own.k)} کار منتظر تأیید شماست`, "از دستیار هوشمند خودتان", "/clinic/settings?view=agents");
+
   // Something said in an old note, brought back on the day its patient comes.
   if (clinicalOn() && s.role === "doctor") for (const l of (await looseOn(q, now, mine)).slice(0, 4)) add(`l${l.id}`, "now", `${l.name}${l.clock ? `، ساعت ${faDigits(l.clock)}` : ""}: «${faDigits(l.quote)}»`, `از یادداشت ${near(today(l.at), now)}. ${l.why}`, `/clinic/patients/${l.patient_id}`, true);
   if (clinicalOn() && s.role !== "admin") {
     const quiet = await unanswered(q, mine, now);
     if (quiet.length) add("how", "soon", `${n(quiet.length)} احوال‌پرسی تلفنی`, quiet.slice(0, 3).map((x) => x.name).join("، "), "/clinic/returns");
   }
-
-  const own = await one<{ k: number; agent: string }>(q, "select count(*)::int as k, min(a.name) as agent from clinic.agent_asks x join clinic.agents a on a.id = x.agent_id where x.staff_id = $1 and x.state = 'waiting' and x.at > now() - interval '24 hours'", [s.id]);
-  if (own?.k) add("own", "now", own.k === 1 ? `${own.agent} منتظر تأیید شماست` : `${n(own.k)} کار منتظر تأیید شماست`, "از دستیار هوشمند خودتان", "/clinic/settings?view=agents");
 
   const [fresh, msgs, due, unclosed, stock, dates, left] = await Promise.all([
     waiting(q, s),
