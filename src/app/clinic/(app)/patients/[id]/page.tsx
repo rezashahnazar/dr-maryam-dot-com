@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { offices } from "@/content/practice";
 import { priceGroups } from "@/content/price-list";
+import { treatments as treatmentList } from "@/content/treatments";
 import { hasReason, mayOpen, sees } from "@/lib/access";
 import { aiOn } from "@/lib/ai";
 import { placeToday } from "@/lib/attention";
@@ -10,7 +11,7 @@ import { faDigits, longDay, near, persianParts, shortDay, today, when } from "@/
 import { isId, pool } from "@/lib/db";
 import { clinicalOn } from "@/lib/mode";
 import { ledger, methods, owedBy, type Method } from "@/lib/money";
-import { checkinsOf, passOf, signs } from "@/lib/passes";
+import { checkinsOf, intakeOf, intakeQuestions, passOf, signs } from "@/lib/passes";
 import { consentName, consentsOf, notesOf, patientOf, warningsOf, type ConsentKind, type Note } from "@/lib/patients";
 import { angles, photosOf, type Photo } from "@/lib/photos";
 import { currentPrices, itemName } from "@/lib/pricebook";
@@ -24,6 +25,7 @@ import { Act, Sheet, Toman } from "../../../ui/client";
 import { Brief, DraftInto } from "../../../ui/draft";
 import { BookForm, Clock, Empty, Hidden, Money, money, Panel, Phone, Top } from "../../../ui/parts";
 import { Compare, Look, PhotoAdd, type Shot } from "../../../ui/photos";
+import { PairMaker } from "../../../ui/gallery";
 import { TreatmentForm } from "../../../ui/treatment";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -77,9 +79,9 @@ export default async function PatientPage({ params, searchParams }: Props) {
   await logOpen(db, s.id, id);
 
   const doctor = s.role === "doctor", record = sees.record(s), done = sees.treatments(s), now = today(), here = placeToday(s, now);
-  const [visits, notes, treatments, photos, consents, warnings, returns, lines, owed, pass, checkins] = await Promise.all([
+  const [visits, notes, treatments, photos, consents, warnings, returns, lines, owed, pass, checkins, intake] = await Promise.all([
     visitsOf(db, s, id), record ? notesOf(db, id) : [], done ? treatmentsOf(db, id) : [], record ? photosOf(db, id) : [], done ? consentsOf(db, id) : [], done ? warningsOf(db, id) : [],
-    returnsOf(db, id), ledger(db, id, s.offices), owedBy(db, id), done ? passOf(db, id) : undefined, done ? checkinsOf(db, id) : [],
+    returnsOf(db, id), ledger(db, id, s.offices), owedBy(db, id), done ? passOf(db, id) : undefined, done ? checkinsOf(db, id) : [], done ? intakeOf(db, id) : undefined,
   ]);
   const visit = visits.find((v) => v.id === q.visit) ?? visits.find((v) => v.status === "arrived") ?? null;
   const live = visit && (visit.status === "arrived" || visit.status === "done") ? visit : null;
@@ -134,6 +136,14 @@ export default async function PatientPage({ params, searchParams }: Props) {
         </dl>
       )}
 
+      {intake && (
+        <details className="panel more wide" open={intake.answers.yes.length > 0 || undefined}>
+          <summary>پاسخ‌های پیش از ویزیت، {near(today(intake.at))}</summary>
+          {intake.answers.yes.length ? <ul className="yes">{intake.answers.yes.map((k) => <li key={k}>{intakeQuestions[k as keyof typeof intakeQuestions] ?? k} <b>بله</b></li>)}</ul> : <p className="hint">به همه‌ی سؤال‌ها «خیر» گفته است.</p>}
+          {intake.answers.note && <p>{intake.answers.note}</p>}
+        </details>
+      )}
+
       <div className="two record">
         <div className="col">
           {record && live && (
@@ -150,6 +160,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
           )}
           {done && live && <Panel title="عکس"><PhotoAdd patient={id} visit={live.id} angles={Object.entries(angles)} allowed={given("care") === true} />{record && shots.length > 1 && <details className="more wide"><summary>مقایسه‌ی قبل و بعد</summary><Compare shots={shots} /></details>}</Panel>}
           {!live && record && shots.length > 1 && <Panel title="قبل و بعد"><Compare shots={shots} /></Panel>}
+          {record && given("publication") && shots.length > 1 && <details className="panel more wide"><summary>انتشار قبل و بعد در سایت</summary><PairMaker patient={id} treatments={treatmentList.map((t) => [t.slug, t.name])} photos={shots.map((f) => ({ id: f.id, label: `${f.angleName}، ${f.day}` }))} /></details>}
           <Panel title="سابقه" className="history">
             {timeline.length ? timeline.map(([day, list]) => (
               <section key={day}><h3><time dateTime={day}>{shortDay(day)}</time><small>{near(day)}</small></h3><div>{list.sort((a, b) => a.at - b.at).map((e) => e.node)}</div></section>
@@ -214,6 +225,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
               <Hidden patient={id} />
               <label className="f"><span>نام و نام خانوادگی</span><input name="name" defaultValue={p.name} required minLength={3} maxLength={80} /></label>
               <div className="cols"><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" defaultValue={faDigits(p.mobile)} required /></label><label className="f"><span>سال تولد</span><input name="year" inputMode="numeric" defaultValue={p.birth_year ? faDigits(p.birth_year) : ""} /></label></div>
+              <label className="f"><span>ایمیل (اختیاری)</span><input name="email" type="email" dir="ltr" defaultValue={p.email ?? ""} maxLength={120} /></label>
               <button className="btn ghost" type="submit">ذخیره</button>
             </Act>
             </details>

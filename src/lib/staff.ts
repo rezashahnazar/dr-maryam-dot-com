@@ -2,6 +2,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { officeIds, type OfficeId } from "@/content/practice";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { sameId } from "./ids";
 import { Refused } from "./refused";
 
 export type Role = "doctor" | "assistant" | "admin";
@@ -71,7 +72,7 @@ export async function firstAccount(db: Db, key: string, m: NewMember, password: 
   return transaction(db, async (c) => {
     await c.query("select pg_advisory_xact_lock(4712)");
     if (await anyStaff(c)) throw new Refused("حساب اول قبلاً ساخته شده است.");
-    const { id } = (await one<{ id: string }>(c, "insert into clinic.staff (name, mobile, role, offices, password) values ($1, $2, $3, $4, $5) returning id", [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, hash]))!;
+    const { id } = (await one<{ id: string }>(c, "insert into clinic.staff (name, mobile, role, offices, password, id) values ($1, $2, $3, $4, $5, $6) returning id", [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, hash, sameId("staff", m.mobile)]))!;
     await log(c, id, "staff.first", { detail: { role: m.role } });
     return openSession(c, id);
   });
@@ -87,9 +88,9 @@ export async function invite(db: Db, by: Staff, m: NewMember) {
     if (m.role === "doctor" && by.role !== "doctor" && (await one(c, "select 1 from clinic.staff where role = 'doctor' and password is not null and active"))) throw new Refused("حساب پزشک را فقط پزشک می‌سازد.");
     const old = await one<{ id: string; password: string | null }>(c, "select id, password from clinic.staff where mobile = $1", [m.mobile]);
     if (old?.password) throw new Refused("این شماره قبلاً حساب دارد.");
-    const row = (await one<{ id: string }>(c, `insert into clinic.staff (name, mobile, role, offices, invite_hash, invite_until) values ($1, $2, $3, $4, $5, now() + make_interval(hours => $6))
+    const row = (await one<{ id: string }>(c, `insert into clinic.staff (name, mobile, role, offices, invite_hash, invite_until, id) values ($1, $2, $3, $4, $5, now() + make_interval(hours => $6), $7)
       on conflict (mobile) do update set name = excluded.name, role = excluded.role, offices = excluded.offices, invite_hash = excluded.invite_hash, invite_until = excluded.invite_until, active = true returning id`,
-      [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, sha(token), INVITE_HOURS]))!;
+      [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, sha(token), INVITE_HOURS, sameId("staff", m.mobile)]))!;
     await log(c, by.id, "staff.invite", { detail: { who: m.name, role: m.role } });
     return { id: row.id, token };
   });

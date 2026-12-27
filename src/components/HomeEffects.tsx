@@ -18,6 +18,13 @@ export function HomeEffects() {
 
   useEffect(() => {
     document.querySelector(`.week li[data-day="${weekdayOf(today())}"]`)?.classList.add("today");
+    // The strip shows the usual week. A holiday in the coming seven days is marked on it.
+    const quiet = setTimeout(() => void fetch("/api/times").then((r) => r.json()).then(({ closed }: { closed: { day: string; office: string | null }[] }) => {
+      for (const c of closed) {
+        const li = document.querySelector<HTMLElement>(`.week li[data-day="${weekdayOf(c.day)}"][data-office]`), b = li?.querySelector("b");
+        if (li && b && (!c.office || c.office === li.dataset.office)) { li.classList.add("shut"); b.textContent = "تعطیل"; }
+      }
+    }).catch(() => {}), 1200);
 
     const img = document.querySelector<HTMLImageElement>(".hero .photo img")!;
     const host = img.closest<HTMLElement>(".hero")!;
@@ -26,6 +33,7 @@ export function HomeEffects() {
     const seen = new IntersectionObserver(([e]) => hero?.see(e!.isIntersecting));
     seen.observe(host);
     return () => {
+      clearTimeout(quiet);
       seen.disconnect();
       hero?.destroy();
       water.current = null;

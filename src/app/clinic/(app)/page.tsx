@@ -1,9 +1,10 @@
 import { offices } from "@/content/practice";
 import { sees } from "@/lib/access";
-import { attention, placeToday, SHOWN } from "@/lib/attention";
+import { attention, placeNow, placeToday, SHOWN } from "@/lib/attention";
 import { clockNow, faDigits, longDay, nextOpen, today } from "@/lib/days";
 import { pool } from "@/lib/db";
 import { clinicalOn } from "@/lib/mode";
+import { closedOn, closuresFrom, openDaysOf } from "@/lib/schedule";
 import { clashes, dayVisits, sameNumber, type Visit } from "@/lib/visits";
 import { need } from "../session";
 import { Sheet } from "../ui/client";
@@ -28,8 +29,8 @@ function Ribbon({ list, now }: { list: Visit[]; now: string | null }) {
 }
 
 export default async function Today() {
-  const s = await need(), db = pool(), day = today(), here = placeToday(s, day);
-  const mine = s.offices, next = here ? null : mine.map((o) => [nextOpen(o), o] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1))[0]!;
+  const s = await need(), db = pool(), day = today(), usual = placeToday(s, day), here = await placeNow(db, s, day), closed = await closuresFrom(db, day);
+  const mine = s.offices, next = here ? null : mine.map((o) => [openDaysOf(o, closed, day, 1)[0] ?? nextOpen(o), o] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1))[0]!;
   const shown = next ? next[0] : day;
   const [list, needs] = await Promise.all([dayVisits(db, s, shown), attention(db, s, day)]);
   const clash = clashes(list), record = sees.record(s);
@@ -38,7 +39,7 @@ export default async function Today() {
 
   return (
     <>
-      <Top title={longDay(day)} sub={here ? `مطب ${offices[here].name}${list.length ? `، ${faDigits(left)} نفر در راه${inside ? `، ${faDigits(inside)} نفر در مطب` : ""}` : ""}` : `امروز مطبی باز نیست. نوبت‌های ${longDay(shown)}، ${offices[next![1]].name}:`}>
+      <Top title={longDay(day)} sub={here ? `مطب ${offices[here].name}${list.length ? `، ${faDigits(left)} نفر در راه${inside ? `، ${faDigits(inside)} نفر در مطب` : ""}` : ""}` : `${usual && !here ? `امروز تعطیل است: ${closedOn(closed, usual, day)?.label ?? ""}. ` : "امروز مطبی باز نیست. "}نوبت‌های ${longDay(shown)}، ${offices[next![1]].name}:`}>
         <Sheet label="نوبت تازه" title="نوبت تازه" className="btn"><BookForm offices={mine} office={here ?? next?.[1]} /></Sheet>
         {here && <Sheet label="بدون نوبت آمد" title="بیمار بدون نوبت"><BookForm offices={[here]} office={here} walkin={clockNow()} /></Sheet>}
       </Top>

@@ -1,0 +1,19 @@
+# Phones and computers in the office open https://clinic.local. The address is signed by this computer itself,
+# so each device has to trust its certificate once (see README).
+{$CLINIC_HOST} {
+	tls internal
+	encode gzip
+	reverse_proxy app:3000
+}
+http://{$CLINIC_HOST} {
+	# The certificate each device installs, and nothing else.
+	handle /certificate.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		redir https://{host}{uri}
+	}
+}

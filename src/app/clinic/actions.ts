@@ -3,23 +3,31 @@
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { isOfficeId, officeIds, type OfficeId } from "@/content/practice";
+import { after } from "next/server";
+import { isOfficeId, officeIds, offices, type OfficeId } from "@/content/practice";
 import { giveReason } from "@/lib/access";
 import { draft, kept, type Draft } from "@/lib/ai";
 import { addReturn, closeReturn, recordTreatment, voidTreatment, type Area, type Point } from "@/lib/care";
 import { addDays, fromPersian, latinDigits, today } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
-import { normalMobile, readAmount, readToman, tidyName, validName } from "@/lib/input";
+import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
+import { flush, mailOn, type Notify } from "@/lib/mail";
+import { withdraw } from "@/lib/gallery";
+import { askGuide, mark, setStage } from "@/lib/guide";
+import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
+import { syncNow } from "@/lib/hub-run";
+import { connect } from "@/lib/inbound";
+import { addClosure, endClosure, saveHours } from "@/lib/schedule";
 import { demo } from "@/lib/mode";
 import { addCharge, addExpense, addObligation, addPayment, closeDay, dropObligation, settle, voidLine } from "@/lib/money";
 import { endPass, makePass, markSeen } from "@/lib/passes";
 import { addNote, addPatient, editPatient, readDetails, setConsent, voidNote } from "@/lib/patients";
 import { removePhoto } from "@/lib/photos";
-import { forgetPrices, savePrices } from "@/lib/pricebook";
+import { savePrices } from "@/lib/pricebook";
 import { priceGroups } from "@/content/price-list";
 import { Refused } from "@/lib/refused";
-import { forgetBooking, HOST } from "@/lib/site";
+import { HOST } from "@/lib/site";
 import { allow, firstAccount, HOURS, invite, join, reinvite, setActive, signIn, signOut, visitorKey, type Role, type Staff } from "@/lib/staff";
 import { addProduct, adjust, receive } from "@/lib/stock";
 import { createRequest, isClock, joinPatient, move, reschedule, visitOf, type Status } from "@/lib/visits";
@@ -42,6 +50,8 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
     try {
       const out = await work(s, f);
       revalidatePath("/clinic", "layout");
+      // Letters this change made go out after the answer, so nobody waits for them.
+      if (mailOn()) after(() => flush(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
       return out;
     } catch (e) {
       if (e instanceof Refused) return { error: e.message, n: ++turn };
@@ -52,7 +62,6 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
 }
 async function open(session: string) {
   (await cookies()).set(COOKIE, session, { ...cookieOptions, maxAge: HOURS * 3600 });
-  forgetBooking();
 }
 
 /* the door */
@@ -125,8 +134,9 @@ export const book = act(async (s, f) => {
   if (!validName(name)) throw new Refused("نام و نام خانوادگی را کامل بنویسید.");
   if (!mobile) throw new Refused("شماره‌ی موبایل درست نیست.");
   if (!isClock(clock)) throw new Refused("ساعت را وارد کنید.");
-  const patient = nul(text(f, "patient"));
-  const made = await createRequest(db, { office: slot[1], day: slot[2]!, name, mobile }, text(f, "walkin") ? "walkin" : "phone", new Date(), { patient, staff: s.id });
+  const patient = nul(text(f, "patient")), email = text(f, "email").trim() ? readEmail(text(f, "email")) : null;
+  if (text(f, "email").trim() && !email) throw new Refused("نشانی ایمیل درست نیست.");
+  const made = await createRequest(db, { office: slot[1], day: slot[2]!, name, mobile, email }, text(f, "walkin") ? "walkin" : "phone", new Date(), { patient, staff: s.id });
   if (!made.ok) throw new Refused("نوبت ثبت نشد.");
   if (made.repeat) throw new Refused("برای این نفر، همین روز نوبت باز هست.");
   await move(db, s, made.id, "confirmed", clock);
@@ -140,10 +150,10 @@ export const book = act(async (s, f) => {
 
 /* the record */
 export const patientNew = act(async (s, f) => {
-  const id = await addPatient(pool(), s, text(f, "office"), readDetails(text(f, "name"), text(f, "mobile"), text(f, "year")));
+  const id = await addPatient(pool(), s, text(f, "office"), readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"), text(f, "email")));
   return said("پرونده باز شد.", { go: `/clinic/patients/${id}` });
 });
-export const patientEdit = act(async (s, f) => (await editPatient(pool(), s, text(f, "patient"), readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"))), said("ذخیره شد.")));
+export const patientEdit = act(async (s, f) => (await editPatient(pool(), s, text(f, "patient"), readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"), text(f, "email"))), said("ذخیره شد.")));
 export const reason = act(async (s, f) => (await giveReason(pool(), s, text(f, "patient"), text(f, "reason")), said("ثبت شد.")));
 export const noteAdd = act(async (s, f) => {
   await addNote(pool(), s, text(f, "patient"), text(f, "kind") === "warning" ? "warning" : "note", text(f, "body", 8000), nul(text(f, "visit")));
@@ -233,9 +243,9 @@ export const stockFix = act(async (s, f) => {
 export const messageNew = act(async (s, f) => (await addMessage(pool(), s, { office: place(f), channel: text(f, "channel"), who: text(f, "who"), body: text(f, "body", 2000), need: text(f, "need") }), said("ثبت شد.")));
 export const messageHand = act(async (s, f) => (await handMessage(pool(), s, text(f, "id"), text(f, "need") === "doctor" ? "doctor" : "assistant"), said("سپرده شد.")));
 export const messageDone = act(async (s, f) => {
-  await closeMessage(pool(), s, text(f, "id"), text(f, "reply", 2000));
+  const sent = await closeMessage(pool(), s, text(f, "id"), text(f, "reply", 2000));
   if (text(f, "draft")) await kept(pool(), s, text(f, "draft"), true);
-  return said("بسته شد.");
+  return said(sent ? "پاسخ فرستاده شد." : "بسته شد.");
 });
 export const linkNew = act(async (s, f) => (await addLink(pool(), s, { slug: text(f, "slug"), title: text(f, "title"), channel: text(f, "channel"), target: text(f, "target") }), said("لینک ساخته شد.")));
 export const linkSet = act(async (_s, f) => (await setLink(pool(), text(f, "id"), text(f, "on") === "yes"), said("ذخیره شد.")));
@@ -254,7 +264,7 @@ export const staffInvite = act(async (s, f) => {
   return said("این لینک را فقط برای خودش بفرستید. دو روز اعتبار دارد و یک بار باز می‌شود.", { link: `${await host()}/clinic/join/${t}` });
 });
 export const staffAgain = act(async (s, f) => said("لینک تازه ساخته شد. دو روز اعتبار دارد.", { link: `${await host()}/clinic/join/${await reinvite(pool(), s, text(f, "id"))}` }));
-export const staffActive = act(async (s, f) => (await setActive(pool(), s, text(f, "id"), text(f, "on") === "yes"), said("ذخیره شد.")));
+export const staffActive = act(async (s, f) => (await setActive(pool(), s, text(f, "id"), text(f, "on") === "yes"), refreshSite(), said("ذخیره شد.")));
 export const pricesSave = act(async (s, f) => {
   const next: Record<string, [number | null, number | null]> = {};
   for (const { id, name } of priceGroups.flatMap((g) => g.items)) {
@@ -269,7 +279,6 @@ export const pricesSave = act(async (s, f) => {
   }
   if (!Object.keys(next).length) throw new Refused("فهرست خالی است.");
   const changed = await savePrices(pool(), s, next);
-  forgetPrices();
   if (!demo()) revalidatePath("/", "layout");
   return said(changed ? "قیمت‌ها ذخیره شد و در سایت هم عوض می‌شود." : "قیمت‌ها با تاریخ امروز تأیید شد.");
 });
@@ -279,3 +288,57 @@ export const visitMinutes = act(async (s, f) => {
   await pool().query("update clinic.visits set minutes = $2 where id = $1", [v.id, n]);
   return said("ذخیره شد.");
 });
+
+/* hours, holidays, email */
+const refreshSite = () => { if (!demo()) revalidatePath("/", "layout"); };
+export const hoursSave = act(async (s, f) => {
+  const next = officeIds.flatMap((office) => offices[office].days.map((weekday) => ({ office, weekday, opens: clockOf(f, `${office}.${weekday}.opens`), closes: clockOf(f, `${office}.${weekday}.closes`) })));
+  await saveHours(pool(), s, next, { minutes: count(text(f, "minutes")) ?? 0, hoursBefore: Number(latinDigits(text(f, "hoursBefore")) || "0") });
+  refreshSite();
+  return said(next.some((h) => h.opens) ? "ساعت‌ها ذخیره شد. سایت همین وقت‌ها را نشان می‌دهد." : "ذخیره شد. سایت فقط روز را می‌پرسد.");
+});
+export const closureAdd = act(async (s, f) => {
+  const n = await addClosure(pool(), s, { office: place(f), first: fromPersian(text(f, "first")), last: text(f, "last").trim() ? fromPersian(text(f, "last")) ?? "" : null, label: text(f, "label") });
+  refreshSite();
+  return said(n ? `تعطیلی ثبت شد. ${n.toLocaleString("fa-IR")} نفر در این روزها نوبت دارند و باید خبر شوند.` : "تعطیلی ثبت شد.");
+});
+export const closureEnd = act(async (s, f) => { await endClosure(pool(), s, text(f, "id")); refreshSite(); return said("تعطیلی برداشته شد."); });
+export const notifySave = act(async (s, f) => {
+  if (s.role === "assistant") throw new Refused("این کار با پزشک است.");
+  const out: Notify = {};
+  for (const k of [...officeIds, "doctor"] as const) {
+    const raw = text(f, k).trim();
+    if (!raw) continue;
+    const e = readEmail(raw);
+    if (!e) throw new Refused("یکی از نشانی‌ها درست نیست.");
+    out[k] = e;
+  }
+  await pool().query("insert into clinic.settings (key, value) values ('notify', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(out)]);
+  if (text(f, "test") && mailOn()) {
+    for (const to of new Set(Object.values(out))) await pool().query("insert into clinic.outbox (kind, email, subject, body) values ('office', $1, 'ایمیل آزمایشی برنامه‌ی مطب', 'اگر این را می‌خوانید، خبرهای مطب به این نشانی می‌رسد.')", [to]);
+    const r = await flush(pool());
+    if (r.failed) throw new Refused("ذخیره شد، ولی ایمیل آزمایشی فرستاده نشد. دلیلش پایین همین صفحه هست.");
+    return said("ذخیره شد و ایمیل آزمایشی فرستاده شد.");
+  }
+  return said("ذخیره شد.");
+});
+
+/* before and after, the guide, messengers, the office computer */
+export const pairDrop = act(async (s, f) => { await withdraw(pool(), s, text(f, "id")); revalidatePath("/", "layout"); return said("از سایت برداشته و پاک شد."); });
+export const guideStage = act(async (s, f) => { await setStage(pool(), s, text(f, "stage")); refreshSite(); return said("ذخیره شد."); });
+export const guideAsk = act(async (s, f) => {
+  if (!(await allow(pool(), `guide:${s.id}`, 60, 60))) throw new Refused("کمی بعد دوباره امتحان کنید.");
+  const a = await askGuide(pool(), "staff", text(f, "question", 400));
+  return said("", { text: a.text, id: a.id, ...(a.page ? { go: a.page.title } : {}) });
+});
+export const guideMark = act(async (s, f) => (await mark(pool(), s, text(f, "id"), text(f, "good") === "yes"), said("ثبت شد.")));
+export const channelConnect = act(async (s, f) => (await connect(pool(), s, text(f, "channel")), said("وصل شد. یک پیام آزمایشی بفرستید.")));
+export const hubNew = act(async (s, f) => said("کلید ساخته شد. فقط همین یک بار نشان داده می‌شود.", { link: await makeHub(pool(), s, text(f, "office")) }));
+export const hubEnd = act(async (s, f) => (await endHub(pool(), s, text(f, "id")), said("دسترسی آن رایانه بسته شد.")));
+export const hubSync = act(async () => {
+  if (!isHub()) throw new Refused("این کار در رایانه‌ی مطب انجام می‌شود.");
+  const st = await syncNow();
+  if (st.problem) throw new Refused(st.problem);
+  return said("هماهنگ شد.");
+});
+export const conflictOk = act(async (_s, f) => (await conflictSeen(pool(), text(f, "id")), said("ثبت شد.")));

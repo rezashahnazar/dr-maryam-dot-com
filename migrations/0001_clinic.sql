@@ -4,6 +4,10 @@
 
 create function clinic.keep() returns trigger language plpgsql as $$
 begin
+  -- A row arriving from the other copy of the clinic was already checked where it was written.
+  if current_setting('clinic.sync', true) = 'on' then
+    return new;
+  end if;
   if tg_op = 'DELETE' then
     raise exception 'rows of % are never deleted', tg_table_name;
   end if;
@@ -37,8 +41,8 @@ create table clinic.sessions (
 create table clinic.attempts (key text not null, at timestamptz not null default now());
 create index attempts_by_key on clinic.attempts (key, at);
 create table clinic.audit (
-  id bigint generated always as identity primary key,
-  at timestamptz not null default now(),
+  id uuid primary key default gen_random_uuid(),
+  at timestamptz not null default clock_timestamp(),
   staff_id uuid references clinic.staff (id),
   action text not null,
   patient_id uuid,
@@ -100,14 +104,14 @@ create unique index visits_one_open on clinic.visits (mobile, name, office, day)
 create index visits_by_day on clinic.visits (day, office, clock);
 create index visits_by_patient on clinic.visits (patient_id, day desc);
 create table clinic.visit_events (
-  id bigint generated always as identity primary key,
+  id uuid primary key default gen_random_uuid(),
   visit_id uuid not null references clinic.visits (id) on delete cascade,
-  at timestamptz not null default now(),
+  at timestamptz not null default clock_timestamp(),
   staff_id uuid references clinic.staff (id),
   status text not null,
   clock text
 );
-create index visit_events_by_visit on clinic.visit_events (visit_id, id);
+create index visit_events_by_visit on clinic.visit_events (visit_id, at);
 
 -- The clinical record
 create table clinic.notes (
@@ -125,14 +129,14 @@ create trigger notes_keep before update or delete on clinic.notes for each row e
 
 -- The latest row of a kind is the answer in force.
 create table clinic.consents (
-  id bigint generated always as identity primary key,
+  id uuid primary key default gen_random_uuid(),
   patient_id uuid not null references clinic.patients (id),
   kind text not null check (kind in ('care', 'teaching', 'publication')),
   given boolean not null,
   staff_id uuid references clinic.staff (id),
-  at timestamptz not null default now()
+  at timestamptz not null default clock_timestamp()
 );
-create index consents_by_patient on clinic.consents (patient_id, kind, id desc);
+create index consents_by_patient on clinic.consents (patient_id, kind, at desc);
 
 -- A photo is encrypted with its patient's own key before it is stored, so neither half is enough alone.
 create table clinic.photo_keys (patient_id uuid primary key references clinic.patients (id), key bytea not null);
@@ -147,8 +151,8 @@ create table clinic.photos (
   bytes bytea,
   staff_id uuid references clinic.staff (id),
   at timestamptz not null default now(),
-  removed_at timestamptz,
-  check (path is not null or bytes is not null or removed_at is not null)
+  -- A photo without path and bytes is still on its way from the other copy of the clinic.
+  removed_at timestamptz
 );
 create index photos_by_patient on clinic.photos (patient_id, at desc);
 

@@ -3,14 +3,17 @@ import type { OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
 import { today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
+import { sameId } from "./ids";
+import { isDirect, sendTo, type Direct } from "./inbound";
+import { clinicalOn } from "./mode";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
 export const channels = { instagram: "اینستاگرام", telegram: "تلگرام", bale: "بله", whatsapp: "واتساپ", phone: "تلفن", page: "صفحه‌ی بیمار" } as const;
 export type Channel = keyof typeof channels;
-export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null };
+export type Message = { id: string; office: OfficeId | null; channel: Channel; who: string; body: string; need: "assistant" | "doctor"; patient_id: string | null; status: "open" | "done"; reply: string | null; thread: string | null; delivered_at: Date | null; created_at: Date; by: string | null; closed_at: Date | null; closer: string | null };
 
-const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.created_at, s.name as by, m.closed_at, z.name as closer";
+const cols = "m.id, m.office, m.channel, m.who, m.body, m.need, m.patient_id, m.status, m.reply, m.thread, m.delivered_at, m.created_at, s.name as by, m.closed_at, z.name as closer";
 const from = "from clinic.messages m left join clinic.staff s on s.id = m.created_by left join clinic.staff z on z.id = m.closed_by";
 export const messages = (q: Q, s: Staff, status: "open" | "done") =>
   many<Message>(q, `select ${cols} ${from} where m.status = $1 and (m.office is null or m.office = any($2)) order by ${status === "open" ? "m.created_at" : "m.closed_at desc"} limit 200`, [status, s.offices]);
@@ -20,12 +23,30 @@ export async function addMessage(db: Db, s: Staff, m: { office: string | null; c
   await db.query("insert into clinic.messages (office, channel, who, body, need, created_by) values ($1, $2, $3, $4, $5, $6)", [m.office, m.channel, m.who.trim().slice(0, 80), m.body.trim().slice(0, 2000), m.need === "doctor" ? "doctor" : "assistant", s.id]);
 }
 export async function handMessage(db: Db, s: Staff, id: string, to: "assistant" | "doctor") {
-  const row = isId(id) ? await one(db, "update clinic.messages set need = $2 where id = $1 and status = 'open' and (office is null or office = any($3)) returning id", [id, to, s.offices]) : undefined;
+  const row = isId(id) ? await one(db, "update clinic.messages m set need = $2 from clinic.messages x where x.id = $1 and x.status = 'open' and (x.office is null or x.office = any($3)) and m.status = 'open' and (m.id = x.id or (m.thread = x.thread and m.channel = x.channel)) returning m.id", [id, to, s.offices]) : undefined;
   if (!row) throw new Refused("این پیام بسته شده است.");
 }
+/** Closes a message, and everything else that person wrote before the answer. A reply goes out by itself where the channel is connected. */
 export async function closeMessage(db: Db, s: Staff, id: string, reply: string) {
-  const row = isId(id) ? await one(db, "update clinic.messages set status = 'done', reply = $2, closed_by = $3, closed_at = now() where id = $1 and status = 'open' and (office is null or office = any($4)) and (need = 'assistant' or $5) returning id", [id, reply.trim().slice(0, 2000) || null, s.id, s.offices, s.role === "doctor"]) : undefined;
-  if (!row) throw new Refused("این پیام با پزشک است، یا قبلاً بسته شده.");
+  const text = reply.trim().slice(0, 2000);
+  const m = isId(id) ? await one<{ channel: Channel; thread: string | null }>(db, "select channel, thread from clinic.messages where id = $1 and status = 'open' and (office is null or office = any($2)) and (need = 'assistant' or $3)", [id, s.offices, s.role === "doctor"]) : undefined;
+  if (!m) throw new Refused("این پیام با پزشک است، یا قبلاً بسته شده.");
+  const direct = Boolean(m.thread && isDirect(m.channel) && text);
+  if (direct) {
+    const why = await sendTo(db, m.channel as Direct, m.thread!, text);
+    if (why) throw new Refused(`پاسخ نرسید (${why.slice(0, 120)}). می‌توانید آن را در خود ${channels[m.channel]} بفرستید و اینجا بدون متن ببندید.`);
+  }
+  // Where health records may not be kept, neither may the answer to someone's question.
+  const kept = direct && !clinicalOn() ? "پاسخ فرستاده شد." : text || null;
+  await db.query("update clinic.messages set status = 'done', reply = case when id = $1 then $2 else reply end, delivered_at = case when id = $1 and $5 then now() else delivered_at end, closed_by = $3, closed_at = now() where status = 'open' and (id = $1 or ($4::text is not null and thread = $4 and channel = $6))", [id, kept, s.id, m.thread, direct, m.channel]);
+  return direct;
+}
+export type Talk = Message & { earlier: Message[] };
+/** Several messages from one person are one task: the latest, with the ones before it. */
+export function talks(list: readonly Message[]): Talk[] {
+  const by = new Map<string, Message[]>();
+  for (const m of list) { const k = m.thread ? `${m.channel} ${m.thread}` : m.id; by.set(k, [...(by.get(k) ?? []), m]); }
+  return [...by.values()].map((all) => ({ ...all.at(-1)!, need: all.some((m) => m.need === "doctor") ? "doctor" : "assistant", delivered_at: all.find((m) => m.delivered_at)?.delivered_at ?? null, earlier: all.slice(0, -1) }));
 }
 
 export type Link = { id: string; slug: string; title: string; channel: Exclude<Channel, "phone" | "page"> | "other"; target: string; active: boolean; opens: number; asked: number; came: number; toman: number };
@@ -42,7 +63,7 @@ export async function addLink(db: Db, s: Staff, l: { slug: string; title: string
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug)) throw new Refused("نشانی را با حروف انگلیسی، عدد و خط تیره بنویسید، مثل lip-filler.");
   if (l.title.trim().length < 2 || !["instagram", "telegram", "bale", "whatsapp", "other"].includes(l.channel)) throw new Refused("عنوان را بنویسید.");
   if (!/^\/(?!\/)[a-z0-9/-]*$/.test(l.target)) throw new Refused("صفحه‌ی مقصد درست نیست.");
-  const row = await one(db, "insert into clinic.links (slug, title, channel, target) values ($1, $2, $3, $4) on conflict (slug) do nothing returning id", [slug, l.title.trim().slice(0, 80), l.channel, l.target]);
+  const row = await one(db, "insert into clinic.links (slug, title, channel, target, id) values ($1, $2, $3, $4, $5) on conflict do nothing returning id", [slug, l.title.trim().slice(0, 80), l.channel, l.target, sameId("link", slug)]);
   if (!row) throw new Refused("این نشانی قبلاً ساخته شده است.");
   await log(db, s.id, "link.add", { detail: { slug } });
 }

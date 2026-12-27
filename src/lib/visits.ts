@@ -2,8 +2,11 @@ import { randomInt } from "node:crypto";
 import type { OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
 import { addDays, today } from "./days";
+import { letters, tellCancelled } from "./mail";
+import { bookingRules, isFree } from "./schedule";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import type { NewRequest } from "./input";
+import { openRecord } from "./patients";
 import { Refused } from "./refused";
 import type { Staff } from "./staff";
 
@@ -35,7 +38,7 @@ const columns = `v.id, v.code, v.office, v.day, v.clock, v.minutes, v.name, v.mo
   (coalesce((select sum(toman) from clinic.charges c where c.patient_id = v.patient_id and c.void_at is null), 0) - coalesce((select sum(toman) from clinic.payments m where m.patient_id = v.patient_id and m.void_at is null), 0))::bigint as owed`;
 const from = "from clinic.visits v left join clinic.links l on l.id = v.link_id";
 
-export type Created = { ok: true; id: string; code: string; repeat: boolean } | { ok: false; why: "too_many" };
+export type Created = { ok: true; id: string; code: string; repeat: boolean } | { ok: false; why: "too_many" | "taken" };
 type More = { id?: string; link?: string | null; patient?: string | null; staff?: string | null };
 
 export async function createRequest(db: Db, r: NewRequest, source: Source = "web", now = new Date(), more: More = {}): Promise<Created> {
@@ -50,11 +53,16 @@ export async function createRequest(db: Db, r: NewRequest, source: Source = "web
           const open = await one<{ n: number }>(c, "select count(*)::int as n from clinic.visits where mobile = $1 and status in ('new', 'confirmed') and day >= $2", [r.mobile, today(now)]);
           if (open!.n >= OPEN_LIMIT) return { ok: false, why: "too_many" };
         }
+        if (r.clock) {
+          // Two people reaching for the same time wait for each other, and the second is told.
+          await c.query("select pg_advisory_xact_lock(hashtext($1))", [`${r.office} ${r.day}`]);
+          if (!(await isFree(c, r.office, r.day, r.clock, now))) return { ok: false, why: "taken" };
+        }
         // The same name and number is the same person. Anything less certain is left for the desk to join.
         const patient = more.patient ?? (await one<{ id: string }>(c, "select id from clinic.patients where mobile = $1 and name = $2 order by created_at limit 1", [r.mobile, r.name]))?.id ?? null;
         const link = more.link ? (await one<{ id: string }>(c, "select id from clinic.links where slug = $1", [more.link]))?.id ?? null : null;
         const code = newCode();
-        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link]);
+        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, r.clock ? (await bookingRules(c)).minutes : 20]);
         await c.query("insert into clinic.visit_events (visit_id, staff_id, status) values ($1, $2, 'new')", [made!.id, more.staff ?? null]);
         return { ok: true, id: made!.id, code, repeat: false };
       });
@@ -86,7 +94,7 @@ export async function perDay(q: Q, s: Staff, first: string, days: number) {
 export async function move(db: Db, s: Staff, id: string, to: Status, clock: string | null = null) {
   if (!isId(id)) throw new Refused("نوبت پیدا نشد.");
   return transaction(db, async (c) => {
-    const v = await one<{ status: Status; office: OfficeId; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null }>(c, "select status, office, clock, mobile, name, patient_id, link_id from clinic.visits where id = $1 for update", [id]);
+    const v = await one<{ status: Status; office: OfficeId; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null; email: string | null }>(c, "select status, office, clock, mobile, name, patient_id, link_id, email from clinic.visits where id = $1 for update", [id]);
     if (!v) throw new Refused("نوبت پیدا نشد.");
     mayWorkAt(s, v.office);
     if (v.status === to && to !== "confirmed") return v.patient_id;
@@ -98,7 +106,7 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
       // Someone new, or someone whose number is known under another name: the desk joins those by hand.
       const known = await many<{ id: string; name: string }>(c, "select id, name from clinic.patients where mobile = $1", [v.mobile]);
       patient = known.find((k) => k.name === v.name)?.id ?? null;
-      if (!patient && !known.length) patient = (await one<{ id: string }>(c, "insert into clinic.patients (name, mobile, office, link_id, created_by) values ($1, $2, $3, $4, $5) returning id", [v.name, v.mobile, v.office, v.link_id, s.id]))!.id;
+      if (!patient && !known.length) patient = await openRecord(c, { ...v, link: v.link_id, by: s.id });
     }
     try {
       await c.query("savepoint step");
@@ -110,6 +118,7 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
       throw new Refused("برای این نفر، همین روز نوبت باز دیگری هست.");
     }
     await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, $3, $4)", [id, s.id, to, to === "confirmed" ? at : null]);
+    if (to === "confirmed" || to === "cancelled") await letters(c, id);
     return patient;
   });
 }
@@ -126,17 +135,18 @@ export async function reschedule(db: Db, s: Staff, id: string, day: string, cloc
       throw e.constraint === "visits_one_open" ? new Refused("برای این نفر، همین روز نوبت باز دیگری هست.") : e;
     });
     await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, 'confirmed', $3)", [id, s.id, clock]);
+    await letters(c, id);
   });
 }
 
 /** Joins a visit to a record that already exists, or opens a new one for it. */
 export async function joinPatient(db: Db, s: Staff, id: string, patient: string | "new") {
   return transaction(db, async (c) => {
-    const v = isId(id) ? await one<{ office: OfficeId; name: string; mobile: string; link_id: string | null }>(c, "select office, name, mobile, link_id from clinic.visits where id = $1 for update", [id]) : undefined;
+    const v = isId(id) ? await one<{ office: OfficeId; name: string; mobile: string; link_id: string | null; email: string | null }>(c, "select office, name, mobile, link_id, email from clinic.visits where id = $1 for update", [id]) : undefined;
     if (!v) throw new Refused("نوبت پیدا نشد.");
     mayWorkAt(s, v.office);
     let to: string | undefined = patient;
-    if (patient === "new") to = (await one<{ id: string }>(c, "insert into clinic.patients (name, mobile, office, link_id, created_by) values ($1, $2, $3, $4, $5) returning id", [v.name, v.mobile, v.office, v.link_id, s.id]))!.id;
+    if (patient === "new") to = await openRecord(c, { ...v, link: v.link_id, by: s.id });
     // Only someone with the same number can be meant.
     else to = isId(patient) ? (await one<{ id: string }>(c, "select id from clinic.patients where id = $1 and mobile = $2", [patient, v.mobile]))?.id : undefined;
     if (!to) throw new Refused("پرونده پیدا نشد.");
@@ -153,4 +163,18 @@ export function clashes(list: readonly Visit[]) {
   const sure = list.filter((v) => v.clock && (v.status === "confirmed" || v.status === "arrived"));
   for (const a of sure) for (const b of sure) if (a !== b && mins(a.clock!) < mins(b.clock!) + b.minutes && mins(b.clock!) < mins(a.clock!) + a.minutes) out.add(a.id);
   return out;
+}
+
+/** The visit as its own patient sees it, from the link in their letter. */
+export const ownVisit = (q: Q, id: string) => (isId(id) ? one<{ id: string; office: OfficeId; day: string; clock: string | null; status: Status }>(q, "select id, office, day, clock, status from clinic.visits where id = $1", [id]) : Promise.resolve(undefined));
+export async function giveUp(db: Db, id: string, now = new Date()) {
+  return transaction(db, async (c) => {
+    const v = isId(id) ? await one<{ office: OfficeId; day: string; clock: string | null; status: Status }>(c, "select office, day, clock, status from clinic.visits where id = $1 for update", [id]) : undefined;
+    if (!v || !["new", "confirmed"].includes(v.status) || v.day < today(now)) return false;
+    await c.query("update clinic.visits set status = 'cancelled', updated_at = now() where id = $1", [id]);
+    await c.query("insert into clinic.visit_events (visit_id, status) values ($1, 'cancelled')", [id]);
+    await letters(c, id);
+    await tellCancelled(c, v.office, v.day, v.clock);
+    return true;
+  });
 }

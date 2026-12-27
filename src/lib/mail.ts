@@ -1,0 +1,112 @@
+/**
+ * Email, the only way the clinic writes to anyone by itself. Letters are first written down, then handed to Resend.
+ * A reminder is handed over as soon as the visit is confirmed, so it goes out even if nothing here is running then.
+ * No letter says why someone is coming.
+ */
+import { doctor, offices, type OfficeId } from "@/content/practice";
+import { addDays, faDigits, longDay, shortDay, today } from "./days";
+import { many, one, transaction, type Db, type Q } from "./db";
+import { demo } from "./mode";
+import { ORIGIN } from "./origin";
+
+/** Never from the demo, whose patients are invented, nor from an office computer: the internet copy writes the letters. */
+export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM) && !demo() && process.env.CLINIC_HUB !== "1";
+const API = process.env.RESEND_URL || "https://api.resend.com";
+
+/** A day and hour in Tehran as a moment. Iran keeps one offset all year. */
+export const moment = (day: string, clock: string) => new Date(`${day}T${clock}:00+03:30`);
+const REMIND_AT = "18:00";
+
+type V = { id: string; office: OfficeId; day: string; clock: string | null; minutes: number; name: string; status: string; email: string | null };
+const visitFor = (q: Q, id: string) => one<V>(q, "select v.id, v.office, v.day, v.clock, v.minutes, v.name, v.status, coalesce(v.email, p.email) as email from clinic.visits v left join clinic.patients p on p.id = v.patient_id where v.id = $1", [id]);
+
+const place = (o: OfficeId) => `مطب ${offices[o].name}: ${offices[o].address}\nنقشه: ${offices[o].map}\nتلفن: ${offices[o].phone}`;
+const slot = (v: V) => `${longDay(v.day)}${v.clock ? `، ساعت ${faDigits(v.clock)}` : ""}`;
+const change = (v: V) => `اگر نمی‌توانید بیایید، از اینجا خبر بدهید تا وقت به کس دیگری برسد:\n${ORIGIN}/visit/${v.id}`;
+
+/** Brings a visit's letters in line with the visit. Call inside the transaction that changed it. */
+export async function letters(q: Q, id: string, now = new Date()) {
+  if (!mailOn()) return;
+  const v = await visitFor(q, id);
+  if (!v) return;
+  const told = await one<{ n: number }>(q, "select count(*)::int as n from clinic.outbox where visit_id = $1 and kind = 'confirm' and status in ('waiting', 'handed')", [id]);
+  await q.query("update clinic.outbox set status = 'dropped' where visit_id = $1 and kind in ('confirm', 'remind') and (status = 'waiting' or (status = 'handed' and send_at > $2))", [id, now]);
+  if (!v.email || v.day < today(now)) return;
+  const put = (kind: string, subject: string, body: string, at = now) => q.query("insert into clinic.outbox (kind, visit_id, email, subject, body, send_at) values ($1, $2, $3, $4, $5, $6)", [kind, id, v.email, subject, body, at]);
+  if (v.status === "confirmed") {
+    await put("confirm", told?.n ? `زمان نوبت شما تغییر کرد: ${slot(v)}` : `نوبت شما: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما در مطب ${doctor.name} برای ${slot(v)} ثبت شد.\n\n${place(v.office)}\n\n${change(v)}`);
+    const at = moment(addDays(v.day, -1), REMIND_AT);
+    if (at.getTime() - now.getTime() > 2 * 36e5) await put("remind", `یادآوری نوبت: ${slot(v)}`, `سلام ${v.name}،\n\nفردا، ${slot(v)}، در مطب ${doctor.name} منتظر شما هستیم.\n\n${place(v.office)}\n\n${change(v)}`, at);
+  } else if (v.status === "cancelled" && told?.n) await put("cancel", `نوبت شما لغو شد: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot(v)} لغو شد.\nبرای گرفتن وقت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`);
+}
+
+/* to the people who work here: no names, only that there is something to look at */
+export type Notify = Partial<Record<OfficeId | "doctor", string>>;
+export const notifyTo = async (q: Q): Promise<Notify> => (await one<{ value: Notify }>(q, "select value from clinic.settings where key = 'notify'"))?.value ?? {};
+async function tell(q: Q, who: OfficeId | "doctor", subject: string, body: string, kind = who === "doctor" ? "doctor" : "office") {
+  const to = mailOn() ? (await notifyTo(q))[who] : undefined;
+  if (to) await q.query("insert into clinic.outbox (kind, email, subject, body) values ($1, $2, $3, $4)", [kind, to, subject, `${body}\n\n${ORIGIN}/clinic`]);
+}
+export const tellOffice = (q: Q, office: OfficeId, day: string) => tell(q, office, `درخواست نوبت تازه، مطب ${offices[office].name}`, `یک درخواست نوبت برای ${longDay(day)} ثبت شد.`);
+export const tellCancelled = (q: Q, office: OfficeId, day: string, clock: string | null) => tell(q, office, `یک نوبت لغو شد، مطب ${offices[office].name}`, `بیمار نوبت ${longDay(day)}${clock ? ` ساعت ${faDigits(clock)}` : ""} را لغو کرد. این وقت خالی است.`);
+export const tellDoctor = (q: Q) => tell(q, "doctor", "یک بیمار علامت هشدار ثبت کرد", "برنامه‌ی مطب را باز کنید. به بیمار گفته شده که همین حالا تماس بگیرد.");
+/** Once each morning: how many, never who. */
+export async function digest(q: Q, day = today()) {
+  if (!mailOn() || (await one(q, "select 1 from clinic.outbox where kind = 'digest' and created_at > now() - interval '18 hours' limit 1"))) return;
+  const rows = await many<{ office: OfficeId; today: number; fresh: number; back: number }>(q, `select o.office, (select count(*) from clinic.visits v where v.office = o.office and v.day = $1 and v.status = 'confirmed')::int as today,
+      (select count(*) from clinic.visits v where v.office = o.office and v.status = 'new' and v.day >= $1)::int as fresh,
+      (select count(*) from clinic.returns r where r.office = o.office and r.status = 'open' and r.due <= $1)::int as back from (values ('karaj'), ('tehran')) o(office)`, [day]);
+  const line = (r: (typeof rows)[number]) => `مطب ${offices[r.office].name}: ${faDigits(r.today)} نوبت امروز، ${faDigits(r.fresh)} درخواست منتظر تماس، ${faDigits(r.back)} نفر که باید برگردند.`;
+  const busy = rows.filter((r) => r.today + r.fresh + r.back > 0);
+  if (busy.length) await tell(q, "doctor", `امروز در مطب، ${shortDay(day)}`, busy.map(line).join("\n"), "digest");
+  for (const r of busy) await tell(q, r.office, `امروز در مطب ${offices[r.office].name}، ${shortDay(day)}`, line(r), "digest");
+}
+
+/* handing them over */
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export function html(subject: string, body: string) {
+  const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, (_, words: string | undefined, u: string) => `<a href="${u}" style="color:#651d32">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`).split("\n\n").map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`).join("");
+  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body style="margin:0;background:#fbf8f6"><div style="max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p style="margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid #e8dcd9;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;
+}
+const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
+export function calendarFile(v: V) {
+  const from = moment(v.day, v.clock!), to = new Date(from.getTime() + v.minutes * 60_000);
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//dr-maryam.com//FA", "BEGIN:VEVENT", `UID:${v.id}@dr-maryam.com`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(from)}`, `DTEND:${utc(to)}`, `SUMMARY:نوبت ${doctor.name}`, `LOCATION:${offices[v.office].address.replace(/([,;])/g, "\\$1")}`, `URL:${offices[v.office].map}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+}
+type Letter = { id: string; kind: string; visit_id: string | null; email: string; subject: string; body: string; send_at: Date; tries: number; provider_id: string | null };
+const call = (path: string, init: RequestInit) => fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...init.headers }, signal: AbortSignal.timeout(15_000) });
+
+/** Hands over what is waiting, and takes back reminders for visits that changed. Safe to run at any time, by several at once. */
+export async function flush(db: Db, now = new Date()) {
+  if (!mailOn()) return { sent: 0, failed: 0 };
+  const out = { sent: 0, failed: 0 };
+  for (const l of await many<{ id: string; provider_id: string }>(db, "select id, provider_id from clinic.outbox where status = 'dropped' and provider_id is not null and send_at > $1 limit 50", [now])) {
+    const res = await call(`/emails/${l.provider_id}/cancel`, { method: "POST" }).catch(() => null);
+    if (res?.ok || res?.status === 404) await db.query("update clinic.outbox set provider_id = null where id = $1", [l.id]);
+  }
+  for (let i = 0; i < 40; i++) {
+    const more = await transaction(db, async (c) => {
+      // Resend takes letters for up to thirty days ahead. Later ones wait here for the daily run.
+      const l = await one<Letter>(c, "select id, kind, visit_id, email, subject, body, send_at, tries, provider_id from clinic.outbox where status = 'waiting' and send_at < $1::timestamptz + interval '29 days' and (tries = 0 or created_at < now() - make_interval(mins => tries * 5)) order by send_at limit 1 for update skip locked", [now]);
+      if (!l) return false;
+      const v = l.kind === "confirm" && l.visit_id ? await visitFor(c, l.visit_id) : undefined;
+      const res = await call("/emails", { method: "POST", headers: { "Idempotency-Key": l.id }, body: JSON.stringify({
+        from: process.env.MAIL_FROM, to: [l.email], subject: l.subject, text: l.body, html: html(l.subject, l.body),
+        ...(l.send_at.getTime() > now.getTime() + 60_000 ? { scheduled_at: l.send_at.toISOString() } : {}),
+        ...(v?.clock ? { attachments: [{ filename: "visit.ics", content: Buffer.from(calendarFile(v)).toString("base64") }] } : {}),
+      }) }).catch((e: Error) => e);
+      const body = res instanceof Response && res.ok ? ((await res.json().catch(() => ({}))) as { id?: string }) : null;
+      if (body?.id) { await c.query("update clinic.outbox set status = 'handed', provider_id = $2, handed_at = now(), problem = null where id = $1", [l.id, body.id]); out.sent++; }
+      else {
+        const why = res instanceof Response ? `${res.status} ${(await res.text().catch(() => "")).slice(0, 160)}` : res.message;
+        await c.query("update clinic.outbox set tries = tries + 1, problem = $2, status = case when tries >= 4 then 'failed' else 'waiting' end where id = $1", [l.id, why]);
+        console.error("A letter was not taken", why.slice(0, 80));
+        out.failed++;
+      }
+      return true;
+    });
+    if (!more) break;
+  }
+  return out;
+}
+export const mailTrouble = (q: Q) => one<{ failed: number; waiting: number; last: string | null }>(q, "select count(*) filter (where status = 'failed')::int as failed, count(*) filter (where status = 'waiting' and send_at < now())::int as waiting, (select problem from clinic.outbox where problem is not null order by created_at desc limit 1) as last from clinic.outbox where created_at > now() - interval '14 days'");

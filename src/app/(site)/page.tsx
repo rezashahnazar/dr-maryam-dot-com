@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
+import { Ask } from "@/components/Ask";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
 import { HomeEffects } from "@/components/HomeEffects";
 import { JsonLd } from "@/components/JsonLd";
+import { Pairs } from "@/components/Pairs";
 import { Treatments } from "@/components/Treatments";
 import { faq } from "@/content/faq";
 import { doctor, officeIds, offices } from "@/content/practice";
+import { hasDb, pool } from "@/lib/db";
+import { pairNote, sitePairs } from "@/lib/gallery";
+import { stageOf } from "@/lib/guide";
 import { pageMeta } from "@/lib/meta";
 import { currentPrices } from "@/lib/pricebook";
 import { faDate } from "@/lib/prices";
+import { hoursText } from "@/lib/schedule";
 import { clinic, faqPage, graph, person, website } from "@/lib/schema";
-import { bookingOpen } from "@/lib/site";
+import { bookingOpen, publicHours } from "@/lib/site";
 
 export const generateMetadata = async (): Promise<Metadata> => pageMeta({
   title: `${doctor.name} | ${doctor.specialty} در کرج و تهران`,
@@ -20,12 +26,13 @@ export const generateMetadata = async (): Promise<Metadata> => pageMeta({
 });
 
 export default async function Home() {
-  const questions = faq(await bookingOpen());
-  const prices = await currentPrices();
+  const hours = await publicHours();
+  const questions = faq(await bookingOpen(), { karaj: hoursText("karaj", hours), tehran: hoursText("tehran", hours) });
+  const prices = await currentPrices(), pairs = await sitePairs(), asks = hasDb() && (await stageOf(pool()).catch(() => "off")) === "patients";
 
   return (
     <>
-      <JsonLd data={graph(website(), person(), ...officeIds.map(clinic), faqPage(questions))} />
+      <JsonLd data={graph(website(), person(), ...officeIds.map((id) => clinic(id, hours)), faqPage(questions))} />
       <a className="skip" href="#treatments">رفتن به محتوا</a>
       <Header home />
       <main id="top">
@@ -37,6 +44,16 @@ export default async function Home() {
         </section>
 
         <Treatments />
+
+        {pairs.length > 0 && (
+          <section className="ba-home" aria-labelledby="bh">
+            <div className="wrap">
+              <div className="t-head"><h2 id="bh">قبل و بعد</h2><a className="more" href="/before-after">همه‌ی نمونه‌ها</a></div>
+              <Pairs pairs={pairs.slice(0, 3)} />
+              <p className="note">{pairNote()}</p>
+            </div>
+          </section>
+        )}
 
         {prices && (
           <section className="approach wrap" aria-labelledby="ph">
@@ -55,7 +72,7 @@ export default async function Home() {
               {officeIds.map((id) => (
                 <article key={id}>
                   <h3><a href={`/offices/${id}`}>مطب {offices[id].name}</a></h3>
-                  <p className="when">{offices[id].daysText}</p>
+                  <p className="when">{offices[id].daysText}{hoursText(id, hours) && <small>{hoursText(id, hours)}</small>}</p>
                   <p className="where">{offices[id].address}</p>
                   <a className="phone" href={`tel:${offices[id].tel}`}><bdi dir="ltr">{offices[id].phone}</bdi></a>
                   <div className="acts">
@@ -77,6 +94,7 @@ export default async function Home() {
                 <p>{x.a}</p>
               </details>
             ))}
+            {asks && <Ask />}
           </div>
         </section>
       </main>

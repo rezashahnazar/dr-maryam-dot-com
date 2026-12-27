@@ -1,0 +1,33 @@
+# docker compose -f office/compose.yml --env-file office/.env up -d --build
+name: clinic
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: clinic, POSTGRES_DB: clinic, POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in office/.env}" }
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U clinic"], interval: 5s, retries: 20 }
+  app:
+    build: { context: .., dockerfile: office/Dockerfile }
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: "postgres://clinic:${DB_PASSWORD}@db:5432/clinic"
+      CLINIC_CLOUD: "${CLINIC_CLOUD:-https://www.dr-maryam.com}"
+      CLINIC_HUB_KEY: "${CLINIC_HUB_KEY:?make a key in the clinic app, Settings, office computer}"
+  door:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["443:443", "80:80"]
+    environment: { CLINIC_HOST: "${CLINIC_HOST:-clinic.local}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "door:/data"]
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment: { PGPASSWORD: "${DB_PASSWORD}" }
+    volumes: ["./backups:/backups"]
+    # One file a night, the last thirty kept. They hold health records: keep this folder on the encrypted disk.
+    command: ["sh", "-c", "umask 077; sleep 600; while true; do f=/backups/clinic-$$(date +%F).dump; pg_dump -h db -U clinic -Fc clinic > $$f.part && mv $$f.part $$f; ls -1t /backups/clinic-*.dump | tail -n +31 | xargs -r rm; sleep 86400; done"]
+volumes: { data: {}, door: {} }

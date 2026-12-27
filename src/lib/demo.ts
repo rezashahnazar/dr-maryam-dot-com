@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { priceGroups } from "@/content/price-list";
-import { officeOn, type OfficeId } from "@/content/practice";
+import { officeOn, offices, type OfficeId } from "@/content/practice";
 import { recordTreatment, type NewTreatment } from "./care";
 import { addDays, today, weekdayOf } from "./days";
 import type { Db } from "./db";
@@ -127,7 +127,18 @@ export async function demoDb(): Promise<Db> {
   await say("karaj", "instagram", "mina.s", "سلام، برای فیلر لب اول باید معاینه بشم یا همون روز تزریق می‌کنید؟", "assistant", 5);
   await say("karaj", "whatsapp", "پریسا مهرآیین", "سه روز از بوتاکسم گذشته، می‌تونم برم استخر؟", "doctor", 27);
   await say(null, "telegram", "آرش", "برای ریزش مو از کجا شروع کنم؟", "assistant", 2);
+  // Two people who wrote by themselves. One wrote twice.
+  for (const [channel, thread, who, body, need, hours] of [["instagram", "9001", "نیلوفر، nilu.demo@", "سلام، وقت مشاوره برای لک صورت می‌خواستم", "assistant", 7], ["instagram", "9001", "نیلوفر، nilu.demo@", "ترجیحاً مطب تهران، بعدازظهر", "assistant", 6.9], ["bale", "77", "کاربر نمونه", "بعد از فیلر لبم سفید شده و درد دارم", "doctor", 1]] as const)
+    await q("insert into clinic.messages (channel, thread, external_id, who, body, need, created_at, delivered_at) values ($1, $2, $3, $4, $5, $6, now() - $7 * interval '1 hour', case when $6 = 'doctor' then now() - $7 * interval '1 hour' end)", [channel, thread, `demo-${thread}-${hours}`, who, body, need, hours]);
   await q("insert into clinic.checkins (patient_id, feeling, signs, body, at) values ($1, 'warning', array['pain'], 'از دیشب درد لبم بیشتر شده.', now() - interval '2 hours'), ($2, 'question', '{}', 'کی می‌تونم آرایش کنم؟', now() - interval '6 hours')", [id(3, 9), id(3, 4)]);
+  await visit(0, "karaj", open("karaj", 1, 7, addDays(now, 1))[6]!, "16:00", "confirmed");
+  await q("insert into clinic.intakes (patient_id, answers, at) values ($1, $2, now() - interval '1 day')", [id(3, 3), JSON.stringify({ yes: ["thinner", "before"], note: "آسپرین ۸۰ هر شب. سه سال پیش بوتاکس داشتم." })]);
+  for (const o of ["karaj", "tehran"] as const) for (const d of offices[o].days) await q("insert into clinic.hours (office, weekday, opens, closes) values ($1, $2, '15:00', '20:00')", [o, d]);
+  const holiday = open("tehran", 1, 3, addDays(now, 3))[2]!;
+  await q("insert into clinic.closures (office, first, last, label, staff_id) values ('tehran', $1, $1, 'تعطیلی نمونه', $2)", [holiday, doctor.id]);
+  await q("update clinic.patients set email = 'demo' || right(mobile, 3) || '@example.com' where id = any($1)", [[id(3, 0), id(3, 3), id(3, 7)]]);
+  const [a, b] = (["a", "b"] as const).map((n) => readFileSync(join(process.cwd(), "src/assets/demo", `${n}.jpg`)));
+  for (const [i, [treatment, apart, caption]] of ([["melasma", "۳ ماه", "نمونه‌ی ساختگی"], ["co2-laser", "۶ هفته", null]] as const).entries()) await q("insert into clinic.gallery (id, patient_id, treatment, caption, apart, width, height, before, after, consent, staff_id) values ($8, $1, $2, $3, $4, 960, 1200, $5, $6, 'record', $7)", [id(3, 0), treatment, caption, apart, a, b, doctor.id, id(7, i)]);
   await q("insert into clinic.passes (patient_id, token_hash, until, created_by) values ($1, $2, now() + interval '1 year', $3)", [id(3, 0), sha(DEMO_PASS), doctor.id]);
 
   for (const [office, label, days, every, toman] of [["karaj", "اجاره‌ی مطب کرج", 4, "month", 30_000_000], ["tehran", "اجاره‌ی مطب تهران", 12, "month", 45_000_000], [null, "تمدید مجوز تبلیغات", 41, "year", null], ["karaj", "سرویس دستگاه لیزر", 8, "quarter", 6_000_000]] as const)

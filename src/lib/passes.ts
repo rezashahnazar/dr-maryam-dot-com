@@ -67,3 +67,23 @@ export async function markSeen(db: Db, s: Staff, id: string) {
   await db.query("update clinic.checkins set seen_at = now(), seen_by = $2 where id = $1", [id, s.id]);
   await log(db, s.id, "checkin.seen", { patient: row.patient_id });
 }
+
+/* asked before a visit, so the visit itself can start with the answers */
+export const intakeQuestions = {
+  pregnant: "باردار یا شیرده هستید؟",
+  thinner: "داروی رقیق‌کننده‌ی خون یا آسپرین مصرف می‌کنید؟",
+  allergy: "به دارو، بی‌حسی یا چیز دیگری حساسیت دارید؟",
+  before: "قبلاً فیلر، بوتاکس یا تزریق دیگری داشته‌اید؟",
+  infection: "الان در صورت عفونت یا تبخال فعال دارید؟",
+  illness: "بیماری یا داروی همیشگی دارید؟",
+} as const;
+export type Intake = { yes: string[]; note: string | null };
+export const intakeOf = (q: Q, patient: string) => one<{ answers: Intake; at: Date }>(q, "select answers, at from clinic.intakes where patient_id = $1 order by at desc limit 1", [patient]);
+/** Asked once before each visit: when one is coming, and nothing was answered in the last month. */
+export const wantsIntake = async (q: Q, patient: string) =>
+  Boolean(await one(q, "select 1 from clinic.visits where patient_id = $1 and status in ('new', 'confirmed') and day >= current_date and not exists (select 1 from clinic.intakes where patient_id = $1 and at > now() - interval '30 days') limit 1", [patient]));
+export async function saveIntake(db: Db, patient: string, answers: Record<string, string>, note: string) {
+  const keys = Object.keys(intakeQuestions);
+  if (keys.some((k) => answers[k] !== "yes" && answers[k] !== "no")) throw new Refused("به همه‌ی سؤال‌ها جواب بدهید.");
+  await db.query("insert into clinic.intakes (patient_id, answers) values ($1, $2)", [patient, JSON.stringify({ yes: keys.filter((k) => answers[k] === "yes"), note: note.trim().slice(0, 600) || null } satisfies Intake)]);
+}

@@ -6,7 +6,9 @@ import { JsonLd } from "@/components/JsonLd";
 import { doctor, isOfficeId, officeIds, offices, type OfficeId } from "@/content/practice";
 import { groups, inGroup } from "@/content/treatments";
 import { pageMeta } from "@/lib/meta";
+import { hoursText } from "@/lib/schedule";
 import { breadcrumbs, clinic, graph, person } from "@/lib/schema";
+import { publicHours } from "@/lib/site";
 
 type Props = { params: Promise<{ office: string }> };
 
@@ -27,18 +29,19 @@ export default async function OfficePage({ params }: Props) {
   const { office } = await params;
   if (!isOfficeId(office)) notFound();
   const o = offices[office];
+  const hours = await publicHours(), open = hoursText(office, hours);
   const other = offices[office === "karaj" ? "tehran" : "karaj"];
 
   return (
     <>
-      <JsonLd data={graph(clinic(office), person(), breadcrumbs([[doctor.name, "/"], [`مطب ${o.name}`, `/offices/${office}`]]))} />
+      <JsonLd data={graph(clinic(office, hours), person(), breadcrumbs([[doctor.name, "/"], [`مطب ${o.name}`, `/offices/${office}`]]))} />
       <Header />
       <main className="page">
         <h1>{heading[office]}</h1>
         <p className="lead">مطب {doctor.name}، {doctor.specialty}، دانش‌آموخته‌ی {doctor.school}.</p>
         <dl className="facts">
           <div><dt>نشانی</dt><dd><address>{o.address}</address></dd></div>
-          <div><dt>روزهای کاری</dt><dd>{o.daysText}</dd></div>
+          <div><dt>روزهای کاری</dt><dd>{o.daysText}{open && <span className="hours">{open}</span>}</dd></div>
           <div><dt>تلفن نوبت</dt><dd><a className="phone" href={`tel:${o.tel}`}><bdi dir="ltr">{o.phone}</bdi></a></dd></div>
         </dl>
         <div className="acts">

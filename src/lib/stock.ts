@@ -2,6 +2,7 @@ import { officeIds, type OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
 import { addDays, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { sameId } from "./ids";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
@@ -36,7 +37,7 @@ export async function stockTrouble(q: Q, offices: readonly OfficeId[], now = tod
 
 export async function addProduct(db: Db, s: Staff, name: string, unit: string, low: number, items: string[]) {
   if (name.trim().length < 2 || !unit.trim()) throw new Refused("نام و واحد کالا را بنویسید.");
-  const row = await one<{ id: string }>(db, "insert into clinic.products (name, unit, low, items) values ($1, $2, $3, $4) on conflict (name) do nothing returning id", [name.trim().slice(0, 80), unit.trim().slice(0, 20), low, items]);
+  const row = await one<{ id: string }>(db, "insert into clinic.products (id, name, unit, low, items) values ($5, $1, $2, $3, $4) on conflict do nothing returning id", [name.trim().slice(0, 80), unit.trim().slice(0, 20), low, items, sameId("product", name.trim().slice(0, 80))]);
   if (!row) throw new Refused("کالایی با این نام هست.");
   await log(db, s.id, "product.add", { detail: { name: name.trim() } });
   return row.id;
@@ -50,8 +51,8 @@ export async function receive(db: Db, s: Staff, d: { product: string; office: st
   if (d.expires < today()) throw new Refused("تاریخ انقضای این سری گذشته است.");
   return transaction(db, async (c) => {
     const lot = d.lot.trim().toUpperCase().slice(0, 40);
-    const row = (await one<{ id: string; expires: string }>(c, `insert into clinic.batches (product_id, office, lot, expires, code, created_by) values ($1, $2, $3, $4, $5, $6)
-      on conflict (product_id, office, lot) do update set code = coalesce(clinic.batches.code, excluded.code) returning id, expires`, [d.product, d.office, lot, d.expires, d.code.trim().slice(0, 60) || null, s.id]))!;
+    const row = (await one<{ id: string; expires: string }>(c, `insert into clinic.batches (product_id, office, lot, expires, code, created_by, id) values ($1, $2, $3, $4, $5, $6, $7)
+      on conflict (product_id, office, lot) do update set code = coalesce(clinic.batches.code, excluded.code) returning id, expires`, [d.product, d.office, lot, d.expires, d.code.trim().slice(0, 60) || null, s.id, sameId("batch", d.product, d.office, lot)]))!;
     if (row.expires !== d.expires) throw new Refused("این سری قبلاً با تاریخ انقضای دیگری ثبت شده است.");
     await c.query("insert into clinic.stock_moves (batch_id, kind, qty, staff_id) values ($1, 'in', $2, $3)", [row.id, d.qty, s.id]);
     await log(c, s.id, "stock.in", { detail: { lot, qty: d.qty } });

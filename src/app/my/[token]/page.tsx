@@ -6,8 +6,9 @@ import { returnKind, returnsOf, treatmentsOf } from "@/lib/care";
 import { faDigits, longDay, near, shortDay } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { clinicalOn } from "@/lib/mode";
-import { careFor, holder, isFiller, signs } from "@/lib/passes";
+import { careFor, holder, intakeQuestions, isFiller, signs, wantsIntake } from "@/lib/passes";
 import { itemName } from "@/lib/pricebook";
+import { Before } from "./Before";
 import { Tell } from "./Tell";
 import "./my.css";
 
@@ -26,6 +27,7 @@ export default async function MyPage({ params }: { params: Promise<{ token: stri
     <Frame>
       <h1>{who.name}</h1>
       {returns.length > 0 && <section className="next"><h2>مراجعه‌ی بعدی</h2>{returns.slice(0, 3).map((r) => <p key={r.id}><b>{r.booked ? longDay(r.booked) : `حدود ${longDay(r.due)}`}</b><span>{r.kind === "call" ? r.note : `${returnKind[r.kind]} ${r.item ? itemName(r.item) : ""}`}، {near(r.booked ?? r.due)}</span></p>)}</section>}
+      {await wantsIntake(db, who.id) && <section><h2>پیش از ویزیت</h2><Before token={token} questions={Object.entries(intakeQuestions)} /></section>}
       <section>
         <h2>حالتان چطور است؟</h2>
         <Tell token={token} signs={Object.entries(signs)} phones={phones} />

@@ -6,9 +6,13 @@ import { officeOn, offices, type OfficeId } from "@/content/practice";
 import { returnsDue } from "./care";
 import { addDays, faDigits, longDay, near, today, weekdayOf } from "./days";
 import { many, one, type Q } from "./db";
+import { conflicts, isHub } from "./hub";
+import { hubState } from "./hub-run";
 import { clinicalOn } from "./mode";
+import { mailOn, mailTrouble } from "./mail";
 import { obligations, openDays } from "./money";
 import { signs, unseen } from "./passes";
+import { closedOn, closuresFrom } from "./schedule";
 import type { Staff } from "./staff";
 import { stockTrouble } from "./stock";
 import { waiting } from "./visits";
@@ -21,10 +25,15 @@ export function placeToday(s: Staff, day = today()): OfficeId | null {
   const open = officeOn(weekdayOf(day));
   return open && s.offices.includes(open) ? open : null;
 }
+/** The same, but an office that is closed today is not a place to be. */
+export async function placeNow(q: Q, s: Staff, day = today()): Promise<OfficeId | null> {
+  const o = placeToday(s, day);
+  return o && !closedOn(await closuresFrom(q, day), o, day) ? o : null;
+}
 const n = (x: number) => faDigits(x);
 
 export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> {
-  const here = placeToday(s, now), mine = here ? [here] : s.offices;
+  const here = await placeNow(q, s, now), mine = here ? [here] : s.offices;
   const out: Item[] = [];
   const add = (key: string, tone: Item["tone"], title: string, detail: string, href: string) => out.push({ key, tone, title, detail, href });
 
@@ -69,6 +78,18 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     else if (t.kind === "out") add(`o${t.product}${t.office}`, "now", `${t.product} تمام شده`, where, `/clinic/stock?office=${t.office}`);
     else if (t.kind === "low") add(`l${t.product}${t.office}`, "soon", `${t.product} رو به اتمام`, `${where}، ${n(t.left)} ${t.unit} مانده`, `/clinic/stock?office=${t.office}`);
     else add(`e${t.batch}`, "soon", `${t.product} ${near(t.expires!, now)} منقضی می‌شود`, `${where}، ${n(t.left)} ${t.unit} مانده`, `/clinic/stock?office=${t.office}`);
+  }
+  if (isHub()) {
+    const h = await hubState(q), quiet = h.at ? (Date.now() - new Date(h.at).getTime()) / 60_000 : 0;
+    if (h.problem && (quiet > 20 || !h.at)) add("hub", "soon", "این رایانه با سایت هماهنگ نیست", `${h.problem} کار مطب ادامه دارد.`, "/clinic/settings?view=hub");
+  }
+  if (s.role !== "assistant") {
+    const k = (await conflicts(q)).length;
+    if (k) add("both", "soon", `${n(k)} مورد در دو جا تغییر کرده`, "ببینید کدام درست است", "/clinic/settings?view=hub");
+  }
+  if (s.role !== "assistant" && mailOn()) {
+    const m = await mailTrouble(q);
+    if (m?.failed) add("mail", "soon", `${n(m.failed)} ایمیل نرسید`, "تنظیمات ایمیل را ببینید", "/clinic/settings?view=mail");
   }
   if (s.role !== "assistant") for (const o of dates) {
     if (o.due > addDays(now, 10)) break;

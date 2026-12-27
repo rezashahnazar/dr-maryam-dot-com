@@ -2,14 +2,15 @@ import { doctor, officeIds, offices } from "@/content/practice";
 import { groups, inGroup } from "@/content/treatments";
 import { currentPrices } from "@/lib/pricebook";
 import { priced } from "@/lib/prices";
-import { bookingOpen, ORIGIN } from "@/lib/site";
+import { bookingOpen, ORIGIN, publicHours } from "@/lib/site";
 
 export const dynamic = "force-static";
 export const revalidate = 600;
 
 /** The practice in plain text, for assistants that answer questions about it. */
 export async function GET() {
-  const prices = await currentPrices();
+  const prices = await currentPrices(), hours = await publicHours();
+  const open = (id: (typeof officeIds)[number]) => offices[id].days.flatMap((d) => (hours[id][d] ? [`${d} ${hours[id][d].opens}-${hours[id][d].closes}`] : [])).join(", ");
   const amount = (thousands: number | null) => (thousands == null ? "not offered" : (thousands * 1000).toLocaleString("en-US"));
   const text = [
     `# ${doctor.latin} (${doctor.name})`,
@@ -19,14 +20,14 @@ export async function GET() {
     "## Offices",
     ...officeIds.flatMap((id) => {
       const o = offices[id];
-      return [`- ${o.nameEn}: ${o.addressEn}. In Persian: ${o.address}. Days: ${o.daysEn}. Phone for appointments: ${o.tel}. Map: ${o.map}. Page: ${ORIGIN}/offices/${id}`];
+      return [`- ${o.nameEn}: ${o.addressEn}. In Persian: ${o.address}. Days: ${o.daysEn}.${open(id) ? ` Hours: ${open(id)}.` : ""} Phone for appointments: ${o.tel}. Map: ${o.map}. Page: ${ORIGIN}/offices/${id}`];
     }),
     "",
     "## Appointments",
     (await bookingOpen())
       ? `Request a visit at ${ORIGIN}/book (choose office and day; the office phones to set the time) or phone the office. A request is not a confirmed appointment.`
       : `Phone the office to make an appointment. Details: ${ORIGIN}/book`,
-    prices ? "Opening hours are not published. Ask the office by phone." : "Opening hours and fees are not published. Ask the office by phone.",
+    ...(officeIds.every((id) => open(id)) ? [] : ["Opening hours are not published. Ask the office by phone."]),
     ...(prices
       ? [
           "",

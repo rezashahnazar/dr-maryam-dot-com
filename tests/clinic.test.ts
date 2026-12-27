@@ -129,7 +129,7 @@ describe("clinic", () => {
     patient = (await move(db, karaj, visit, "arrived"))!;
     expect(patient).toBeTruthy();
     expect((await dayVisits(db, karaj, now)).find((v) => v.id === visit)).toMatchObject({ status: "arrived", patient_id: patient, link: "ریل لب" });
-    expect((await many<{ status: string }>(db, "select status from clinic.visit_events where visit_id = $1 order by id", [visit])).map((x) => x.status)).toEqual(["new", "confirmed", "arrived"]);
+    expect((await many<{ status: string }>(db, "select status from clinic.visit_events where visit_id = $1 order by at", [visit])).map((x) => x.status)).toEqual(["new", "confirmed", "arrived"]);
     expect((await one<{ n: number }>(db, "select count(*)::int as n from clinic.patients"))!.n).toBe(1);
   });
 

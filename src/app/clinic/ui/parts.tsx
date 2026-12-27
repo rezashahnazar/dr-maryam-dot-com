@@ -1,11 +1,16 @@
 /** Pieces the clinic's screens share. They run on the server. */
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
 import { offices, type OfficeId } from "@/content/practice";
 import { faDigits, longDay, today } from "@/lib/days";
 import { statusName, type Visit } from "@/lib/visits";
+import { pool } from "@/lib/db";
+import { closuresFrom } from "@/lib/schedule";
 import { deskDays } from "@/lib/slots";
 import { book, joinTo, later, step, visitMinutes } from "../actions";
 import { Act, Sheet } from "./client";
+
+/** Read once for a page, however many forms are on it. */
+export const shut = cache(() => closuresFrom(pool()));
 
 const number = new Intl.NumberFormat("fa-IR");
 export const money = (n: number) => number.format(n);
@@ -32,8 +37,8 @@ export function remind(v: Pick<Visit, "office" | "day" | "clock" | "mobile">) {
   return `sms:+98${v.mobile.slice(1)}?&body=${encodeURIComponent(words)}`;
 }
 
-export function SlotPicker({ staffOffices, office, day }: { staffOffices: readonly OfficeId[]; office?: OfficeId; day?: string }) {
-  const list = staffOffices.flatMap((o) => deskDays(o).map((d) => [d, o] as const)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+export async function SlotPicker({ staffOffices, office, day }: { staffOffices: readonly OfficeId[]; office?: OfficeId; day?: string }) {
+  const closed = await shut(), list = staffOffices.flatMap((o) => deskDays(o, closed).map((d) => [d, o] as const)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const first = list.find(([d, o]) => (!office || o === office) && (!day || d >= day)) ?? list[0];
   return (
     <label className="f"><span>روز و مطب</span>
@@ -51,6 +56,7 @@ export function BookForm({ offices: mine, who, office, day, back, walkin }: { of
         <>
           <label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} maxLength={80} autoComplete="off" /></label>
           <label className="f"><span>موبایل</span><input name="mobile" type="tel" inputMode="tel" dir="ltr" required maxLength={20} autoComplete="off" /></label>
+          <label className="f"><span>ایمیل (اختیاری، برای تأیید و یادآوری)</span><input name="email" type="email" dir="ltr" maxLength={120} autoComplete="off" /></label>
         </>
       )}
       <SlotPicker staffOffices={mine} office={office} day={day} />
@@ -61,7 +67,8 @@ export function BookForm({ offices: mine, who, office, day, back, walkin }: { of
 }
 
 /** One visit in a day's list, with its next step in reach and the rest behind a menu. */
-export function VisitRow({ v, mine, clash, record, known = [] }: { v: Visit; mine: readonly OfficeId[]; clash?: boolean; record: boolean; known?: { id: string; name: string }[] }) {
+export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visit; mine: readonly OfficeId[]; clash?: boolean; record: boolean; known?: { id: string; name: string }[] }) {
+  const closed = await shut();
   const Step = ({ to, children, className = "btn small", clock }: { to: string; children: ReactNode; className?: string; clock?: string | null }) => (
     <Act action={step}><Hidden id={v.id} to={to} clock={clock} /><button className={className} type="submit">{children}</button></Act>
   );
@@ -107,7 +114,7 @@ export function VisitRow({ v, mine, clash, record, known = [] }: { v: Visit; min
               <h3>تغییر روز یا ساعت</h3>
               <Act action={later} className="cols">
                 <Hidden id={v.id} />
-                <label className="f"><span>روز</span><select name="day" defaultValue={v.day}>{[...new Set([v.day, ...deskDays(v.office)])].sort().map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
+                <label className="f"><span>روز</span><select name="day" defaultValue={v.day}>{[...new Set([v.day, ...deskDays(v.office, closed)])].sort().map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
                 <label className="f"><span>ساعت</span><input type="time" name="clock" required defaultValue={v.clock ?? ""} step={300} /></label>
                 <button className="btn" type="submit">جابه‌جا شود</button>
               </Act>
@@ -126,8 +133,8 @@ export function VisitRow({ v, mine, clash, record, known = [] }: { v: Visit; min
 export function RequestRow({ v }: { v: Visit }) {
   return (
     <li className="ask">
-      <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span>{v.link && <span>از {v.link}</span>}</small></div>
-      <Act action={step} className="set"><Hidden id={v.id} to="confirmed" /><input type="time" name="clock" required aria-label={`ساعت نوبت ${v.name}`} step={300} /><button className="btn small" type="submit">قطعی شد</button></Act>
+      <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span>{v.clock && <span className="state">ساعت {faDigits(v.clock)} را خواسته</span>}{v.link && <span>از {v.link}</span>}</small></div>
+      <Act action={step} className="set"><Hidden id={v.id} to="confirmed" /><input type="time" name="clock" required defaultValue={v.clock ?? ""} aria-label={`ساعت نوبت ${v.name}`} step={300} /><button className="btn small" type="submit">قطعی شد</button></Act>
       <Act action={step}><Hidden id={v.id} to="cancelled" /><button className="text" type="submit">لغو</button></Act>
     </li>
   );

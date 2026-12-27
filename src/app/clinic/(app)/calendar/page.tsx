@@ -2,6 +2,7 @@ import { officeOn, offices } from "@/content/practice";
 import { sees } from "@/lib/access";
 import { addDays, dayName, dayDate, faDigits, longDay, monthName, today, weekdayOf } from "@/lib/days";
 import { many, pool } from "@/lib/db";
+import { closedOn, closuresFrom } from "@/lib/schedule";
 import { clashes, dayVisits, perDay, sameNumber, visitOf, waiting, type Visit } from "@/lib/visits";
 import { need } from "../../session";
 import { Sheet } from "../../ui/client";
@@ -15,7 +16,7 @@ export default async function Calendar({ searchParams }: Props) {
   // The Iranian week begins on Saturday.
   const back = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].indexOf(weekdayOf(day)), first = addDays(day, -back);
   const week = Array.from({ length: 7 }, (_, i) => addDays(first, i));
-  const [counts, asks, list] = await Promise.all([perDay(db, s, first, 7), waiting(db, s), dayVisits(db, s, day)]);
+  const [counts, asks, list, closed] = await Promise.all([perDay(db, s, first, 7), waiting(db, s), dayVisits(db, s, day), closuresFrom(db, first)]);
   let open: Visit[] = [];
   if (q.view === "open") {
     const ids = await many<{ id: string }>(db, "select id from clinic.visits where status = 'arrived' and day < $1 and office = any($2) order by day desc limit 50", [now, s.offices]);
@@ -36,13 +37,13 @@ export default async function Calendar({ searchParams }: Props) {
       </Top>
       <ol className="wk">
         {week.map((d) => {
-          const o = officeOn(weekdayOf(d)), mine = o && s.offices.includes(o), c = o ? counts.get(`${d} ${o}`) : undefined;
+          const o = officeOn(weekdayOf(d)), mine = o && s.offices.includes(o), holiday = o ? closedOn(closed, o, d) : undefined, c = o ? counts.get(`${d} ${o}`) : undefined;
           return (
             <li key={d}>
-              <a href={`/clinic/calendar?day=${d}`} aria-current={d === day ? "date" : undefined} className={`${d === now ? "now" : ""}${mine ? "" : " off"}`}>
+              <a href={`/clinic/calendar?day=${d}`} aria-current={d === day ? "date" : undefined} className={`${d === now ? "now" : ""}${mine && !holiday ? "" : " off"}`}>
                 <span>{dayName(d)}</span><b>{dayDate(d)}</b>
                 <small>{mine ? offices[o].name : ""}</small>
-                <i>{mine ? `${faDigits(c?.sure ?? 0)} نوبت` : ""}</i>
+                <i>{holiday && mine ? holiday.label : mine ? `${faDigits(c?.sure ?? 0)} نوبت` : ""}</i>
                 {mine && c?.fresh ? <em>{faDigits(c.fresh)}</em> : null}
               </a>
             </li>

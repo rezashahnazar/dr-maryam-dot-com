@@ -1,4 +1,5 @@
 /** Prices kept in the clinic app. Until the first one is saved there, the PRICE_LIST variable is used. */
+import { cache } from "react";
 import { priceGroups } from "@/content/price-list";
 import { officeIds, type OfficeId } from "@/content/practice";
 import { today } from "./days";
@@ -24,14 +25,11 @@ export async function savedPrices(q: Q, day = today()): Promise<Prices | null> {
   return { asOf, figures };
 }
 
-let known: { prices: Prices | null; until: number } | undefined;
-export async function currentPrices(): Promise<Prices | null> {
-  if (known && known.until > Date.now()) return known.prices;
+/** Read once for each page built. Nothing is remembered between pages: a server that did not hear of a change would keep the old list alive. */
+export const currentPrices = cache(async (): Promise<Prices | null> => {
   const saved = hasDb() ? await savedPrices(pool()).catch((e: Error) => (console.error("Could not read the prices", e.message), null)) : null;
-  known = { prices: saved ?? readPrices(), until: Date.now() + 30_000 };
-  return known.prices;
-}
-export const forgetPrices = () => { known = undefined; };
+  return saved ?? readPrices();
+});
 
 /** What one item costs at one office today, in tomans. */
 export async function priceOf(q: Q, item: string, office: OfficeId) {
@@ -56,6 +54,5 @@ export async function savePrices(db: Db, by: Staff, next: Record<string, readonl
     }
     await log(c, by.id, "prices.save", { detail: { changed } });
   });
-  forgetPrices();
   return changed;
 }

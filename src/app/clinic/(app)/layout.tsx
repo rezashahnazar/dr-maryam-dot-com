@@ -1,6 +1,6 @@
 import lockup from "@/assets/brand/lockup-header-burgundy.svg";
 import { offices } from "@/content/practice";
-import { placeToday } from "@/lib/attention";
+import { placeNow } from "@/lib/attention";
 import { pool, one } from "@/lib/db";
 import { demo } from "@/lib/mode";
 import { roleName } from "@/lib/staff";
@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const s = await need();
   const n = (await one<{ asks: number; msgs: number }>(pool(), `select (select count(*) from clinic.visits where status = 'new' and office = any($1) and day >= current_date - 7)::int as asks,
     (select count(*) from clinic.messages where status = 'open' and (office is null or office = any($1)) and need = $2)::int as msgs`, [s.offices, s.role === "doctor" ? "doctor" : "assistant"]))!;
-  const here = placeToday(s);
+  const here = await placeNow(pool(), s);
   return (
     <>
       <Refresh />

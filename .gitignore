@@ -53,3 +53,6 @@ data/
 *Ekraan*
 *IRANYekan*
 prices*.json
+
+# the office computer
+/office/backups/

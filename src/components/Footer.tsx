@@ -1,5 +1,6 @@
 import burgundy from "@/assets/brand/lockup-header-burgundy.svg";
 import { doctor, officeIds, offices } from "@/content/practice";
+import { sitePairs } from "@/lib/gallery";
 import { currentPrices } from "@/lib/pricebook";
 
 export async function Footer() {
@@ -23,6 +24,7 @@ export async function Footer() {
         <div className="f-row">
           <a href="/treatments">درمان‌ها</a>
           {(await currentPrices()) && <a href="/prices">قیمت‌ها</a>}
+          {(await sitePairs()).length > 0 && <a href="/before-after">قبل و بعد</a>}
           <a href="/book">رزرو نوبت</a>
           <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
           <a href="/privacy">حریم خصوصی</a>

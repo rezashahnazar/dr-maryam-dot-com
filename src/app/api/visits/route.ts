@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { pool } from "@/lib/db";
 import { allow, visitorKey } from "@/lib/staff";
 import { readRequest } from "@/lib/input";
-import { tellOffice } from "@/lib/notify";
+import { flush, tellOffice } from "@/lib/mail";
+import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
 import { createRequest } from "@/lib/visits";
 
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   // A form post goes back to the booking page. Names and numbers are never put in the address.
   const reply = (status: number, body: Record<string, string>) => {
     if (!isForm) return Response.json(body, { status });
-    const q = new URLSearchParams(body.code ? { done: body.code, day: body.day ?? "" } : { error: body.why ?? "server" });
+    const q = new URLSearchParams(body.code ? { done: body.code, day: body.day ?? "", ...(body.clock ? { clock: body.clock } : {}) } : { error: body.why ?? "server" });
     if (typeof data.office === "string") q.set("office", data.office.slice(0, 10));
     return new Response(null, { status: 303, headers: { Location: `/book?${q}` } });
   };
@@ -30,13 +31,16 @@ export async function POST(req: Request) {
   try {
     const p = pool();
     if (!(await allow(p, `book:${visitorKey(req.headers)}`, 40, 60))) return reply(429, { why: "rate" });
-    const read = readRequest(data);
+    const free = await offers(p);
+    // Without scripts the times are not shown, so the day alone is enough and the office phones.
+    if (isForm && !data.clock) for (const list of Object.values(free)) for (const o of list) o.times = null;
+    const read = readRequest(data, new Date(), free);
     if (!read.ok) return reply(422, { why: read.why });
     const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
     const made = await createRequest(p, read.value, "web", new Date(), { link: from });
     if (!made.ok) return reply(409, { why: made.why });
-    if (!made.repeat) after(() => tellOffice(read.value.office, read.value.day));
-    return reply(201, { code: made.code, day: read.value.day });
+    if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day); await flush(p); });
+    return reply(201, { code: made.code, day: read.value.day, ...(read.value.clock ? { clock: read.value.clock } : {}) });
   } catch (e) {
     console.error("Booking failed", e instanceof Error ? e.message : e);
     return reply(500, { why: "server" });

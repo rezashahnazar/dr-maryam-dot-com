@@ -11,21 +11,32 @@ export function normalMobile(raw: string) {
   return m ? `0${m[1]}` : null;
 }
 
-export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string };
-export type Problem = "office" | "day" | "name" | "mobile";
+/** One plain address, or null. */
+export const readEmail = (raw: string) => { const e = raw.trim().toLowerCase(); return e.length <= 120 && /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(e) ? e : null; };
 
-export function readRequest(data: Record<string, unknown>, now = new Date()): { ok: true; value: NewRequest } | { ok: false; why: Problem } {
+export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string; clock?: string | null; email?: string | null };
+export type Problem = "office" | "day" | "clock" | "name" | "mobile" | "email";
+/** The days and times on offer when the request arrived. */
+export type OnOffer = { day: string; times: string[] | null }[];
+
+export function readRequest(data: Record<string, unknown>, now = new Date(), offered?: Record<OfficeId, OnOffer>): { ok: true; value: NewRequest } | { ok: false; why: Problem } {
   const text = (k: string) => (typeof data[k] === "string" ? (data[k] as string).slice(0, 200) : "");
   const office = text("office");
   if (!isOfficeId(office)) return { ok: false, why: "office" };
   const day = text("day");
+  const clock = text("clock") || null;
+  const offer = offered?.[office].find((o) => o.day === day);
+  if (offered && !offer) return { ok: false, why: "day" };
+  if (offer?.times && !(clock && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock))) return { ok: false, why: "clock" };
   // One day of slack, so a page left open over midnight still works.
-  if (!nextDays(office, DAYS_OFFERED + 1, new Date(now.getTime() - 864e5)).includes(day) && !nextDays(office, DAYS_OFFERED, now).includes(day)) return { ok: false, why: "day" };
+  if (!offered && !nextDays(office, DAYS_OFFERED + 1, new Date(now.getTime() - 864e5)).includes(day) && !nextDays(office, DAYS_OFFERED, now).includes(day)) return { ok: false, why: "day" };
   const name = tidyName(text("name"));
   if (!validName(name)) return { ok: false, why: "name" };
   const mobile = normalMobile(text("mobile"));
   if (!mobile) return { ok: false, why: "mobile" };
-  return { ok: true, value: { office, day, name, mobile } };
+  const email = text("email").trim() ? readEmail(text("email")) : null;
+  if (text("email").trim() && !email) return { ok: false, why: "email" };
+  return { ok: true, value: { office, day, name, mobile, ...(offer?.times ? { clock } : {}), ...(email ? { email } : {}) } };
 }
 
 /** Whole tomans from "۳٬۹۰۰٬۰۰۰" or "3900000". Null when it is not a number. */

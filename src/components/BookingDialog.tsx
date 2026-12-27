@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { officeIds, isOfficeId, type OfficeId } from "@/content/practice";
 import { DAYS_OFFERED, nextDays } from "@/lib/days";
-import { BookingForm, CallOffices, Received, type Days, type Done } from "./BookingForm";
+import { BookingForm, CallOffices, Received, type Done, type Offered } from "./BookingForm";
 
-const computeDays = () => Object.fromEntries(officeIds.map((id) => [id, nextDays(id, DAYS_OFFERED)])) as Days;
+/** If the free times cannot be read, people can still ask for a day. */
+const plain = () => Object.fromEntries(officeIds.map((id) => [id, nextDays(id, DAYS_OFFERED).map((day) => ({ day, times: null }))])) as Offered;
+const read = () => fetch("/api/times").then((r) => r.json() as Promise<{ offers: Offered | null }>).then((x) => x.offers ?? plain(), plain);
 
 /**
  * Every "book" link on the site points to /book. With scripts running, it opens this panel instead,
@@ -15,7 +17,7 @@ export function BookingDialog({ open: accepting }: { open: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const opener = useRef<HTMLElement | null>(null);
-  const [visit, setVisit] = useState<{ n: number; office: OfficeId; days: Days } | null>(null);
+  const [visit, setVisit] = useState<{ n: number; office: OfficeId; offers: Offered | null } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
 
   const close = useCallback(() => {
@@ -40,11 +42,12 @@ export function BookingDialog({ open: accepting }: { open: boolean }) {
       opener.current = link;
       const wanted = link.dataset.book;
       setDone(null);
-      setVisit((v) => ({ n: (v?.n ?? 0) + 1, office: isOfficeId(wanted) ? wanted : (v?.office ?? "karaj"), days: computeDays() }));
+      setVisit((v) => ({ n: (v?.n ?? 0) + 1, office: isOfficeId(wanted) ? wanted : (v?.office ?? "karaj"), offers: null }));
+      if (accepting) void read().then((offers) => setVisit((v) => (v ? { ...v, offers } : v)));
     };
     document.addEventListener("click", click);
     return () => document.removeEventListener("click", click);
-  }, []);
+  }, [accepting]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -53,7 +56,7 @@ export function BookingDialog({ open: accepting }: { open: boolean }) {
     document.documentElement.style.overflow = "hidden";
     const id = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
     return () => cancelAnimationFrame(id);
-  }, [visit]);
+  }, [visit?.n]);
 
   useEffect(() => {
     if (done) dialog.current?.querySelector<HTMLElement>(".done")?.focus();
@@ -73,9 +76,9 @@ export function BookingDialog({ open: accepting }: { open: boolean }) {
           <CallOffices />
         ) : done ? (
           <Received done={done} onClose={close} />
-        ) : visit ? (
-          <BookingForm key={visit.n} days={visit.days} office={visit.office} onDone={setDone} />
-        ) : null}
+        ) : visit?.offers ? (
+          <BookingForm key={visit.n} offers={visit.offers} office={visit.office} onDone={setDone} />
+        ) : <p className="note" role="status">در حال خواندن وقت‌های خالی…</p>}
       </div>
     </dialog>
   );

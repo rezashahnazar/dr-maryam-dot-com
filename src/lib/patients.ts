@@ -2,11 +2,13 @@ import type { OfficeId } from "@/content/practice";
 import { doctorOnly, mayOpen, mayWorkAt, needClinical, patientScope } from "./access";
 import { faDigits, latinDigits } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
-import { normalMobile, tidyName, validName } from "./input";
+import { withdrawAll } from "./gallery";
+import { sameId } from "./ids";
+import { normalMobile, readEmail, tidyName, validName } from "./input";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
-export type Patient = { id: string; name: string; mobile: string; birth_year: number | null; office: OfficeId; link: string | null; created_at: Date };
+export type Patient = { id: string; name: string; mobile: string; email: string | null; birth_year: number | null; office: OfficeId; link: string | null; created_at: Date };
 export type Found = Patient & { last: string | null; next: string | null; visits: number };
 
 /** Finds people by part of a name, or the end of a number. Without words, the most recent ones. */
@@ -16,7 +18,7 @@ export async function findPatients(q: Q, s: Staff, words: string, limit = 40): P
   // Whoever knows the whole number may find that person, wherever they were first seen.
   const whole = normalMobile(words);
   const where = whole ? "p.mobile = $1" : digits.length >= 4 ? "p.mobile like '%' || $1" : "p.name ilike '%' || $1 || '%'";
-  return many<Found>(q, `select p.id, p.name, p.mobile, p.birth_year, p.office, p.created_at, null as link,
+  return many<Found>(q, `select p.id, p.name, p.mobile, p.email, p.birth_year, p.office, p.created_at, null as link,
       (select max(day) from clinic.visits v where v.patient_id = p.id and v.status = 'done') as last,
       (select min(day) from clinic.visits v where v.patient_id = p.id and v.status = 'confirmed') as next,
       (select count(*)::int from clinic.visits v where v.patient_id = p.id and v.status = 'done') as visits
@@ -25,28 +27,36 @@ export async function findPatients(q: Q, s: Staff, words: string, limit = 40): P
 }
 
 export const patientOf = (q: Q, id: string) =>
-  one<Patient>(q, "select p.id, p.name, p.mobile, p.birth_year, p.office, l.title as link, p.created_at from clinic.patients p left join clinic.links l on l.id = p.link_id where p.id = $1", [id]);
+  one<Patient>(q, "select p.id, p.name, p.mobile, p.email, p.birth_year, p.office, l.title as link, p.created_at from clinic.patients p left join clinic.links l on l.id = p.link_id where p.id = $1", [id]);
 
-export type Details = { name: string; mobile: string; birth_year: number | null };
-export function readDetails(name: string, mobile: string, year: string): Details {
+export type Details = { name: string; mobile: string; birth_year: number | null; email?: string | null };
+export function readDetails(name: string, mobile: string, year: string, email = ""): Details {
   const n = tidyName(name), m = normalMobile(mobile), y = year.trim() ? Number(latinDigits(year)) : null;
   if (!validName(n)) throw new Refused("نام و نام خانوادگی را کامل بنویسید.");
   if (!m) throw new Refused("شماره‌ی موبایل درست نیست.");
   if (y !== null && !(Number.isInteger(y) && y >= 1290 && y <= 1420)) throw new Refused("سال تولد را چهاررقمی بنویسید.");
-  return { name: n, mobile: m, birth_year: y };
+  const e = email.trim() ? readEmail(email) : null;
+  if (email.trim() && !e) throw new Refused("نشانی ایمیل درست نیست.");
+  return { name: n, mobile: m, birth_year: y, email: e };
+}
+/** Opens a record. If that id was given to someone since renamed, this is a different person and gets a new one. */
+export async function openRecord(q: Q, d: { name: string; mobile: string; office: string; birth_year?: number | null; email?: string | null; link?: string | null; by: string }) {
+  const row = await one<{ id: string }>(q, "insert into clinic.patients (id, name, mobile, birth_year, office, created_by, email, link_id) values (case when exists (select 1 from clinic.patients where id = $8::uuid) then gen_random_uuid() else $8::uuid end, $1, $2, $3, $4, $5, $6, $7) returning id",
+    [d.name, d.mobile, d.birth_year ?? null, d.office, d.by, d.email ?? null, d.link ?? null, sameId("patient", d.mobile, d.name)]);
+  return row!.id;
 }
 export async function addPatient(db: Db, s: Staff, office: string, d: Details) {
   mayWorkAt(s, office);
   const same = await one<{ id: string }>(db, "select id from clinic.patients where mobile = $1 and name = $2", [d.mobile, d.name]);
   if (same) return same.id;
-  const row = (await one<{ id: string }>(db, "insert into clinic.patients (name, mobile, birth_year, office, created_by) values ($1, $2, $3, $4, $5) returning id", [d.name, d.mobile, d.birth_year, office, s.id]))!;
-  await log(db, s.id, "patient.add", { patient: row.id });
-  return row.id;
+  const id = await openRecord(db, { ...d, office, by: s.id });
+  await log(db, s.id, "patient.add", { patient: id });
+  return id;
 }
 export async function editPatient(db: Db, s: Staff, id: string, d: Details) {
   await mayOpen(db, s, id);
   const old = await patientOf(db, id);
-  await db.query("update clinic.patients set name = $2, mobile = $3, birth_year = $4, updated_at = now() where id = $1", [id, d.name, d.mobile, d.birth_year]);
+  await db.query("update clinic.patients set name = $2, mobile = $3, birth_year = $4, email = $5, updated_at = now() where id = $1", [id, d.name, d.mobile, d.birth_year, d.email ?? null]);
   await log(db, s.id, "patient.edit", { patient: id, detail: { from: { name: old?.name, mobile: old?.mobile } } });
 }
 
@@ -85,12 +95,14 @@ export async function voidNote(db: Db, s: Staff, id: string, why: string) {
 export type ConsentKind = "care" | "teaching" | "publication";
 export const consentName: Record<ConsentKind, string> = { care: "درمان و عکس پرونده", teaching: "آموزش", publication: "انتشار" };
 export const consentsOf = (q: Q, patient: string) =>
-  many<{ kind: ConsentKind; given: boolean; at: Date; by: string | null }>(q, "select distinct on (c.kind) c.kind, c.given, c.at, s.name as by from clinic.consents c left join clinic.staff s on s.id = c.staff_id where c.patient_id = $1 order by c.kind, c.id desc", [patient]);
+  many<{ kind: ConsentKind; given: boolean; at: Date; by: string | null }>(q, "select distinct on (c.kind) c.kind, c.given, c.at, s.name as by from clinic.consents c left join clinic.staff s on s.id = c.staff_id where c.patient_id = $1 order by c.kind, c.at desc", [patient]);
 export async function setConsent(db: Db, s: Staff, patient: string, kind: string, given: boolean) {
   needClinical();
   await mayOpen(db, s, patient);
   if (s.role === "admin" || !(kind in consentName)) throw new Refused("این کار با شما نیست.");
   await db.query("insert into clinic.consents (patient_id, kind, given, staff_id) values ($1, $2, $3, $4)", [patient, kind, given, s.id]);
+  // Taking back consent to publish takes the pictures off the site at the same moment.
+  if (kind === "publication" && !given) await withdrawAll(db, patient);
   await log(db, s.id, given ? "consent.given" : "consent.withdrawn", { patient, detail: { kind } });
 }
 

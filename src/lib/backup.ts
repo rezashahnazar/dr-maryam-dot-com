@@ -2,7 +2,7 @@
 import type { Q } from "./db";
 
 /** Parents before children, so the copy can be put back in this order. */
-export const tables = ["staff", "audit", "links", "link_days", "patients", "visits", "visit_events", "notes", "consents", "photo_keys", "photos", "products", "batches", "treatments", "stock_moves", "rules", "returns", "prices", "charges", "payments", "obligations", "expenses", "closes", "messages", "passes", "checkins", "drafts", "offline_ops"] as const;
+export const tables = ["staff", "audit", "links", "link_days", "patients", "visits", "visit_events", "notes", "consents", "photo_keys", "photos", "products", "batches", "treatments", "stock_moves", "rules", "returns", "prices", "charges", "payments", "obligations", "expenses", "closes", "messages", "passes", "checkins", "intakes", "hours", "closures", "gallery", "settings", "outbox", "guide", "hubs", "conflicts", "drafts", "offline_ops"] as const;
 export type Backup = { made: string; format: 1; tables: Record<string, unknown[]> };
 
 export async function exportAll(q: Q): Promise<Backup> {
@@ -17,9 +17,10 @@ export async function importAll(q: Q, b: Backup) {
   const counts: Record<string, number> = {};
   for (const t of tables) {
     const rows = b.tables[t] ?? [];
-    for (let i = 0; i < rows.length; i += 200) await q.query(`insert into clinic.${t} overriding system value select * from jsonb_populate_recordset(null::clinic.${t}, $1::jsonb)`, [JSON.stringify(rows.slice(i, i + 200))]);
+    for (let i = 0; i < rows.length; i += 200) await q.query(`insert into clinic.${t} select * from jsonb_populate_recordset(null::clinic.${t}, $1::jsonb)`, [JSON.stringify(rows.slice(i, i + 200))]);
     counts[t] = rows.length;
   }
-  for (const t of ["audit", "visit_events", "consents"]) await q.query(`select setval(pg_get_serial_sequence('clinic.${t}', 'id'), coalesce((select max(id) from clinic.${t}), 0) + 1, false)`);
+  // This is a new database, whatever the copy says. An office computer compares everything with it again.
+  await q.query("delete from clinic.settings where key in ('epoch', 'hub')");
   return counts;
 }

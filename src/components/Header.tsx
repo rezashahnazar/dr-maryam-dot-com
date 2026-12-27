@@ -1,5 +1,6 @@
 import burgundy from "@/assets/brand/lockup-header-burgundy.svg";
 import { doctor } from "@/content/practice";
+import { sitePairs } from "@/lib/gallery";
 import { currentPrices } from "@/lib/pricebook";
 
 /** `home` keeps the menu's links on the page instead of loading it again. */
@@ -13,6 +14,7 @@ export async function Header({ home = false }: { home?: boolean }) {
         <nav aria-label="اصلی">
           <a href={home ? "#treatments" : "/treatments"}>درمان‌ها</a>
           {(await currentPrices()) && <a className="keep" href="/prices">قیمت‌ها</a>}
+          {(await sitePairs()).length > 0 && <a href="/before-after">قبل و بعد</a>}
           <a href={home ? "#offices" : "/#offices"}>مطب‌ها</a>
           <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
         </nav>

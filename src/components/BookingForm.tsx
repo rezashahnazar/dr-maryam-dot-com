@@ -3,11 +3,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { officeIds, offices, type OfficeId } from "@/content/practice";
 import { problem } from "@/content/messages";
-import { dayDate, dayName, longDay } from "@/lib/days";
-import { normalMobile, tidyName, validName } from "@/lib/input";
+import { dayDate, dayName, faDigits, longDay } from "@/lib/days";
+import { normalMobile, readEmail, tidyName, validName, type OnOffer } from "@/lib/input";
 
-export type Days = Record<OfficeId, string[]>;
-export type Done = { code: string; office: OfficeId; day: string };
+/** What can be asked for at each office. A day without times is asked for as a day, and the office phones. */
+export type Offered = Record<OfficeId, OnOffer>;
+export type Done = { code: string; office: OfficeId; day: string; clock?: string };
 
 /** Both offices and their phones. Shown when online booking is not open. */
 export function CallOffices() {
@@ -29,9 +30,10 @@ export function Received({ done, onClose }: { done: Done; onClose?: () => void }
   return (
     <div className="done" role="status" tabIndex={-1}>
       <h3>درخواست شما ثبت شد</h3>
-      <p>نوبت هنوز قطعی نیست. مطب {office.name} برای تعیین ساعت با شما تماس می‌گیرد.</p>
+      <p>{done.clock ? `این ساعت برای شما نگه داشته شد. مطب ${office.name} برای قطعی‌کردن آن با شما تماس می‌گیرد.` : `نوبت هنوز قطعی نیست. مطب ${office.name} برای تعیین ساعت با شما تماس می‌گیرد.`}</p>
       <dl>
         <div><dt>روز</dt><dd>{longDay(done.day)}</dd></div>
+        {done.clock && <div><dt>ساعت</dt><dd><bdi dir="ltr">{faDigits(done.clock)}</bdi></dd></div>}
         <div><dt>کد پیگیری</dt><dd><bdi dir="ltr">{done.code}</bdi></dd></div>
         <div><dt>تلفن مطب</dt><dd><a href={`tel:${office.tel}`}><bdi dir="ltr">{office.phone}</bdi></a></dd></div>
       </dl>
@@ -44,19 +46,23 @@ export function Received({ done, onClose }: { done: Done; onClose?: () => void }
   );
 }
 
-export function BookingForm({ days, office: first = "karaj", error = "", onDone }: { days: Days; office?: OfficeId; error?: string; onDone: (done: Done) => void }) {
+export function BookingForm({ offers: first, office: start = "karaj", error = "", onDone }: { offers: Offered; office?: OfficeId; error?: string; onDone: (done: Done) => void }) {
   const id = useId();
-  const [office, setOffice] = useState<OfficeId>(first);
-  const [day, setDay] = useState(days[first][0] ?? "");
+  const [offers, setOffers] = useState(first);
+  const [office, setOffice] = useState<OfficeId>(start);
+  const [day, setDay] = useState(first[start][0]?.day ?? "");
+  const [clock, setClock] = useState("");
   const [message, setMessage] = useState(error);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => setReady(true), []);
+  const times = offers[office].find((o) => o.day === day)?.times ?? null;
 
   const switchTo = (next: OfficeId) => {
     setOffice(next);
-    setDay(days[next][0] ?? "");
+    setDay(offers[next][0]?.day ?? "");
+    setClock("");
     setMessage("");
   };
 
@@ -68,15 +74,21 @@ export function BookingForm({ days, office: first = "karaj", error = "", onDone 
       if (field) (form.current!.elements.namedItem(field) as HTMLInputElement | null)?.focus();
     };
     if (!data.day) return fail("day");
+    if (times && !data.clock) return fail("clock");
     if (!validName(tidyName(data.name ?? ""))) return fail("name", "name");
     if (!normalMobile(data.mobile ?? "")) return fail("mobile", "mobile");
+    if (data.email?.trim() && !readEmail(data.email)) return fail("email", "email");
     setBusy(true);
     setMessage("");
     try {
       const res = await fetch("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-      const body = (await res.json().catch(() => ({}))) as { code?: string; why?: string };
-      if (res.ok && body.code) onDone({ code: body.code, office, day: data.day });
-      else fail(body.why ?? "server");
+      const body = (await res.json().catch(() => ({}))) as { code?: string; why?: string; clock?: string };
+      if (res.ok && body.code) return onDone({ code: body.code, office, day: data.day, clock: body.clock });
+      fail(body.why ?? "server");
+      if (body.why === "taken" || body.why === "day" || body.why === "clock") {
+        const fresh = (await fetch(`/api/times?at=${Date.now()}`).then((r) => r.json()).catch(() => null)) as { offers: Offered | null } | null;
+        if (fresh?.offers) { setOffers(fresh.offers); setClock(""); }
+      }
     } catch {
       fail("server");
     } finally {
@@ -99,28 +111,45 @@ export function BookingForm({ days, office: first = "karaj", error = "", onDone 
         {!ready && <noscript><p className="note">برای دیدن روزهای مطب دیگر: <a href="/book?office=karaj">کرج</a> <a href="/book?office=tehran">تهران</a></p></noscript>}
       </fieldset>
       <fieldset>
-        <legend>روز دلخواه</legend>
-        <div className="chips days">
-          {days[office].map((d) => (
-            <label key={d}>
-              <input type="radio" name="day" value={d} checked={d === day} onChange={() => { setDay(d); setMessage(""); }} />
-              <span>{dayName(d)}<small>{dayDate(d)}</small></span>
-            </label>
-          ))}
-        </div>
+        <legend>{times ? "روز" : "روز دلخواه"}</legend>
+        {offers[office].length ? (
+          <div className="chips days">
+            {offers[office].map(({ day: d }) => (
+              <label key={d}>
+                <input type="radio" name="day" value={d} checked={d === day} onChange={() => { setDay(d); setClock(""); setMessage(""); }} />
+                <span>{dayName(d)}<small>{dayDate(d)}</small></span>
+              </label>
+            ))}
+          </div>
+        ) : <p className="note">در روزهای پیش رو وقت خالی نیست. با مطب تماس بگیرید: <a href={`tel:${offices[office].tel}`}><bdi dir="ltr">{offices[office].phone}</bdi></a></p>}
       </fieldset>
+      {ready && times && (
+        <fieldset>
+          <legend>ساعت</legend>
+          <div className="chips times" key={`${office}${day}`}>
+            {times.map((t) => (
+              <label key={t}>
+                <input type="radio" name="clock" value={t} checked={t === clock} onChange={() => { setClock(t); setMessage(""); }} />
+                <span><bdi dir="ltr">{faDigits(t)}</bdi></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label className="field" htmlFor={`${id}-name`}>نام و نام خانوادگی</label>
       <input className="text" id={`${id}-name`} name="name" autoComplete="name" required minLength={3} maxLength={80} />
       <label className="field" htmlFor={`${id}-mobile`}>شماره‌ی موبایل</label>
       <input className="text ltr" id={`${id}-mobile`} name="mobile" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required maxLength={20} />
+      <label className="field" htmlFor={`${id}-email`}>ایمیل، برای تأیید و یادآوری (اختیاری)</label>
+      <input className="text ltr" id={`${id}-email`} name="email" type="email" inputMode="email" autoComplete="email" dir="ltr" maxLength={120} />
       {/* People never see this box. Programs that fill every box give themselves away. */}
       <div className="hp" aria-hidden="true">
         <label htmlFor={`${id}-website`}>website</label>
         <input id={`${id}-website`} name="website" tabIndex={-1} autoComplete="off" />
       </div>
-      <p className="note">ساعت را مطب تلفنی با شما هماهنگ می‌کند. فقط نام، موبایل، مطب و روز ذخیره می‌شود. <a href="/privacy">حریم خصوصی</a></p>
+      <p className="note">{times ? "مطب برای قطعی‌کردن نوبت با شما تماس می‌گیرد." : "ساعت را مطب تلفنی با شما هماهنگ می‌کند."} درباره‌ی دلیل مراجعه چیزی نمی‌پرسیم. <a href="/privacy">حریم خصوصی</a></p>
       <p className="err" role="alert">{message}</p>
-      <button type="submit" className="btn wide" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت درخواست"}</button>
+      <button type="submit" className="btn wide" disabled={busy || !offers[office].length}>{busy ? "در حال ثبت…" : "ثبت درخواست"}</button>
     </form>
   );
 }

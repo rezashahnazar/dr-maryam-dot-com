@@ -12,7 +12,9 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/prices` | The price list for both offices |
 | `/treatments`, `/treatments/…` | One page for each treatment, with its schematic animation |
 | `/offices/karaj`, `/offices/tehran` | Address, days, phone and map for each office |
-| `/book` | Request a visit (office and day). The office phones to set the time |
+| `/book` | Request a visit. Real free times once the hours are written in the app, otherwise a day; the office phones to confirm |
+| `/visit/…` | One visit, from the link in its email: time, place, and a way to cancel |
+| `/before-after` | Pairs of photos the doctor published. The page and its links exist only when there is at least one |
 | `/r/…` | Short links for reels. They count openings and mark a later booking with the reel |
 | `/my/…` | A patient's private page: treatments, lot numbers, next visit, aftercare, warning signs |
 | `/clinic` | The clinic app, for the doctor and her assistants |
@@ -29,10 +31,10 @@ common questions in `src/content/faq.ts`.
 | Calendar | Both offices by week, web requests waiting for a call, clashes |
 | Patients | One record across both offices: notes, treatments, photos, consent, warnings, balance |
 | Returns | Who should be back, from the dates set with each treatment |
-| Messages | Requests from Instagram, WhatsApp and the rest as tasks, and what each reel led to |
+| Messages | Instagram, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
 | Money | Payments, daily close against what was counted, month, expenses, due dates |
 | Stock | Batches with expiry, what is left, who received a lot |
-| Settings | Staff, prices, the log, offline use of this device, backup |
+| Settings | Staff, prices, hours and holidays, before and after, the site's question guide, email, messengers, the office computer, the log, offline use, backup |
 
 One entry for a treatment updates the record, the stock, the bill and the next visit in one transaction
 (`src/lib/care.ts`). Notes, treatments, stock moves, charges and payments are crossed out, never edited or
@@ -64,7 +66,8 @@ database, before it is stored.
 
 **Settings → This device** keeps a week of names, numbers and times on that device, encrypted. When the connection
 drops, any `/clinic` address opens that list with the device's PIN. New visits, arrivals, payments and notes wait
-there and are sent when the connection returns. It does not share entries between devices while offline.
+there and are sent when the connection returns. For a whole office that keeps working together without internet, put
+a copy on a computer there: see [office/README.md](office/README.md).
 
 ### Backup
 
@@ -75,6 +78,39 @@ DATABASE_URL=postgres://… BACKUP_PASSPHRASE='…' pnpm tsx scripts/restore.ts 
 ```
 
 Photo files are not in it.
+
+### Email
+
+Email through Resend is the only way the app writes to anyone by itself. Set `RESEND_API_KEY` and `MAIL_FROM`, then
+write who receives what in **Settings → Email**.
+
+- A patient who gave an address gets a confirmation with a calendar file, a reminder at 18:00 the evening before, and
+  a note if the visit is cancelled. No letter says why they are coming.
+- Each office hears about new requests and cancellations, the doctor about warning signs, and everyone gets one summary
+  each morning. These hold numbers and no names.
+
+Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning (`vercel.json`),
+tries failed letters again and hands over those more than a month ahead.
+
+### Messengers
+
+| Channel | Set | Then |
+| --- | --- | --- |
+| Telegram | `TELEGRAM_BOT_TOKEN` from `@BotFather` | **Settings → Messengers → Connect** |
+| Bale | `BALE_BOT_TOKEN` from Bale's `@botfather` | the same |
+| Instagram | `INSTAGRAM_TOKEN` and `INSTAGRAM_APP_SECRET` from a Meta app with Instagram Login and the messaging permission | put the address and verify token shown there into the app's Webhooks page, choose `messages`, then **Connect** |
+
+Meta delivers messages only while its app is live, and may ask for a review of the messaging permission. A message that
+describes a warning sign gets the fixed answer in `src/lib/warning.ts` at once and goes to the doctor. While clinical
+records are off, the text of messages is not kept.
+
+### The question guide
+
+Answers general questions on the site from its own pages (`src/lib/guide.ts`). Warning signs are matched first by fixed
+rules and never reach the model. An answer is shown only if it names a page, every number in it is on that page, and it
+holds none of the sentences a machine may not say here. Everything else is sent to the office phones. The doctor turns it
+on in three steps: off, trial in the office, open to patients. The last one unlocks after 20 of the latest 22 marked
+answers were right, and has to be earned again when the model changes.
 
 ### Drafts by a language model
 
@@ -126,5 +162,5 @@ See `.env.example` for every setting.
 ## Rules
 
 - No price figures, patient information, secrets or licensed font files in this repository.
-- The public booking form stores name, mobile, office and day. It never asks for a reason.
+- The public booking form stores name, mobile, office, day and time, and an email if given. It never asks for a reason.
 - Treatment text and animations are general. The doctor approves changes to them.

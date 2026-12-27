@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { hasDb, pool } from "@/lib/db";
+import { isHub } from "@/lib/hub";
 import { demo } from "@/lib/mode";
 import { anyStaff, MIN_PASSWORD, setupKeySet } from "@/lib/staff";
 import { setup } from "../actions";
@@ -8,7 +9,7 @@ import { Door } from "../ui/door";
 
 /** The first account. It opens once, for whoever holds the key set on the server. */
 export default async function Setup() {
-  if (demo() || !hasDb() || (await anyStaff(pool()))) redirect("/clinic/login");
+  if (demo() || isHub() || !hasDb() || (await anyStaff(pool()))) redirect("/clinic/login");
   if (!setupKeySet()) return <Door title="راه‌اندازی"><p>پایگاه داده وصل است. حالا در تنظیمات پروژه در ورسل، یک متغیر به نام <bdi dir="ltr">CLINIC_SETUP_KEY</bdi> با یک عبارت دلخواه (دست‌کم ۱۲ نویسه) بسازید و دوباره منتشر کنید. همان عبارت را اینجا می‌پرسیم.</p></Door>;
   return (
     <Door title="حساب اول">

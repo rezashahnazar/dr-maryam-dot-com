@@ -9,6 +9,7 @@ import { doctorOnly, mayOpen, needClinical } from "./access";
 import { treatmentsOf } from "./care";
 import { latinDigits, shortDay, today } from "./days";
 import { isId, one, type Db } from "./db";
+import { intakeOf, intakeQuestions } from "./passes";
 import { notesOf, patientOf } from "./patients";
 import { Refused } from "./refused";
 import type { Staff } from "./staff";
@@ -69,8 +70,9 @@ export async function draft(db: Db, s: Staff, kind: Draft, input: { patient?: st
     const p = (await patientOf(db, input.patient!))!;
     if (kind === "note") material = anonymous(input.text ?? "", p.name);
     else {
-      const [notes, done] = await Promise.all([notesOf(db, p.id), treatmentsOf(db, p.id)]);
+      const [notes, done, said] = await Promise.all([notesOf(db, p.id), treatmentsOf(db, p.id), intakeOf(db, p.id)]);
       material = anonymous([
+        ...(said ? [`${shortDay(today(said.at))} پاسخ‌های خود بیمار: ${said.answers.yes.map((k) => `${intakeQuestions[k as keyof typeof intakeQuestions]} بله`).join(" ") || "به همه «خیر»"}${said.answers.note ? `. ${said.answers.note}` : ""}`] : []),
         ...notes.filter((x) => !x.void_at).slice(0, 12).map((x) => `${shortDay(today(x.at))} ${x.kind === "warning" ? "هشدار" : "یادداشت"}: ${x.body}`),
         ...done.filter((x) => !x.void_at).slice(0, 12).map((x) => `${shortDay(x.day)} درمان: ${x.name}${x.amount ? `، ${x.amount} ${x.unit ?? ""}` : ""}${x.areas.length ? `، ${x.areas.map((a) => a.area).join("، ")}` : ""}${x.note ? `. ${x.note}` : ""}`),
       ].join("\n"), p.name);

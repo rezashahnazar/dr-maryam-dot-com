@@ -4,9 +4,11 @@ import { Atlas } from "@/components/Atlas";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
+import { Pairs } from "@/components/Pairs";
 import { PriceTable } from "@/components/PriceTable";
 import { doctor, officeIds, offices } from "@/content/practice";
 import { bySlug, care, fillerWarning, groups, inGroup, treatments } from "@/content/treatments";
+import { pairNote, sitePairs } from "@/lib/gallery";
 import { pageMeta } from "@/lib/meta";
 import { currentPrices } from "@/lib/pricebook";
 import { faDate, priced } from "@/lib/prices";
@@ -30,7 +32,7 @@ export default async function TreatmentPage({ params }: Props) {
   if (!t) notFound();
   const group = groups.find((g) => g.id === t.group)!;
   const others = inGroup(t.group).filter((x) => x.slug !== t.slug);
-  const prices = await currentPrices();
+  const prices = await currentPrices(), pairs = await sitePairs(t.slug);
   const rows = prices ? priced(prices, t.slug).flatMap((g) => g.items) : [];
 
   return (
@@ -74,6 +76,13 @@ export default async function TreatmentPage({ params }: Props) {
             </div>
           </div>
         </article>
+        {pairs.length > 0 && (
+          <section className="others" aria-labelledby="pairs">
+            <h2 id="pairs">قبل و بعد</h2>
+            <Pairs pairs={pairs.slice(0, 6)} titles={false} />
+            <p className="note">{pairNote()}</p>
+          </section>
+        )}
         {others.length > 0 && (
           <section className="others" aria-labelledby="others">
             <h2 id="others">دیگر درمان‌های این دسته</h2>

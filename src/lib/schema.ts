@@ -1,7 +1,8 @@
 /** Structured data for search engines and answer engines. It says only what the pages themselves say. */
 import { doctor, officeIds, offices, type OfficeId } from "@/content/practice";
 import { treatments, type Treatment } from "@/content/treatments";
-import { ORIGIN } from "./site";
+import { ORIGIN } from "./origin";
+import type { Hours } from "./schedule";
 
 const personId = `${ORIGIN}/#maryam`;
 const clinicId = (id: OfficeId) => `${ORIGIN}/offices/${id}#clinic`;
@@ -19,8 +20,9 @@ export const person = () => ({
   workLocation: officeIds.map((id) => ({ "@id": clinicId(id) })),
 });
 
-export const clinic = (id: OfficeId) => {
-  const o = offices[id];
+const englishDay = { Sat: "Saturday", Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" } as const;
+export const clinic = (id: OfficeId, hours?: Hours) => {
+  const o = offices[id], open = o.days.flatMap((d) => { const h = hours?.[id][d]; return h ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: `https://schema.org/${englishDay[d]}`, opens: h.opens, closes: h.closes }] : []; });
   return {
     "@type": "MedicalClinic",
     "@id": clinicId(id),
@@ -33,6 +35,7 @@ export const clinic = (id: OfficeId) => {
     geo: { "@type": "GeoCoordinates", latitude: o.geo.lat, longitude: o.geo.lng },
     hasMap: o.map,
     employee: { "@id": personId },
+    ...(open.length ? { openingHoursSpecification: open } : {}),
   };
 };
 
