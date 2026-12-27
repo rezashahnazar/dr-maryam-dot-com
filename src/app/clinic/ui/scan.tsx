@@ -24,11 +24,11 @@ async function reader(): Promise<Reader> {
 }
 
 /** Reads the codes on a box. Several codes on one box add up; it closes when the lot and expiry are known. */
-export function Scan({ onBox, label = "خواندن با دوربین" }: { onBox: (b: Box) => void; label?: string }) {
+export function Scan({ onBox, label = "خواندن با دوربین", className = "btn ghost wide" }: { onBox: (b: Box) => void; label?: string; className?: string }) {
   const [on, setOn] = useState(false), [can, setCan] = useState(false);
   useEffect(() => setCan(canGuide()), []);
   if (!can) return null;
-  return <><button type="button" className="btn ghost wide" onClick={() => setOn(true)}>{label}</button>{on && <View onBox={(b) => { onBox(b); }} onClose={() => setOn(false)} />}</>;
+  return <><button type="button" className={className} onClick={() => setOn(true)}>{label}</button>{on && <View onBox={(b) => { onBox(b); }} onClose={() => setOn(false)} />}</>;
 }
 function View({ onBox, onClose }: { onBox: (b: Box) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null), video = useRef<HTMLVideoElement>(null), found = useRef<Box>({}), done = useRef(onClose), tell = useRef(onBox);

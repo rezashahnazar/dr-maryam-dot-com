@@ -604,3 +604,6 @@ form[data-busy]{cursor:progress}
 .early li>span{flex:1;min-width:0}
 .early li .text{min-height:0}
 .early .plain+.more{margin-top:6px}
+.reply .aim{margin-inline-end:7px;vertical-align:-3px}
+.f>.with{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.with .text{min-height:0;padding:0}

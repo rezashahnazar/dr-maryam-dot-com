@@ -89,12 +89,12 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
             {groups.map((g) => <optgroup key={g.name} label={g.name}>{g.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>)}
           </select>
         </label>
-        <div className="f"><label className="f"><span>از کدام بسته</span>
-          <select name="batch" value={batch} onChange={(e) => setBatch(e.target.value)} disabled={!item}>
+        <div className="f"><span className="with">از کدام بسته{batches.length > 0 && <Scan label="خواندن کد" className="text" onBox={(b) => { const hit = b.lot && batches.find((x) => x.lot === b.lot!.toUpperCase() && (!item || x.items.includes(item.id))); if (hit) { if (!item && hit.items.length === 1) setItem(all.find((i) => i.id === hit.items[0]) ?? null); setBatch(hit.id); } }} />}</span>
+          <select aria-label="از کدام بسته" name="batch" value={batch} onChange={(e) => setBatch(e.target.value)} disabled={!item}>
             {boxes.map((b) => <option key={b.id} value={b.id}>{`${b.product}، سری ${b.lot}، ${fa(b.left)} ${b.unit} مانده، تا ${b.expires}`}</option>)}
             <option value="">{item && !boxes.length ? "بسته‌ای در انبار نیست، بدون انبار" : "بدون انبار"}</option>
           </select>
-        </label>{batches.length > 0 && <Scan label="خواندن کد بسته" onBox={(b) => { const hit = b.lot && batches.find((x) => x.lot === b.lot!.toUpperCase() && (!item || x.items.includes(item.id))); if (hit) { if (!item && hit.items.length === 1) setItem(all.find((i) => i.id === hit.items[0]) ?? null); setBatch(hit.id); } }} />}</div>
+        </div>
       </div>
 
       <div className="f"><span>محل</span>
