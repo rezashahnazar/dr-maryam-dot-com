@@ -312,7 +312,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   async function HubView() {
     const [list, clash, st] = await Promise.all([hubs(db), conflicts(db), isHub() ? hubState(db) : null]);
     const words: Record<string, string> = { both: "در هر دو جا تغییر کرده بود. آخرین تغییر ماند.", orphan: "به چیزی اشاره می‌کند که نرسیده است." };
-    const titles: Record<string, string> = { visits: "نوبت", patients: "بیمار", returns: "پیگیری", messages: "پیام", staff: "همکار", closes: "بستن حساب", obligations: "سررسید", prices: "قیمت", products: "کالا", batches: "سری ساخت", links: "لینک", hours: "ساعت کار", closures: "تعطیلی" };
+    const titles: Record<string, string> = { settings: "تنظیمات", members: "عضو باشگاه", cards: "کارت", visits: "نوبت", patients: "بیمار", returns: "پیگیری", messages: "پیام", staff: "همکار", closes: "بستن حساب", obligations: "سررسید", prices: "قیمت", products: "کالا", batches: "سری ساخت", links: "لینک", hours: "ساعت کار", closures: "تعطیلی" };
     const label = (r: Record<string, unknown> | null) => (r ? [r.name, r.label, r.day, r.clock, r.status].filter((x) => typeof x === "string").map((x) => faDigits(x as string)).join("، ") : "");
     return (
       <div className="two">
@@ -366,6 +366,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     );
   }
   async function Agents() {
+    if (isHub()) return <Panel title="دستیار هوشمند خودم"><div className="stack"><p>دستیار به سایت وصل می‌شود، نه به این رایانه. تأیید کارهایش هم آنجاست.</p><div className="do start"><a className="btn" href={`${ORIGIN}/clinic/settings?view=agents`}>باز کردن در سایت</a></div></div></Panel>;
     const [asks, list, open] = await Promise.all([asksFor(db, s), agentsOf(db, s, true), recordOpen(db)]), url = `${ORIGIN}/mcp`;
     return (
       <div className="stack-panels" data-guide="agents">

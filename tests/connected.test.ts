@@ -10,6 +10,7 @@ import { approvedPages, askGuide, check, mark, setStage, stageOf, trial, TRIAL }
 import { signPlan, VERSION } from "@/lib/ai";
 import { followupAnswered } from "@/lib/followups";
 import { newPiece } from "@/lib/pieces";
+import { clubRules } from "@/lib/club";
 import { apply, changes, conflicts, cursor, epoch, hubBy, makeHub, version } from "@/lib/hub";
 import { syncOnce } from "@/lib/hub-run";
 import { connect, fromBot, fromInstagram, hookKey, isHook, isMeta, split } from "@/lib/inbound";
@@ -392,6 +393,23 @@ describe("the office computer", () => {
     await cloud.query("update clinic.returns set status = 'done' where id = $1", [back.id]);
     await sync();
     expect(await one(hub, "select status, treatment_id from clinic.returns where id = $1", [back.id])).toEqual({ status: "done", treatment_id: back.treatment_id });
+  });
+  it("shares what the doctor switches on, and never a copy's own keys", async () => {
+    const value = async (db: Db, key: string) => (await one<{ value: unknown }>(db, "select value from clinic.settings where key = $1", [key]))?.value;
+    const put = (db: Db, key: string, v: unknown) => db.query("insert into clinic.settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value, at = now()", [key, JSON.stringify(v)]);
+    await put(cloud, "club", { on: true, share: 40 }); await put(cloud, "instagram", { token: "only here" }); await put(cloud, "channels", { bale: "@x" });
+    await sync();
+    expect(await value(hub, "club")).toEqual({ on: true, share: 40 });
+    expect((await clubRules(hub)).on).toBe(true);
+    expect(await value(hub, "instagram")).toBeUndefined(); expect(await value(hub, "channels")).toBeUndefined();
+    await put(hub, "ai", { off: ["brief"] }); await put(hub, "club", { on: true, share: 30 });
+    await sync();
+    expect(await value(cloud, "ai")).toEqual({ off: ["brief"] }); expect(await value(cloud, "club")).toEqual({ on: true, share: 30 });
+    expect(await value(cloud, "hub")).toBeUndefined(); expect(await value(hub, "epoch")).not.toEqual(await value(cloud, "epoch"));
+    // Even a caller with a good key cannot write another setting.
+    const names = await apply(cloud, [{ t: "settings", k: "instagram", at: new Date().toISOString(), r: { key: "instagram", value: { token: "theirs" } } }, { t: "settings", k: "club", at: new Date().toISOString(), r: { key: "epoch", value: "x" } }], { from: "x", unseen: "0", veiled: false, skew: 0 });
+    expect(names.done).toBe(0); expect(await value(cloud, "instagram")).toEqual({ token: "only here" });
+    await put(cloud, "ai", { off: [] }); await sync();
   });
   it("lets the later change stand, and shows both", async () => {
     await cloud.query("update clinic.patients set email = 'early@example.com' where id = $1", [patient]);

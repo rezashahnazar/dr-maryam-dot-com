@@ -6,8 +6,10 @@ import { allCampaigns, campaignOf, goTo, ideas, lift, listeners, reach, results,
 import { clubRules } from "@/lib/club";
 import { addDays, dayDate, faDigits, longDay, near, today } from "@/lib/days";
 import { pool } from "@/lib/db";
+import { isHub } from "@/lib/hub";
 import { mailOn } from "@/lib/mail";
 import { demo } from "@/lib/mode";
+import { ORIGIN } from "@/lib/origin";
 import { allPieces } from "@/lib/pieces";
 import { closuresFrom, openDaysOf } from "@/lib/schedule";
 import { campaignDrop, campaignNew, campaignStop } from "../../actions";
@@ -21,6 +23,7 @@ const state = (c: Campaign) => (c.state === "draft" ? "پیش‌نویس" : c.st
 export default async function Campaigns({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await need(), q = await searchParams, db = pool();
   if (s.role === "assistant") redirect("/clinic");
+  if (isHub()) return <><Top title="کمپین‌ها" /><Panel title="از سایت"><div className="stack"><p>ایمیل‌ها از سایت فرستاده می‌شوند. کمپین‌ها را آنجا بسازید و ببینید.</p><div className="do start"><a className="btn" href={`${ORIGIN}/clinic/campaigns`}>باز کردن در سایت</a></div></div></Panel></>;
   if (q.id) return <One id={q.id} />;
   const [list, say, people, done, pieces, closed] = await Promise.all([allCampaigns(db), ideas(db), listeners(db), results(db), allPieces(db), closuresFrom(db)]);
   const by = new Map(done.map((r) => [r.id, r])), now = list.filter((c) => c.state === "draft" || c.state === "on"), past = list.filter((c) => !now.includes(c)), all = done.reduce((a, r) => ({ sent: a.sent + r.sent, came: a.came + r.came }), { sent: 0, came: 0 });

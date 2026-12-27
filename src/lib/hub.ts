@@ -21,6 +21,8 @@ type Table = {
   clinical?: true;
   /** What a row says about someone's health. Blanked before it goes to a copy that may not hold it. */
   veil?: Record<string, unknown>;
+  /** Only these rows belong to both copies. */
+  only?: readonly string[];
 };
 const id = ["id"] as const;
 /** Parents before children, so a row never arrives before the one it points to. */
@@ -37,6 +39,8 @@ export const synced: readonly Table[] = [
   { name: "passes", key: id, clinical: true }, { name: "checkins", key: id, clinical: true }, { name: "intakes", key: id, clinical: true },
   { name: "loose_ends", key: id, clinical: true }, { name: "plans", key: id, clinical: true }, { name: "followups", key: id, clinical: true }, { name: "pieces", key: id },
   { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } }, { name: "members", key: ["patient_id"] }, { name: "credits", key: id }, { name: "credit_uses", key: id }, { name: "card_batches", key: id }, { name: "cards", key: id }, { name: "waitlist", key: id }, { name: "freed", key: id },
+  // The same list is in migration 0014. A key or a cursor of one copy must never reach the other.
+  { name: "settings", key: ["key"], only: ["club", "ai", "booking", "online", "reviews", "guide", "agents"] },
 ];
 const tableOf = (name: string) => synced.find((t) => t.name === name);
 /** Written once and only ever crossed out, so the crossed-out copy is always the newer one. */
@@ -112,7 +116,7 @@ export async function apply(db: Db, rows: readonly Row[], side: Side): Promise<A
     const order = [...rows].sort((a, b) => synced.findIndex((t) => t.name === a.t) - synced.findIndex((t) => t.name === b.t));
     for (const row of order) {
       const t = tableOf(row.t);
-      if (!t || typeof row.k !== "string" || !row.r || typeof row.r !== "object" || (t.clinical && !clinicalOn()) || (t.key[0] === "id" && !isId(row.k))) continue;
+      if (!t || (t.only && (!t.only.includes(row.k) || row.r?.key !== row.k)) || typeof row.k !== "string" || !row.r || typeof row.r !== "object" || (t.clinical && !clinicalOn()) || (t.key[0] === "id" && !isId(row.k))) continue;
       const at = new Date(new Date(row.at).getTime() + side.skew), veil = new Set(side.veiled && t.veil ? Object.keys(t.veil) : []);
       if (Number.isNaN(at.getTime())) continue;
       const here = await one<{ r: Record<string, unknown>; at: Date; origin: string; fresh: boolean }>(c, `select to_jsonb(x)${t.name === "photos" ? " - 'bytes' - 'path'" : ""} as r, s.at, s.origin, s.tx >= $3::xid8 as fresh from clinic.${t.name} x join clinic.stamps s on s.tbl = $1 and s.key = $2::text where ${t.key[0] === "id" ? "x.id = $2::text::uuid" : `${keyOf(t)} = $2::text`}`, [t.name, row.k, side.unseen]);

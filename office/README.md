@@ -32,6 +32,7 @@ One office computer for each office is the usual setup. Both can run at the same
 - Both sides changed the same thing while apart: the later change stands, and both versions are shown under Settings, "رایانه‌ی مطب", until someone has looked.
 - The same person booked for the same day on both sides: the visit that is further along stays, and the other is cancelled.
 - Emails to patients are sent by the website once it hears about a visit. The office computer never sends any.
+- The club's rules, the parts of the assistant that are on, booking and review letters are the same in both: change them in either place. Campaigns and people's own AI agents work only on the website, and their screens here lead there.
 - **While the website may not hold health records** (`CLINICAL_RECORDS` is not `on` there), notes, treatments, photos, consent and the patient's answers stay on this computer. The website receives visits, amounts, stock and dates without treatment names. The first sync after it is turned on sends the rest.
 
 ## Looking after it
