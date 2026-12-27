@@ -73,7 +73,7 @@ export type Intake = { yes: string[]; note: string | null };
 export const intakeOf = (q: Q, patient: string) => one<{ answers: Intake; at: Date }>(q, "select answers, at from clinic.intakes where patient_id = $1 order by at desc limit 1", [patient]);
 /** Asked once before each visit: when one is coming, and nothing was answered in the last month. */
 export const wantsIntake = async (q: Q, patient: string) =>
-  Boolean(await one(q, "select 1 from clinic.visits where patient_id = $1 and status in ('new', 'confirmed') and day >= current_date and not exists (select 1 from clinic.intakes where patient_id = $1 and at > now() - interval '30 days') limit 1", [patient]));
+  Boolean(await one(q, "select 1 from clinic.visits where patient_id = $1 and status in ('new', 'confirmed') and day >= (now() at time zone 'Asia/Tehran')::date and not exists (select 1 from clinic.intakes where patient_id = $1 and at > now() - interval '30 days') limit 1", [patient]));
 export async function saveIntake(db: Db, patient: string, answers: Record<string, string>, note: string) {
   const keys = Object.keys(intakeQuestions);
   if (keys.some((k) => answers[k] !== "yes" && answers[k] !== "no")) throw new Refused("به همه‌ی سؤال‌ها جواب بدهید.");

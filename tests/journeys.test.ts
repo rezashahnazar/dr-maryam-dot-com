@@ -2,7 +2,7 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeLoose, draftPiece, draftPlan, draftReply, fillVisit, findOpen, looseOf, looseOn, may, planOf, readAhead, readHint, readOpen, readPiece, readVisit, readyBrief, setSwitches, signPlan, sortMessage, switchedOff, tally } from "@/lib/ai";
-import { attention } from "@/lib/attention";
+import { attention, placeNow } from "@/lib/attention";
 import { recordTreatment, voidTreatment, type NewTreatment } from "@/lib/care";
 import { addDays, today } from "@/lib/days";
 import { many, one, type Db } from "@/lib/db";
@@ -117,7 +117,8 @@ describe("the journeys", () => {
     expect(asked).toHaveLength(1);
     expect((await looseOn(db, now, ["karaj"]))[0]).toMatchObject({ patient_id: patient, clock: "16:00" });
     expect(await looseOn(db, now, ["tehran"])).toHaveLength(0);
-    expect((await attention(db, doctor)).some((x) => x.title.includes("برای لب هنوز تصمیم نگرفته"))).toBe(true);
+    // The visit is in Karaj. On a day she is in Tehran, it is not on her list there.
+    expect((await attention(db, doctor)).some((x) => x.title.includes("برای لب هنوز تصمیم نگرفته"))).toBe((await placeNow(db, doctor)) !== "tehran");
     expect((await attention(db, assistant)).some((x) => x.title.includes("برای لب"))).toBe(false);
     const [l] = await looseOf(db, patient);
     await refused(closeLoose(db, assistant, l!.id, true));

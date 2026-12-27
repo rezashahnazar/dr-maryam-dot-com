@@ -32,7 +32,7 @@ export const byEmail = () => demo() || mailOn();
 /** Whom nobody has heard from: not reachable by email, or written to three days ago without an answer. */
 export const unanswered = (q: Q, offices: readonly OfficeId[], day = today()) => many<Due>(q, `select f.id, f.patient_id, p.name, p.mobile, f.office, f.due, t.item, f.status from clinic.followups f join clinic.patients p on p.id = f.patient_id join clinic.treatments t on t.id = f.treatment_id
   where f.office = any($1) and f.due > $2::date - ${OPEN_DAYS} and ((f.status = 'open' and f.due <= $2 and (p.email is null or not $3 or f.due < $2::date - 3)) or (f.status = 'sent' and f.due <= $2::date - 3)) order by f.due limit 100`, [offices, day, byEmail()]);
-export const followupsOf = (q: Q, patient: string) => many<{ due: string; status: string }>(q, "select due, status from clinic.followups where patient_id = $1 and status in ('open', 'sent') and due >= current_date order by due limit 4", [patient]);
+export const followupsOf = (q: Q, patient: string) => many<{ due: string; status: string }>(q, "select due, status from clinic.followups where patient_id = $1 and status in ('open', 'sent') and due >= (now() at time zone 'Asia/Tehran')::date order by due limit 4", [patient]);
 export async function heard(db: Db, s: Staff, id: string) {
   const f = isId(id) ? await one<{ patient_id: string }>(db, "select patient_id from clinic.followups where id = $1", [id]) : undefined;
   if (!f) throw new Refused("پیدا نشد.");
@@ -41,5 +41,5 @@ export async function heard(db: Db, s: Staff, id: string) {
   await log(db, s.id, "followup.heard", { patient: f.patient_id });
 }
 /** The person behind a letter's link. The link opens one question and nothing of the record. */
-export const followupHolder = (q: Q, id: string) => (isId(id) ? one<{ id: string }>(q, "select f.patient_id as id from clinic.followups f where f.id = $1 and f.status in ('open', 'sent', 'answered') and f.due > current_date - $2::int and f.due <= current_date", [id, OPEN_DAYS]) : Promise.resolve(undefined));
+export const followupHolder = (q: Q, id: string) => (isId(id) ? one<{ id: string }>(q, "select f.patient_id as id from clinic.followups f where f.id = $1 and f.status in ('open', 'sent', 'answered') and f.due > (now() at time zone 'Asia/Tehran')::date - $2::int and f.due <= (now() at time zone 'Asia/Tehran')::date", [id, OPEN_DAYS]) : Promise.resolve(undefined));
 export const followupAnswered = (q: Q, id: string) => q.query("update clinic.followups set status = 'answered', answered_at = coalesce(answered_at, now()) where id = $1 and status <> 'dropped'", [id]);
