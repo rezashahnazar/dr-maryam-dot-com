@@ -26,7 +26,7 @@ export function PasskeyEnter() {
       location.href = "/clinic";
     } catch (e) { setError(said(e)); setBusy(false); }
   };
-  return <><button type="button" className="btn ghost wide" disabled={busy} onClick={go}>ورود با چهره یا اثر انگشت</button><p className="err" role="alert">{error}</p></>;
+  return <><button type="button" className="btn ghost wide" disabled={busy} onClick={go}>ورود با چهره یا اثر انگشت</button>{error && <p className="err" role="alert">{error}</p>}</>;
 }
 export function PasskeyAdd() {
   const router = useRouter(), [on, setOn] = useState<boolean | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -41,5 +41,5 @@ export function PasskeyAdd() {
       router.refresh();
     } catch (e) { setError(said(e)); } finally { setBusy(false); }
   };
-  return <><button type="button" className="btn" disabled={busy} onClick={add}>ثبت همین دستگاه</button><p className="err" role="alert">{error}</p></>;
+  return <><button type="button" className="btn" disabled={busy} onClick={add}>ثبت همین دستگاه</button>{error && <p className="err" role="alert">{error}</p>}</>;
 }

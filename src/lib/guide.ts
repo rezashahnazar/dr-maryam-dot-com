@@ -71,7 +71,8 @@ export function check(raw: string | null, pages: readonly Page[]): { page: Page;
   const page = pages.find((p) => p.id === got.page), text = typeof got.text === "string" ? got.text.trim() : "";
   if (got.kind !== "answer" || !page || text.length < 8 || text.length > 600) return null;
   if (!mayTellPatient(text) || alarmIn(text) || /https?:|www\./.test(text)) return null;
-  return onlyNumbersFrom(text, `${page.title} ${page.text}`) ? { page, text } : null;
+  // The two phones are the same on every page, so they may stand beside any answer.
+  return onlyNumbersFrom(text, `${page.title} ${page.text} ${officeIds.map((o) => offices[o].phone).join(" ")}`) ? { page, text } : null;
 }
 
 export const askPages = (question: string, pages: readonly Page[]) => complete("guide", `${RULES}\n\n<pages>\n${pages.map((p) => `[${p.id}] ${p.title}: ${p.text}`).join("\n")}\n</pages>`, `<question>\n${question}\n</question>`, { max: 400, wait: 20_000 });
@@ -96,7 +97,9 @@ export async function askGuide(db: Db, stage: "staff" | "patients", raw: string)
 }
 export type Asked = { id: string; at: Date; stage: "staff" | "patients"; question: string; kind: Answer["kind"]; answer: string; page: string | null; good: boolean | null };
 export const asked = (q: Q) => many<Asked>(q, "select id, at, stage, question, kind, answer, page, good from clinic.guide where question <> '' order by at desc limit 40");
-export const askedToday = async (q: Q) => (await one<{ n: number }>(q, "select count(*)::int as n from clinic.guide where stage = 'patients' and at >= $1::date", [today()]))!.n;
+/** What patients may ask in a day, on the site and in messengers together. Past it, everyone is sent to the office. */
+const DAILY = 200;
+export const roomToday = async (q: Q) => (await one<{ n: number }>(q, "select count(*)::int as n from clinic.guide where stage = 'patients' and model is not null and at >= $1::date", [today()]))!.n < DAILY;
 export async function mark(db: Db, s: Staff, id: string, good: boolean) {
   doctorOnly(s);
   if (isId(id)) await db.query("update clinic.guide set good = $2, marked_by = $3 where id = $1", [id, good, s.id]);

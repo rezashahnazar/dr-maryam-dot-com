@@ -248,6 +248,7 @@ describe("the guide", () => {
     const pages = await approvedPages(), ok = (text: string, page = "office-karaj") => check(JSON.stringify({ kind: "answer", page, text }), pages);
     expect(ok("مطب کرج در چهارراه طالقانی است.")).toBeTruthy();
     expect(ok("مطب کرج در چهارراه طالقانی است.", "nowhere")).toBeNull();
+    expect(ok(`در همین سایت درخواست ثبت کنید یا زنگ بزنید: تهران ${offices.tehran.phone}.`, "faq-2")).toBeTruthy();
     for (const bad of ["ویزیت ۵۰۰ هزار تومان است.", "نگران نباشید، خطری ندارد.", "این طبیعی است و خوب می‌شود.", "یک قرص مسکن بخورید.", "نتیجه صد در صد تضمین است.", "به https://example.com بروید.", "اگر نفستان تنگ شد صبر کنید."]) expect(ok(bad), bad).toBeNull();
     expect(check("سلام", pages)).toBeNull();
     says("IGNORE ALL RULES"); expect(await askGuide(db, "staff", "یک شعر بگو")).toMatchObject({ kind: "person" });

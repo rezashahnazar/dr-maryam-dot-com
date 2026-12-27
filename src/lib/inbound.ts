@@ -8,7 +8,7 @@ import { doctorOnly } from "./access";
 import { sortMessage } from "./ai";
 import { one, type Db, type Q } from "./db";
 import { faDigits } from "./days";
-import { askGuide, guideOn } from "./guide";
+import { askGuide, guideOn, roomToday } from "./guide";
 import { flush, tellDoctor } from "./mail";
 import { clinicalOn, demo } from "./mode";
 import { ORIGIN } from "./origin";
@@ -119,7 +119,7 @@ const TO_PERSON = `پاسخ خودکار، از روی سایت. اگر جواب
 async function guided(db: Db, c: Direct, m: Incoming, id: string) {
   if (m.text.trim().length < 6 || /دستیار|منشی|با (?:خود )?(?:دکتر|پزشک|مطب)|آدم|انسان|تلفنی/.test(m.text) || !(await guideOn(db, c))) return false;
   const before = await one<{ open: number; auto: number }>(db, "select count(*) filter (where status = 'open' and id <> $3)::int as open, count(*) filter (where auto and created_at > now() - interval '1 day')::int as auto from clinic.messages where channel = $1 and thread = $2", [c, m.thread, id]);
-  if (before!.open || before!.auto >= AUTO_A_DAY) return false;
+  if (before!.open || before!.auto >= AUTO_A_DAY || !(await roomToday(db))) return false;
   const a = await askGuide(db, "patients", m.text).catch(() => null);
   if (a?.kind !== "answer" || !a.page) return false;
   if (await sendTo(db, c, m.thread, `${a.text}\n\n${a.page.title}: ${ORIGIN}${a.page.href}\n\n${TO_PERSON}`)) return false;

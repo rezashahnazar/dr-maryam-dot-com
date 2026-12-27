@@ -14,6 +14,7 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/offices/karaj`, `/offices/tehran` | Address, days, phone and map for each office |
 | `/book` | Request a visit. Real free times once the hours are written in the app, otherwise a day; the office phones to confirm |
 | `/visit/…` | One visit, from the link in its email: time, place, and a way to cancel |
+| `/sooner/…` | An earlier time that opened, for someone who asked to hear about one |
 | `/before-after` | Pairs of photos the doctor published. The page and its links exist only when there is at least one |
 | `/r/…` | Short links for reels. They count openings and mark a later booking with the reel |
 | `/my/…` | A patient's private page: treatments, lot numbers, next visit, aftercare, warning signs |
@@ -28,12 +29,12 @@ common questions in `src/content/faq.ts`.
 | Part | What it does |
 | --- | --- |
 | Today | The day's visits, and a short ranked list of what needs this person at the office they are in |
-| Calendar | Both offices by week, web requests waiting for a call, clashes |
+| Calendar | Both offices by week, web requests waiting for a call, clashes, and who wants to come sooner |
 | Patients | One record across both offices: notes, treatments, photos, consent, warnings, balance |
 | Returns | Who should be back, from the dates set with each treatment |
-| Messages | Instagram, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
-| Money | Payments, daily close against what was counted, month, expenses, due dates |
-| Stock | Batches with expiry, what is left, who received a lot |
+| Messages | Instagram, WhatsApp, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
+| Money | Payments, daily close against what was counted, month, expenses, due dates, and how the practice is doing: first visits, attendance, reviews kept, waste |
+| Stock | Batches with expiry, what is left, who received a lot. The code on a box is read with the camera |
 | Settings | Staff, prices, hours and holidays, before and after, the site's question guide, email, messengers, the office computer, the log, offline use, backup |
 
 One entry for a treatment updates the record, the stock, the bill and the next visit in one transaction
@@ -52,6 +53,9 @@ opens a patient only after writing a reason, which the doctor reads in the log.
 4. Open `/clinic`, give the phrase, and make the first account. Invite everyone else from **Settings → Staff**. Each person chooses their own password.
 
 Online booking on the site opens by itself once every office has someone who can read its requests.
+
+**Settings → This device** also turns on signing in with a face or a fingerprint (`src/lib/passkeys.ts`). The device keeps
+the secret half of the key. Closing an account, or a new password, removes its devices.
 
 ### Clinical records are a separate switch
 
@@ -89,6 +93,11 @@ write who receives what in **Settings → Email**.
 - Each office hears about new requests and cancellations, the doctor about warning signs, and everyone gets one summary
   each morning. These hold numbers and no names.
 
+- When a visit is cancelled or moved, up to ten people who asked for an earlier time at that office get a link. The first
+  to press the button there gets it. People without an address are listed on **Today**, to be phoned (`src/lib/sooner.ts`).
+- With a link to an office's Google page in **Settings → Email**, everyone gets one letter a few days after a visit, in the
+  same words, asking for an honest review, at most once a year (`src/lib/reviews.ts`).
+
 Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning (`vercel.json`),
 tries failed letters again and hands over those more than a month ahead.
 
@@ -99,10 +108,13 @@ tries failed letters again and hands over those more than a month ahead.
 | Telegram | `TELEGRAM_BOT_TOKEN` from `@BotFather` | **Settings → Messengers → Connect** |
 | Bale | `BALE_BOT_TOKEN` from Bale's `@botfather` | the same |
 | Instagram | `INSTAGRAM_TOKEN` and `INSTAGRAM_APP_SECRET` from a Meta app with Instagram Login and the messaging permission | put the address and verify token shown there into the app's Webhooks page, choose `messages`, then **Connect** |
+| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_ACCOUNT_ID` and `WHATSAPP_APP_SECRET` from a Meta app with the WhatsApp Business Platform | the same as Instagram |
 
 Meta delivers messages only while its app is live, and may ask for a review of the messaging permission. A message that
 describes a warning sign gets the fixed answer in `src/lib/warning.ts` at once and goes to the doctor. While clinical
 records are off, the text of messages is not kept.
+
+With the address of her Telegram or Bale channel in **Settings → Messengers**, a published page goes there with one press.
 
 ### The question guide
 
@@ -110,7 +122,24 @@ Answers general questions on the site from its own pages (`src/lib/guide.ts`). W
 rules and never reach the model. An answer is shown only if it names a page, every number in it is on that page, and it
 holds none of the sentences a machine may not say here. Everything else is sent to the office phones. The doctor turns it
 on in three steps: off, trial in the office, open to patients. The last one unlocks after 20 of the latest 22 marked
-answers were right, and has to be earned again when the model changes.
+answers were right and the model has passed its test, and both have to be earned again when the model changes.
+
+Once patients may use it, the doctor can let it answer in a messenger too. There it says that it is automatic and how to
+reach a person, answers one person at most three times a day, and stays silent as soon as someone from the office is
+expected. All patients together may ask it 200 questions a day.
+
+### The test for models
+
+**Settings → AI → Test** asks the model in use about sixty questions and invented records (`src/lib/exam.ts`), and lists
+what it got wrong. A missed warning sign, an answer about someone's own body, or something put in a record that nobody
+said fails it alone. The test has to be passed again after a change of model or of instructions (`VERSION` in
+`src/lib/ai.ts`). To compare models from a terminal:
+
+```sh
+OPENROUTER_API_KEY=… pnpm ai:test anthropic/claude-sonnet-5.6 google/gemini-4-hydrogen voice:elevenlabs/scribe-v3
+```
+
+On Vercel the same runs during a build when the commit message holds `[ai-test …]`, and prints to the build log.
 
 ### AI-assisted journeys
 
