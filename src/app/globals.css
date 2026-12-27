@@ -17,6 +17,10 @@ button{background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:trans
 a{color:inherit;text-decoration:none}
 ul,ol{list-style:none}
 h1,h2,h3{font-family:var(--display);font-weight:400;text-wrap:balance}
+/* Licensed family, when the build has it. A little heavier, because its strokes are finer. */
+html.font-licensed{--display:var(--font-licensed-display),Tahoma,sans-serif;--text:var(--font-licensed-text),Tahoma,sans-serif}
+html.font-licensed body{font-weight:450}
+html.font-licensed :is(h1,h2,h3){font-weight:600}
 :focus-visible{outline:2px solid var(--wine);outline-offset:3px}
 .offices :focus-visible{outline-color:var(--paper)}
 ::selection{background:var(--wine);color:var(--paper)}

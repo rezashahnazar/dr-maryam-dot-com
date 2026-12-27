@@ -1,7 +1,13 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 const preview = process.env.VERCEL_ENV === "preview";
 const dev = process.env.NODE_ENV === "development";
+
+// scripts/licensed-font.mjs puts the file there before the build.
+const licensed =
+  Boolean(process.env.FONT_LICENSE_CODE?.trim()) && existsSync(join(process.cwd(), "src/assets/fonts/licensed/main.woff2"));
 
 const csp = [
   "default-src 'self'",
@@ -20,6 +26,7 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ["pg"],
+  turbopack: { resolveAlias: { "site-fonts": licensed ? "./src/fonts/licensed.ts" : "./src/fonts/open.ts" } },
   headers: async () => [
     {
       source: "/(.*)",

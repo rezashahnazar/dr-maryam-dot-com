@@ -30,6 +30,16 @@ Without a database **and** a desk password for every office, the site asks visit
 Optional, to email an office when a request arrives: `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_KARAJ`, `MAIL_TEHRAN`.
 The email holds no patient details.
 
+## Licensed typeface
+
+The site is set up for a licensed variable font (Ravi). Its licence allows web use only once the site is registered, and forbids sharing the file, so the file is never in this repository. To turn it on:
+
+1. Register a web licence for this site in the fontiran.com panel.
+2. In Vercel, create a **private** Blob store, connect it to this project, and upload `Ravi-VF.woff2` (unchanged) to it.
+3. Set the environment variable `FONT_LICENSE_CODE` to the licence code and redeploy.
+
+The build log says which fonts it used. If any step is missing, the site uses the open fonts.
+
 ## Working on it
 
 ```sh
