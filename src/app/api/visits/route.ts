@@ -1,10 +1,10 @@
 import { after } from "next/server";
 import { pool } from "@/lib/db";
-import { visitorKey } from "@/lib/desk";
+import { allow, visitorKey } from "@/lib/staff";
 import { readRequest } from "@/lib/input";
 import { tellOffice } from "@/lib/notify";
 import { bookingOpen } from "@/lib/site";
-import { allow, createRequest } from "@/lib/visits";
+import { createRequest } from "@/lib/visits";
 
 /** Saves a request for a visit. Takes JSON from the form, or a plain form post when scripts are off. */
 export async function POST(req: Request) {
@@ -23,16 +23,17 @@ export async function POST(req: Request) {
     return new Response(null, { status: 303, headers: { Location: `/book?${q}` } });
   };
 
-  if (!bookingOpen()) return reply(503, { why: "closed" });
+  if (!(await bookingOpen())) return reply(503, { why: "closed" });
   // The hidden box was filled, so this is a program. It is told all went well and nothing is saved.
   if (data.website) return reply(201, { code: "AAAAAA", day: typeof data.day === "string" ? data.day.slice(0, 10) : "" });
 
   try {
     const p = pool();
-    if (!(await allow(p, `book:${visitorKey(req.headers)}`, 12, 60))) return reply(429, { why: "rate" });
+    if (!(await allow(p, `book:${visitorKey(req.headers)}`, 40, 60))) return reply(429, { why: "rate" });
     const read = readRequest(data);
     if (!read.ok) return reply(422, { why: read.why });
-    const made = await createRequest(p, read.value);
+    const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+    const made = await createRequest(p, read.value, "web", new Date(), { link: from });
     if (!made.ok) return reply(409, { why: made.why });
     if (!made.repeat) after(() => tellOffice(read.value.office, read.value.day));
     return reply(201, { code: made.code, day: read.value.day });

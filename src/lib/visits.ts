@@ -1,101 +1,156 @@
 import { randomInt } from "node:crypto";
-import type pg from "pg";
 import type { OfficeId } from "@/content/practice";
-import { today } from "./days";
-import { transaction } from "./db";
+import { mayWorkAt } from "./access";
+import { addDays, today } from "./days";
+import { isId, many, one, transaction, type Db, type Q } from "./db";
 import type { NewRequest } from "./input";
+import { Refused } from "./refused";
+import type { Staff } from "./staff";
 
-export type Status = "new" | "confirmed" | "visited" | "missed" | "cancelled";
-export type Visit = { id: string; code: string; office: OfficeId; day: string; name: string; mobile: string; status: Status; clock: string | null; source: "web" | "phone"; created_at: Date };
+export type Status = "new" | "confirmed" | "arrived" | "done" | "missed" | "cancelled";
+export type Source = "web" | "phone" | "walkin";
+export type Visit = {
+  id: string; code: string; office: OfficeId; day: string; clock: string | null; minutes: number; name: string; mobile: string;
+  patient_id: string | null; status: Status; source: Source; link: string | null; created_at: Date; before: number; owed: number;
+};
 
-/** Which moves the desk can make from each status. */
+export const statusName: Record<Status, string> = { new: "منتظر تماس", confirmed: "قطعی", arrived: "در مطب", done: "انجام شد", missed: "نیامد", cancelled: "لغو شد" };
+/** Which moves can be made from each status. */
 export const moves: Record<Status, readonly Status[]> = {
   new: ["confirmed", "cancelled"],
-  confirmed: ["confirmed", "visited", "missed", "cancelled"],
-  visited: ["confirmed"],
+  confirmed: ["confirmed", "arrived", "missed", "cancelled"],
+  arrived: ["done", "confirmed"],
+  done: ["arrived"],
   missed: ["confirmed"],
   cancelled: ["new"],
 };
-
 /** A person can have this many requests waiting at once. */
 export const OPEN_LIMIT = 3;
+export const isClock = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
 const ALPHABET = "23456789ACDEFHJKMNPRTUVWXY";
 const newCode = () => Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-const columns = "id, code, office, day::text as day, name, mobile, status, clock, source, created_at";
+const columns = `v.id, v.code, v.office, v.day, v.clock, v.minutes, v.name, v.mobile, v.patient_id, v.status, v.source, l.title as link, v.created_at,
+  (select count(*)::int from clinic.visits o where o.patient_id = v.patient_id and o.status = 'done' and o.id <> v.id) as before,
+  (coalesce((select sum(toman) from clinic.charges c where c.patient_id = v.patient_id and c.void_at is null), 0) - coalesce((select sum(toman) from clinic.payments m where m.patient_id = v.patient_id and m.void_at is null), 0))::bigint as owed`;
+const from = "from clinic.visits v left join clinic.links l on l.id = v.link_id";
 
 export type Created = { ok: true; id: string; code: string; repeat: boolean } | { ok: false; why: "too_many" };
+type More = { id?: string; link?: string | null; patient?: string | null; staff?: string | null };
 
-export async function createRequest(p: pg.Pool, r: NewRequest, source: "web" | "phone" = "web", now = new Date()): Promise<Created> {
+export async function createRequest(db: Db, r: NewRequest, source: Source = "web", now = new Date(), more: More = {}): Promise<Created> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await transaction(p, async (c) => {
+      return await transaction(db, async (c) => {
         // Two quick presses from the same number wait for each other.
         await c.query("select pg_advisory_xact_lock(hashtext($1))", [r.mobile]);
-        const same = await c.query<{ id: string; code: string }>("select id, code from clinic.requests where mobile = $1 and office = $2 and day = $3 and status in ('new', 'confirmed')", [r.mobile, r.office, r.day]);
-        if (same.rows[0]) return { ok: true, id: same.rows[0].id, code: same.rows[0].code, repeat: true };
+        const same = await one<{ id: string; code: string }>(c, "select id, code from clinic.visits where mobile = $1 and name = $2 and office = $3 and day = $4 and status in ('new', 'confirmed', 'arrived')", [r.mobile, r.name, r.office, r.day]);
+        if (same) return { ok: true, id: same.id, code: same.code, repeat: true };
         if (source === "web") {
-          const open = await c.query<{ n: number }>("select count(*)::int as n from clinic.requests where mobile = $1 and status in ('new', 'confirmed') and day >= $2", [r.mobile, today(now)]);
-          if (open.rows[0]!.n >= OPEN_LIMIT) return { ok: false, why: "too_many" };
+          const open = await one<{ n: number }>(c, "select count(*)::int as n from clinic.visits where mobile = $1 and status in ('new', 'confirmed') and day >= $2", [r.mobile, today(now)]);
+          if (open!.n >= OPEN_LIMIT) return { ok: false, why: "too_many" };
         }
+        // The same name and number is the same person. Anything less certain is left for the desk to join.
+        const patient = more.patient ?? (await one<{ id: string }>(c, "select id from clinic.patients where mobile = $1 and name = $2 order by created_at limit 1", [r.mobile, r.name]))?.id ?? null;
+        const link = more.link ? (await one<{ id: string }>(c, "select id from clinic.links where slug = $1", [more.link]))?.id ?? null : null;
         const code = newCode();
-        const made = await c.query<{ id: string }>("insert into clinic.requests (code, office, day, name, mobile, source) values ($1, $2, $3, $4, $5, $6) returning id", [code, r.office, r.day, r.name, r.mobile, source]);
-        return { ok: true, id: made.rows[0]!.id, code, repeat: false };
+        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link]);
+        await c.query("insert into clinic.visit_events (visit_id, staff_id, status) values ($1, $2, 'new')", [made!.id, more.staff ?? null]);
+        return { ok: true, id: made!.id, code, repeat: false };
       });
     } catch (e) {
       // A code already in use is the one collision worth another try.
-      if ((e as { constraint?: string }).constraint !== "requests_code_key" || attempt > 3) throw e;
+      if ((e as { constraint?: string }).constraint !== "visits_code_key" || attempt > 3) throw e;
     }
   }
 }
 
-export type View = "waiting" | "coming" | "past";
+export const visitOf = async (q: Q, s: Staff, id: string) =>
+  isId(id) ? one<Visit>(q, `select ${columns} ${from} where v.id = $1 and v.office = any($2)`, [id, s.offices]) : undefined;
 
-export async function listRequests(p: pg.Pool, offices: readonly OfficeId[], view: View, now = new Date()): Promise<Visit[]> {
-  const day = today(now);
-  const where =
-    view === "waiting" ? "status = 'new' and day >= $2::date - 7"
-    : view === "coming" ? "status = 'confirmed' and day >= $2"
-    : "(status in ('visited', 'missed', 'cancelled') or day < $2) and day >= $2::date - 60";
-  const order = view === "past" ? "day desc, clock desc nulls last, created_at desc" : "day, clock nulls last, created_at";
-  const { rows } = await p.query<Visit>(`select ${columns} from clinic.requests where office = any($1) and ${where} order by ${order} limit 300`, [offices, day]);
-  return rows;
+/** Everyone expected on a day, by hour. Cancelled and unanswered ones are elsewhere. */
+export const dayVisits = (q: Q, s: Staff, day: string, offices: readonly OfficeId[] = s.offices) =>
+  many<Visit>(q, `select ${columns} ${from} where v.day = $1 and v.office = any($2) and v.office = any($3) and v.status in ('confirmed', 'arrived', 'done', 'missed') order by v.clock nulls last, v.created_at`, [day, offices, s.offices]);
+/** Requests nobody has phoned back yet. */
+export const waiting = (q: Q, s: Staff, now = new Date()) =>
+  many<Visit>(q, `select ${columns} ${from} where v.status = 'new' and v.office = any($1) and v.day >= $2::date - 7 order by v.day, v.created_at limit 200`, [s.offices, today(now)]);
+export const visitsOf = (q: Q, s: Staff, patient: string) =>
+  many<Visit>(q, `select ${columns} ${from} where v.patient_id = $1 and v.office = any($2) order by v.day desc, v.clock desc nulls last limit 100`, [patient, s.offices]);
+
+export async function perDay(q: Q, s: Staff, first: string, days: number) {
+  const rows = await many<{ day: string; office: OfficeId; sure: number; fresh: number }>(q, "select day, office, count(*) filter (where status in ('confirmed', 'arrived', 'done'))::int as sure, count(*) filter (where status = 'new')::int as fresh from clinic.visits where office = any($1) and day between $2 and $3 group by 1, 2", [s.offices, first, addDays(first, days - 1)]);
+  return new Map(rows.map((r) => [`${r.day} ${r.office}`, r]));
 }
 
-export async function counts(p: pg.Pool, offices: readonly OfficeId[], now = new Date()) {
-  const { rows } = await p.query<{ waiting: number; coming: number }>(
-    "select count(*) filter (where status = 'new' and day >= $2::date - 7)::int as waiting, count(*) filter (where status = 'confirmed' and day >= $2)::int as coming from clinic.requests where office = any($1)",
-    [offices, today(now)],
-  );
-  return rows[0]!;
-}
-
-/** Moves a request one step, for an office this desk serves, and records it. A step that no longer applies changes nothing. */
-export async function move(p: pg.Pool, offices: readonly OfficeId[], desk: string, id: string, to: Status, clock: string | null = null) {
-  if (!/^[0-9a-f-]{36}$/.test(id)) return false;
-  if (to === "confirmed" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock ?? "")) return false;
-  return transaction(p, async (c) => {
-    const { rows } = await c.query<{ status: Status }>("select status from clinic.requests where id = $1 and office = any($2) for update", [id, offices]);
-    const from = rows[0]?.status;
-    if (!from || !moves[from].includes(to)) return false;
+/** Moves a visit one step and records who did it. */
+export async function move(db: Db, s: Staff, id: string, to: Status, clock: string | null = null) {
+  if (!isId(id)) throw new Refused("نوبت پیدا نشد.");
+  return transaction(db, async (c) => {
+    const v = await one<{ status: Status; office: OfficeId; clock: string | null; mobile: string; name: string; patient_id: string | null; link_id: string | null }>(c, "select status, office, clock, mobile, name, patient_id, link_id from clinic.visits where id = $1 for update", [id]);
+    if (!v) throw new Refused("نوبت پیدا نشد.");
+    mayWorkAt(s, v.office);
+    if (v.status === to && to !== "confirmed") return v.patient_id;
+    if (!moves[v.status].includes(to)) throw new Refused("وضعیت این نوبت عوض شده است.");
+    const at = to === "confirmed" ? clock ?? v.clock : v.clock;
+    if (to === "confirmed" && !(at && isClock(at))) throw new Refused("ساعت نوبت را وارد کنید.");
+    let patient = v.patient_id;
+    if (to === "arrived" && !patient) {
+      // Someone new, or someone whose number is known under another name: the desk joins those by hand.
+      const known = await many<{ id: string; name: string }>(c, "select id, name from clinic.patients where mobile = $1", [v.mobile]);
+      patient = known.find((k) => k.name === v.name)?.id ?? null;
+      if (!patient && !known.length) patient = (await one<{ id: string }>(c, "insert into clinic.patients (name, mobile, office, link_id, created_by) values ($1, $2, $3, $4, $5) returning id", [v.name, v.mobile, v.office, v.link_id, s.id]))!.id;
+    }
     try {
       await c.query("savepoint step");
-      await c.query("update clinic.requests set status = $2, clock = coalesce($3, clock), updated_at = now() where id = $1", [id, to, to === "confirmed" ? clock : null]);
+      await c.query("update clinic.visits set status = $2, clock = $3, patient_id = $4, updated_at = now() where id = $1", [id, to, at, patient]);
     } catch (e) {
-      // Reopening would make a second open request for the same person, office and day.
-      if ((e as { constraint?: string }).constraint !== "requests_one_open") throw e;
+      // Reopening would make a second open visit for the same person, office and day.
+      if ((e as { constraint?: string }).constraint !== "visits_one_open") throw e;
       await c.query("rollback to savepoint step");
-      return false;
+      throw new Refused("برای این نفر، همین روز نوبت باز دیگری هست.");
     }
-    await c.query("insert into clinic.events (request_id, desk, status, clock) values ($1, $2, $3, $4)", [id, desk, to, to === "confirmed" ? clock : null]);
-    return true;
+    await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, $3, $4)", [id, s.id, to, to === "confirmed" ? at : null]);
+    return patient;
   });
 }
 
-/** True while this key has been used no more than `max` times in the last `minutes`. */
-export async function allow(p: pg.Pool, key: string, max: number, minutes: number) {
-  await p.query("delete from clinic.attempts where at < now() - interval '1 day'");
-  await p.query("insert into clinic.attempts (key) values ($1)", [key]);
-  const { rows } = await p.query<{ n: number }>("select count(*)::int as n from clinic.attempts where key = $1 and at > now() - make_interval(mins => $2)", [key, minutes]);
-  return rows[0]!.n <= max;
+/** Moves a visit to another day. */
+export async function reschedule(db: Db, s: Staff, id: string, day: string, clock: string) {
+  if (!isClock(clock) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Refused("روز و ساعت را وارد کنید.");
+  await transaction(db, async (c) => {
+    const v = isId(id) ? await one<{ status: Status; office: OfficeId }>(c, "select status, office from clinic.visits where id = $1 for update", [id]) : undefined;
+    if (!v) throw new Refused("نوبت پیدا نشد.");
+    mayWorkAt(s, v.office);
+    if (!["new", "confirmed", "missed"].includes(v.status)) throw new Refused("وضعیت این نوبت عوض شده است.");
+    await c.query("update clinic.visits set day = $2, clock = $3, status = 'confirmed', updated_at = now() where id = $1", [id, day, clock]).catch((e: { constraint?: string }) => {
+      throw e.constraint === "visits_one_open" ? new Refused("برای این نفر، همین روز نوبت باز دیگری هست.") : e;
+    });
+    await c.query("insert into clinic.visit_events (visit_id, staff_id, status, clock) values ($1, $2, 'confirmed', $3)", [id, s.id, clock]);
+  });
+}
+
+/** Joins a visit to a record that already exists, or opens a new one for it. */
+export async function joinPatient(db: Db, s: Staff, id: string, patient: string | "new") {
+  return transaction(db, async (c) => {
+    const v = isId(id) ? await one<{ office: OfficeId; name: string; mobile: string; link_id: string | null }>(c, "select office, name, mobile, link_id from clinic.visits where id = $1 for update", [id]) : undefined;
+    if (!v) throw new Refused("نوبت پیدا نشد.");
+    mayWorkAt(s, v.office);
+    let to: string | undefined = patient;
+    if (patient === "new") to = (await one<{ id: string }>(c, "insert into clinic.patients (name, mobile, office, link_id, created_by) values ($1, $2, $3, $4, $5) returning id", [v.name, v.mobile, v.office, v.link_id, s.id]))!.id;
+    // Only someone with the same number can be meant.
+    else to = isId(patient) ? (await one<{ id: string }>(c, "select id from clinic.patients where id = $1 and mobile = $2", [patient, v.mobile]))?.id : undefined;
+    if (!to) throw new Refused("پرونده پیدا نشد.");
+    await c.query("update clinic.visits set patient_id = $2, updated_at = now() where id = $1", [id, to]);
+    return to;
+  });
+}
+export const sameNumber = (q: Q, mobile: string) => many<{ id: string; name: string }>(q, "select id, name from clinic.patients where mobile = $1 order by name", [mobile]);
+
+/** Two people at the same minute. The desk decides; nothing is refused. */
+export function clashes(list: readonly Visit[]) {
+  const mins = (c: string) => Number(c.slice(0, 2)) * 60 + Number(c.slice(3));
+  const out = new Set<string>();
+  const sure = list.filter((v) => v.clock && (v.status === "confirmed" || v.status === "arrived"));
+  for (const a of sure) for (const b of sure) if (a !== b && mins(a.clock!) < mins(b.clock!) + b.minutes && mins(b.clock!) < mins(a.clock!) + a.minutes) out.add(a.id);
+  return out;
 }

@@ -1,0 +1,69 @@
+/** The patient's own page: what was used, when to come back, and how to say that something is wrong. */
+import { randomBytes } from "node:crypto";
+import { priceGroups } from "@/content/price-list";
+import { bySlug, type CareId } from "@/content/treatments";
+import { doctorOnly, mayOpen, needClinical, patientScope } from "./access";
+import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { Refused } from "./refused";
+import { log, sha, type Staff } from "./staff";
+
+const DAYS = 365;
+/** Makes a new private link and ends the one before it. The link itself is never stored, only its fingerprint. */
+export async function makePass(db: Db, s: Staff, patient: string) {
+  needClinical();
+  await mayOpen(db, s, patient);
+  if (s.role === "admin") throw new Refused("این کار با شما نیست.");
+  const token = randomBytes(24).toString("base64url");
+  await transaction(db, async (c) => {
+    await c.query("update clinic.passes set revoked_at = now() where patient_id = $1 and revoked_at is null", [patient]);
+    await c.query("insert into clinic.passes (patient_id, token_hash, until, created_by) values ($1, $2, now() + make_interval(days => $3), $4)", [patient, sha(token), DAYS, s.id]);
+    await log(c, s.id, "pass.make", { patient });
+  });
+  return token;
+}
+export async function endPass(db: Db, s: Staff, patient: string) {
+  await mayOpen(db, s, patient);
+  await db.query("update clinic.passes set revoked_at = now() where patient_id = $1 and revoked_at is null", [patient]);
+  await log(db, s.id, "pass.end", { patient });
+}
+export const passOf = (q: Q, patient: string) => one<{ created_at: Date; until: Date }>(q, "select created_at, until from clinic.passes where patient_id = $1 and revoked_at is null and until > now()", [patient]);
+export const holder = (q: Q, token: string) =>
+  /^[A-Za-z0-9_-]{32}$/.test(token) ? one<{ id: string; name: string }>(q, "select p.id, p.name from clinic.passes x join clinic.patients p on p.id = x.patient_id where x.token_hash = $1 and x.revoked_at is null and x.until > now()", [sha(token)]) : Promise.resolve(undefined);
+
+/** The aftercare that goes with an item of the price list. */
+export function careFor(item: string): CareId | null {
+  const slug = priceGroups.flatMap((g) => g.items).find((i) => i.id === item)?.for?.[0];
+  return (slug && bySlug(slug)?.care) || null;
+}
+export const isFiller = (item: string) => item.startsWith("filler-") || item === "hair-filler";
+
+/** Signs that do not wait. Fixed words, chosen by the doctor, never by a model. */
+export const signs = {
+  sight: "تاری یا کم‌شدن دید",
+  pain: "درد شدید یا رو به افزایش",
+  colour: "سفید، کبود یا مرمری‌شدن پوست",
+  breath: "تنگی نفس یا تورم صورت",
+  spread: "تب، یا قرمزی و گرمی رو به گسترش",
+} as const;
+export type Sign = keyof typeof signs;
+/** With these, the emergency department comes before the office. */
+export const emergency: readonly Sign[] = ["sight", "breath"];
+
+export type Checkin = { id: string; patient_id: string; name: string; mobile: string; feeling: "fine" | "question" | "warning"; signs: Sign[]; body: string | null; at: Date };
+export async function checkIn(db: Db, patient: string, feeling: string, marked: readonly string[], body: string) {
+  const found = marked.filter((x): x is Sign => x in signs);
+  const how = found.length ? "warning" : feeling === "question" || body.trim() ? "question" : "fine";
+  await db.query("insert into clinic.checkins (patient_id, feeling, signs, body) values ($1, $2, $3, $4)", [patient, how, found, body.trim().slice(0, 1000) || null]);
+  return { how, urgent: found.some((x) => emergency.includes(x)) } as const;
+}
+/** What patients reported and nobody has answered, from patients this person may see. */
+export const unseen = (q: Q, s: Staff) => many<Checkin>(q, `select c.id, c.patient_id, p.name, p.mobile, c.feeling, c.signs, c.body, c.at from clinic.checkins c join clinic.patients p on p.id = c.patient_id where c.seen_at is null and c.feeling <> 'fine' and $1::text[] is not null and ${patientScope(s, 1)} order by c.feeling = 'warning' desc, c.at limit 50`, [s.offices]);
+export const checkinsOf = (q: Q, patient: string) => many<Checkin & { seen_at: Date | null }>(q, "select c.id, c.patient_id, '' as name, '' as mobile, c.feeling, c.signs, c.body, c.at, c.seen_at from clinic.checkins c where c.patient_id = $1 order by c.at desc limit 50", [patient]);
+export async function markSeen(db: Db, s: Staff, id: string) {
+  const row = isId(id) ? await one<{ feeling: string; patient_id: string }>(db, "select feeling, patient_id from clinic.checkins where id = $1", [id]) : undefined;
+  if (!row) throw new Refused("پیدا نشد.");
+  await mayOpen(db, s, row.patient_id);
+  if (row.feeling === "warning") doctorOnly(s);
+  await db.query("update clinic.checkins set seen_at = now(), seen_by = $2 where id = $1", [id, s.id]);
+  await log(db, s.id, "checkin.seen", { patient: row.patient_id });
+}

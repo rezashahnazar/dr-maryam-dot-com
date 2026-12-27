@@ -1,0 +1,31 @@
+.my{max-width:560px;margin-inline:auto;padding:26px 20px 70px}
+.my .logo{width:172px;height:auto;margin-bottom:28px}
+.my h1{font-size:24px}
+.my section{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
+.my h2{font-size:17px;margin-bottom:10px}
+.my .next{padding:16px 20px;border:0;border-radius:18px;background:var(--hero)}
+.my .next h2{font-size:13.5px;font-weight:500;margin-bottom:2px}
+.my .next p b{display:block;font-size:18px;color:var(--wine)}
+.my .next p span{color:#5c3a45}
+.my form{display:grid;gap:14px}
+.my fieldset{border:0;display:grid;gap:8px}
+.my legend{margin-bottom:8px;color:var(--soft)}
+.my fieldset label{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px;border-radius:14px;background:#fffdfc;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.my fieldset label:has(:checked){box-shadow:inset 0 0 0 1.5px var(--wine);background:var(--blush)}
+.my input[type=checkbox]{width:19px;height:19px;accent-color:var(--wine);flex:none}
+.my form>label{display:grid;gap:6px;color:var(--soft)}
+.my textarea{width:100%;padding:10px 14px;border:0;border-radius:14px;background:#fffdfc;box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+.my .err{color:#9b1c1c}
+.my .must{padding:14px 18px;margin-bottom:10px;border-radius:15px;background:#fbeae7;color:#8c1d1a}
+.my .call{display:grid;gap:8px;margin-top:14px}
+.my .call .btn{min-height:50px;gap:8px}
+.my .result{padding:18px 20px;border-radius:18px;background:var(--blush)}
+.my .result.now{background:#fbeae7}
+.my .result.now h3{color:#8c1d1a}
+.my .result a[href="tel:115"]{font-weight:700;text-decoration:underline}
+.my .pass li{position:relative;padding:14px 0}
+.my .pass li+li{border-top:1px solid var(--line)}
+.my .pass time{position:absolute;inset-inline-end:0;top:14px;color:var(--soft);font-size:13px}
+.my .pass dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px 16px;margin-top:6px;font-size:13.5px}
+.my .pass dt{font-size:12px;color:var(--soft)}
+.my .foot{margin-top:28px;font-size:13px;color:var(--soft)}

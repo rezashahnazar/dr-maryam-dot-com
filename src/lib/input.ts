@@ -27,3 +27,16 @@ export function readRequest(data: Record<string, unknown>, now = new Date()): { 
   if (!mobile) return { ok: false, why: "mobile" };
   return { ok: true, value: { office, day, name, mobile } };
 }
+
+/** Whole tomans from "۳٬۹۰۰٬۰۰۰" or "3900000". Null when it is not a number. */
+export function readToman(raw: string) {
+  const t = latinDigits(raw).replace(/[\s,،٬٫]/g, "");
+  const n = /^-?\d{1,12}$/.test(t) ? Number(t) : NaN;
+  return Number.isSafeInteger(n) && n !== 0 ? n : null;
+}
+/** An amount such as ۰٫۵ or 0.5. */
+export function readAmount(raw: string) {
+  const t = latinDigits(raw).replace(/\s/g, "").replace(/[٫،/]/g, ".");
+  const n = /^\d{1,6}(\.\d{1,3})?$/.test(t) ? Number(t) : NaN;
+  return n > 0 ? n : null;
+}

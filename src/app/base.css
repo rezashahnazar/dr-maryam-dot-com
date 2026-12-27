@@ -1,0 +1,38 @@
+/* One family, a small scale, and a narrow measure. Nothing is large for its own sake. */
+:root{
+  --wine:#651d32; --ink:#2b1018; --soft:#6d535b; --paper:#fbf8f6; --blush:#f3ebe8; --hero:#eed5c9;
+  --line:rgba(101,29,50,.14);
+  --out:cubic-bezier(.23,1,.32,1); --drawer:cubic-bezier(.32,.72,0,1);
+  --g:clamp(20px,4vw,32px);
+  --w:1040px;
+  --text:var(--font-estedad-arabic),var(--font-estedad-latin),Tahoma,sans-serif;
+  color-scheme:light;
+}
+html.font-licensed{--text:var(--font-licensed),Tahoma,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.9 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{display:block;max-width:100%}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+h1,h2,h3{font-weight:700;line-height:1.55;text-wrap:balance}
+h1{font-size:28px;color:var(--wine)}
+h2{font-size:20px;color:var(--wine)}
+h3{font-size:16px}
+.wrap{width:min(var(--w),100% - var(--g) * 2);margin-inline:auto}
+:focus-visible{outline:2px solid var(--wine);outline-offset:3px}
+::selection{background:var(--wine);color:var(--paper)}
+.skip{position:fixed;inset-inline-start:12px;top:-60px;z-index:50;background:var(--wine);color:var(--paper);padding:8px 14px}
+.skip:focus{top:12px}
+[hidden]{display:none!important}
+
+/* buttons and links */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border-radius:999px;background:var(--wine);color:var(--paper);font-size:14px;font-weight:600;white-space:nowrap;transition:transform .16s var(--out),background-color .2s ease}
+.btn:active{transform:scale(.97)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.6;cursor:default}
+@media (hover:hover) and (pointer:fine){.btn:hover{background:#4e1426}}
+.link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:var(--wine);text-decoration:underline;text-underline-offset:6px;text-decoration-color:var(--line)}
+.acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}

@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 
 const preview = process.env.VERCEL_ENV === "preview";
 const dev = process.env.NODE_ENV === "development";
+const demo = process.env.CLINIC_DEMO === "1" || (preview && process.env.VERCEL_GIT_COMMIT_REF === "demo");
 
 // scripts/licensed-font.mjs puts the file there before the build.
 const licensed =
@@ -25,7 +26,12 @@ const csp = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
+  experimental: { serverActions: { bodySizeLimit: "1mb" } },
+  // The embedded database is only for the demo and the tests.
+  ...(demo
+    ? { outputFileTracingIncludes: { "/*": ["./migrations/*.sql", "./src/assets/demo/*.jpg", "./node_modules/@electric-sql/pglite/dist/*.{wasm,data,js}"] } }
+    : { outputFileTracingExcludes: { "/*": ["./node_modules/@electric-sql/**", "./node_modules/.pnpm/@electric-sql*/**", "./src/assets/demo/**"] } }),
   turbopack: { resolveAlias: { "site-fonts": licensed ? "./src/fonts/licensed.ts" : "./src/fonts/open.ts" } },
   headers: async () => [
     {
@@ -34,7 +40,7 @@ const config: NextConfig = {
         { key: "Content-Security-Policy", value: csp },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
       ],
     },
     // Only her own domain may appear in search, never a *.vercel.app copy of it.
@@ -43,8 +49,10 @@ const config: NextConfig = {
       has: [{ type: "host", value: "(?<vercel>.*)\\.vercel\\.app" }],
       headers: [{ key: "X-Robots-Tag", value: "noindex" }],
     },
+    // The offline worker looks after /clinic itself, one level above its own file.
+    { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     {
-      source: "/desk/:path*",
+      source: "/:private(clinic|my)/:path*",
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Cache-Control", value: "private, no-store" },
@@ -54,6 +62,7 @@ const config: NextConfig = {
   ],
   // Addresses from the earlier sites.
   redirects: async () => [
+    { source: "/desk/:path*", destination: "/clinic", permanent: false },
     { source: "/gallery", destination: "/treatments", permanent: true },
     { source: "/auth/:path*", destination: "/book", permanent: false },
     { source: "/dashboard/:path*", destination: "/book", permanent: false },

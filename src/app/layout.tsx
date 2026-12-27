@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { BookingDialog } from "@/components/BookingDialog";
 import { doctor } from "@/content/practice";
-import { bookingOpen, HOST } from "@/lib/site";
+import { HOST } from "@/lib/site";
 import { fontClass, licensed } from "site-fonts";
-import "./globals.css";
+import "./base.css";
 
 // Printed into the page, as the licence asks. Letters, digits and dashes only.
 const licenceCode = process.env.FONT_LICENSE_CODE?.replace(/[^A-Za-z0-9-]/g, "");
@@ -26,7 +25,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
-        <BookingDialog open={bookingOpen()} />
       </body>
     </html>
   );

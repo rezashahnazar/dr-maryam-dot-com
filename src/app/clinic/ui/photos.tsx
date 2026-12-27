@@ -1,0 +1,90 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { photoRemove } from "../actions";
+import { Act } from "./client";
+
+export type Shot = { id: string; angle: string; angleName: string; width: number; height: number; day: string };
+const LONG = 1800;
+
+/** Turns whatever the camera gave into one upright JPEG of a sensible size. Its place and time tags are left behind. */
+async function prepare(file: File) {
+  const im = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, LONG / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d")!.drawImage(im, 0, 0, w, h);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.86));
+  if (!blob) throw new Error("no picture");
+  return { blob, w, h };
+}
+
+export function PhotoAdd({ patient, visit, angles, allowed }: { patient: string; visit: string | null; angles: [string, string][]; allowed: boolean }) {
+  const [busy, setBusy] = useState(""), [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null), angle = useRef("front"), router = useRouter();
+  if (!allowed) return <p className="hint">برای گرفتن عکس، اول رضایت «درمان و عکس پرونده» را ثبت کنید.</p>;
+  const send = async (file: File) => {
+    setBusy(angle.current); setError("");
+    try {
+      const { blob, w, h } = await prepare(file), body = new FormData();
+      for (const [k, v] of Object.entries({ patient, visit: visit ?? "", angle: angle.current, width: String(w), height: String(h) })) body.set(k, v);
+      body.set("photo", blob, "photo.jpg");
+      const res = await fetch("/clinic/photos", { method: "POST", body });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { why?: string }).why || "عکس ذخیره نشد. دوباره بگیرید.");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error && /[؀-ۿ]/.test(e.message) ? e.message : "این عکس خوانده نشد.");
+    } finally {
+      setBusy("");
+      if (input.current) input.current.value = "";
+    }
+  };
+  return (
+    <div className="angles">
+      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void send(f); }} />
+      {angles.map(([id, name]) => <button key={id} type="button" className="btn ghost small" disabled={Boolean(busy)} onClick={() => { angle.current = id; input.current?.click(); }}>{busy === id ? "در حال ذخیره…" : name}</button>)}
+      {error && <p className="err" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Two photos of the same angle under one line that moves. */
+export function Compare({ shots }: { shots: Shot[] }) {
+  const angles = [...new Set(shots.map((s) => s.angle))].filter((a) => shots.filter((s) => s.angle === a).length > 1);
+  const [angle, setAngle] = useState(angles[0]);
+  const list = shots.filter((s) => s.angle === angle);
+  const [pair, setPair] = useState<[string, string] | null>(null);
+  const [at, setAt] = useState(50);
+  if (!angle || list.length < 2) return <p className="hint">برای مقایسه، از یک زاویه دو عکس لازم است.</p>;
+  const [before, after] = pair && list.some((s) => s.id === pair[0]) ? pair : [list.at(-1)!.id, list[0]!.id];
+  const a = list.find((s) => s.id === before)!, b = list.find((s) => s.id === after)!;
+  return (
+    <div className="compare">
+      {angles.length > 1 && <div className="chips">{angles.map((x) => <button key={x} type="button" aria-pressed={x === angle} onClick={() => { setAngle(x); setPair(null); }}>{shots.find((s) => s.angle === x)!.angleName}</button>)}</div>}
+      <div className="pair" style={{ aspectRatio: `${b.width}/${b.height}` }}>
+        <img src={`/clinic/photos/${b.id}`} alt={`بعد، ${b.day}`} />
+        <img src={`/clinic/photos/${a.id}`} alt={`قبل، ${a.day}`} style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} />
+        <i style={{ left: `${at}%` }} />
+        <input type="range" min={0} max={100} value={at} dir="ltr" onChange={(e) => setAt(Number(e.target.value))} aria-label="جابه‌جایی خط مقایسه" />
+      </div>
+      <div className="cols" dir="ltr">
+        {([[before, 0], [after, 1]] as const).map(([id, k]) => (
+          <select key={k} dir="rtl" value={id} aria-label={k ? "بعد" : "قبل"} onChange={(e) => setPair(k ? [before, e.target.value] : [e.target.value, after])}>
+            {list.map((s) => <option key={s.id} value={s.id}>{s.day}</option>)}
+          </select>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Look({ shot, doctor }: { shot: Shot; doctor: boolean }) {
+  return (
+    <figure className="look">
+      <img src={`/clinic/photos/${shot.id}`} alt={shot.angleName} width={shot.width} height={shot.height} />
+      <figcaption>{shot.angleName}، {shot.day}</figcaption>
+      {doctor && <details className="more"><summary>حذف عکس</summary><Act action={photoRemove}><input type="hidden" name="id" value={shot.id} /><p>عکس برای همیشه پاک می‌شود.</p><button className="btn danger small" type="submit">پاک شود</button></Act></details>}
+    </figure>
+  );
+}

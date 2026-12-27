@@ -24,6 +24,7 @@
     "tsx": "^4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@types/node": "^22",
     "@types/pg": "^8",
     "@types/react": "^19",

@@ -1,13 +1,15 @@
 import { doctor, officeIds, offices } from "@/content/practice";
 import { groups, inGroup } from "@/content/treatments";
-import { priced, readPrices } from "@/lib/prices";
+import { currentPrices } from "@/lib/pricebook";
+import { priced } from "@/lib/prices";
 import { bookingOpen, ORIGIN } from "@/lib/site";
 
 export const dynamic = "force-static";
+export const revalidate = 600;
 
 /** The practice in plain text, for assistants that answer questions about it. */
-export function GET() {
-  const prices = readPrices();
+export async function GET() {
+  const prices = await currentPrices();
   const amount = (thousands: number | null) => (thousands == null ? "not offered" : (thousands * 1000).toLocaleString("en-US"));
   const text = [
     `# ${doctor.latin} (${doctor.name})`,
@@ -21,7 +23,7 @@ export function GET() {
     }),
     "",
     "## Appointments",
-    bookingOpen()
+    (await bookingOpen())
       ? `Request a visit at ${ORIGIN}/book (choose office and day; the office phones to set the time) or phone the office. A request is not a confirmed appointment.`
       : `Phone the office to make an appointment. Details: ${ORIGIN}/book`,
     prices ? "Opening hours are not published. Ask the office by phone." : "Opening hours and fees are not published. Ask the office by phone.",

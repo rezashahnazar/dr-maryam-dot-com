@@ -1,0 +1,41 @@
+import lockup from "@/assets/brand/lockup-header-burgundy.svg";
+import { offices } from "@/content/practice";
+import { placeToday } from "@/lib/attention";
+import { pool, one } from "@/lib/db";
+import { demo } from "@/lib/mode";
+import { roleName } from "@/lib/staff";
+import { logout, pretend } from "../actions";
+import { need } from "../session";
+import { Refresh } from "../ui/client";
+import { Keeper } from "../ui/device";
+import { Nav } from "../ui/nav";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const s = await need();
+  const n = (await one<{ asks: number; msgs: number }>(pool(), `select (select count(*) from clinic.visits where status = 'new' and office = any($1) and day >= current_date - 7)::int as asks,
+    (select count(*) from clinic.messages where status = 'open' and (office is null or office = any($1)) and need = $2)::int as msgs`, [s.offices, s.role === "doctor" ? "doctor" : "assistant"]))!;
+  const here = placeToday(s);
+  return (
+    <>
+      <Refresh />
+      {demo() && (
+        <form className="demo" action={pretend}>
+          <p>نسخه‌ی نمایشی. همه‌ی بیماران، قیمت‌ها و مبلغ‌ها ساختگی‌اند و تغییرها پاک می‌شوند.</p>
+          <span>دیدن به‌عنوان:</span>
+          {([["doctor", "پزشک"], ["assistant", "دستیار کرج"], ["tehran", "دستیار تهران"], ["admin", "مدیر سیستم"]] as const).map(([k, name]) => <button key={k} name="as" value={k} type="submit" aria-pressed={k === "doctor" ? s.role === "doctor" : k === "admin" ? s.role === "admin" : s.role === "assistant" && s.offices[0] === (k === "tehran" ? "tehran" : "karaj")}>{name}</button>)}
+        </form>
+      )}
+      <div className="shell">
+        <aside className="rail">
+          <a className="mark" href="/clinic" aria-label="امروز"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={658} height={112} /></a>
+          <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} />
+          <div className="self">
+            <p><b>{s.name}</b><small>{roleName[s.role]}{s.role === "assistant" && `، ${s.offices.map((o) => offices[o].name).join(" و ")}`}{here && s.role !== "assistant" && `، امروز ${offices[here].name}`}</small></p>
+            {!demo() && <form action={logout}><button className="text" type="submit">خروج</button></form>}
+          </div>
+        </aside>
+        <main className="main"><Keeper />{children}</main>
+      </div>
+    </>
+  );
+}

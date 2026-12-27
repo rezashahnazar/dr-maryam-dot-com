@@ -1,0 +1,79 @@
+/** Patient photos. Each is encrypted with its patient's own key, then kept in private storage. */
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
+import { doctorOnly, mayOpen, needClinical } from "./access";
+import { isId, many, one, type Db, type Q } from "./db";
+import { demo } from "./mode";
+import { Refused } from "./refused";
+import { log, type Staff } from "./staff";
+
+export const angles = { front: "روبه‌رو", right45: "سه‌رخ راست", left45: "سه‌رخ چپ", right: "نیم‌رخ راست", left: "نیم‌رخ چپ", detail: "نمای نزدیک" } as const;
+export type Angle = keyof typeof angles;
+export type Photo = { id: string; angle: Angle; width: number; height: number; at: Date; by: string | null; visit_id: string | null };
+export const MAX_BYTES = 3_500_000;
+
+const inStore = () => !demo() && Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+const tag = (id: string) => Buffer.from(`photo:${id}`);
+function seal(key: Buffer, id: string, plain: Buffer) {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
+  c.setAAD(tag(id));
+  const body = Buffer.concat([c.update(plain), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]);
+}
+function unseal(key: Buffer, id: string, sealed: Buffer) {
+  const d = createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12));
+  d.setAAD(tag(id));
+  d.setAuthTag(sealed.subarray(12, 28));
+  return Buffer.concat([d.update(sealed.subarray(28)), d.final()]);
+}
+async function keyOf(q: Q, patient: string) {
+  await q.query("insert into clinic.photo_keys (patient_id, key) values ($1, $2) on conflict do nothing", [patient, randomBytes(32)]);
+  return Buffer.from((await one<{ key: Uint8Array }>(q, "select key from clinic.photo_keys where patient_id = $1", [patient]))!.key);
+}
+
+export const photosOf = (q: Q, patient: string) =>
+  many<Photo>(q, "select f.id, f.angle, f.width, f.height, f.at, s.name as by, f.visit_id from clinic.photos f left join clinic.staff s on s.id = f.staff_id where f.patient_id = $1 and f.removed_at is null order by f.at desc", [patient]);
+
+const isJpeg = (b: Buffer) => b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+export async function addPhoto(db: Db, s: Staff, d: { patient: string; visit: string | null; angle: string; width: number; height: number; bytes: Buffer }) {
+  needClinical();
+  await mayOpen(db, s, d.patient);
+  if (s.role === "admin") throw new Refused("این کار با شما نیست.");
+  if (!(d.angle in angles) || !isJpeg(d.bytes) || d.bytes.length > MAX_BYTES) throw new Refused("عکس خوانده نشد. دوباره بگیرید.");
+  const care = await one<{ given: boolean }>(db, "select given from clinic.consents where patient_id = $1 and kind = 'care' order by id desc limit 1", [d.patient]);
+  if (!care?.given) throw new Refused("اول رضایت بیمار برای عکس پرونده را ثبت کنید.");
+  const id = randomUUID(), sealed = seal(await keyOf(db, d.patient), id, d.bytes);
+  let path: string | null = null;
+  if (inStore()) {
+    const { put } = await import("@vercel/blob");
+    path = (await put(`photos/${id}`, sealed, { access: "private", contentType: "application/octet-stream", addRandomSuffix: false })).pathname;
+  } else if (process.env.VERCEL && !demo()) throw new Refused("محل نگهداری عکس وصل نیست.");
+  await db.query("insert into clinic.photos (id, patient_id, visit_id, angle, width, height, path, bytes, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [id, d.patient, isId(d.visit) ? d.visit : null, d.angle, d.width, d.height, path, path ? null : sealed, s.id]);
+  await log(db, s.id, "photo.add", { patient: d.patient, detail: { angle: d.angle } });
+  return id;
+}
+
+/** The doctor opens any photo. An assistant sees one only on the day it was taken, to check that it is sharp. */
+export async function readPhoto(db: Db, s: Staff, id: string) {
+  needClinical();
+  const f = isId(id) ? await one<{ patient_id: string; path: string | null; bytes: Uint8Array | null; fresh: boolean }>(db, "select patient_id, path, bytes, at > now() - interval '12 hours' as fresh from clinic.photos where id = $1 and removed_at is null", [id]) : undefined;
+  if (!f) throw new Refused("عکس پیدا نشد.");
+  await mayOpen(db, s, f.patient_id);
+  if (s.role !== "doctor" && !(s.role === "assistant" && f.fresh)) throw new Refused("این عکس را پزشک می‌بیند.");
+  let sealed = f.bytes ? Buffer.from(f.bytes) : null;
+  if (!sealed && f.path) {
+    const { get } = await import("@vercel/blob");
+    const res = await get(f.path, { access: "private" });
+    if (res?.stream) sealed = Buffer.from(await new Response(res.stream).arrayBuffer());
+  }
+  if (!sealed) throw new Refused("عکس پیدا نشد.");
+  return { patient: f.patient_id, bytes: unseal(await keyOf(db, f.patient_id), id, sealed) };
+}
+export async function removePhoto(db: Db, s: Staff, id: string) {
+  needClinical();
+  doctorOnly(s);
+  const f = isId(id) ? await one<{ patient_id: string; path: string | null }>(db, "select patient_id, path from clinic.photos where id = $1 and removed_at is null", [id]) : undefined;
+  if (!f) throw new Refused("عکس پیدا نشد.");
+  if (f.path) await (await import("@vercel/blob")).del(f.path);
+  await db.query("update clinic.photos set removed_at = now(), path = null, bytes = null where id = $1", [id]);
+  await log(db, s.id, "photo.remove", { patient: f.patient_id });
+}

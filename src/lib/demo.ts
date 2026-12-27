@@ -1,0 +1,140 @@
+/** The demo: an invented practice in memory. No person, number, price or lot here is real. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { priceGroups } from "@/content/price-list";
+import { officeOn, type OfficeId } from "@/content/practice";
+import { recordTreatment, type NewTreatment } from "./care";
+import { addDays, today, weekdayOf } from "./days";
+import type { Db } from "./db";
+import { embeddedDb } from "./embedded";
+import { applyMigrations } from "./migrate";
+import { addPhoto } from "./photos";
+import { sha, type Role, type Staff } from "./staff";
+
+const id = (kind: number, n: number) => `${String(kind).padStart(8, "0")}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const demoStaff: Record<Role | "tehran", Staff> = {
+  doctor: { id: id(1, 1), name: "دکتر مریم حاجی‌بابایی", role: "doctor", offices: ["karaj", "tehran"] },
+  assistant: { id: id(1, 2), name: "نگار نمونه", role: "assistant", offices: ["karaj"] },
+  tehran: { id: id(1, 3), name: "مهسا نمونه", role: "assistant", offices: ["tehran"] },
+  admin: { id: id(1, 4), name: "مدیر نمونه", role: "admin", offices: ["karaj", "tehran"] },
+};
+export const DEMO_PASS = "demo-page-for-looking-around-000";
+
+const people = ["سارا رستگار", "نازنین فرهمند", "الهام کیانی", "پریسا مهرآیین", "مینا صدر", "لیلا آذرنوش", "فرزانه بهرامی", "شیوا نیک‌منش", "رویا دادگر", "ترانه وفایی", "مهدی سرمد", "آرش پناهی", "گلناز طاهری", "زهرا یگانه", "نسترن پارسا", "هانیه کاویان", "سمیرا رازی", "بهاره شکیبا"];
+const mobile = (n: number) => `0900000${String(100 + n)}0`.slice(0, 11);
+
+export async function demoDb(): Promise<Db> {
+  const db = await embeddedDb(), now = today();
+  await applyMigrations(db);
+  const q = db.query;
+  const { doctor, assistant, tehran } = demoStaff;
+  for (const [i, s] of Object.values(demoStaff).entries()) await q("insert into clinic.staff (id, name, mobile, role, offices, password) values ($1, $2, $3, $4, $5, 'demo')", [s.id, s.name, `0900000000${i}`, s.role, s.offices]);
+
+  // Invented prices, so the real list is not copied here.
+  for (const [i, item] of priceGroups.flatMap((g) => g.items).entries()) for (const o of ["karaj", "tehran"] as const) await q("insert into clinic.prices (item, office, toman, since) values ($1, $2, $3, $4)", [item.id, o, (2 + (i * 7) % 13 + (o === "tehran" ? 1 : 0)) * 1_000_000, addDays(now, -20)]);
+
+  const links: [string, string, string, string, number][] = [["nails-2", "ریل ناخن", "instagram", "/treatments", 340], ["lip-first", "ریل فیلر لب", "instagram", "/treatments/filler", 910], ["melasma", "ریل لک", "instagram", "/treatments/melasma", 520], ["bale-lip", "کانال بله، فیلر لب", "bale", "/treatments/filler", 75]];
+  for (const [i, [slug, title, channel, target, opens]] of links.entries()) {
+    await q("insert into clinic.links (id, slug, title, channel, target) values ($1, $2, $3, $4, $5)", [id(2, i + 1), slug, title, channel, target]);
+    for (let d = 1; d <= 10; d++) await q("insert into clinic.link_days values ($1, $2, $3)", [id(2, i + 1), addDays(now, -d * 2), Math.max(1, Math.round((opens * (11 - d)) / 55))]);
+  }
+  const officeFor = (n: number): OfficeId => (n % 3 === 2 ? "tehran" : "karaj");
+  const came = [2, 0, 3, 2, 0, 1, 2, 4, 0, 2, 3, 0, 2, 0, 1, 2, 3, 0];
+  for (const [n, name] of people.entries()) await q("insert into clinic.patients (id, name, mobile, birth_year, office, link_id, created_by, created_at) values ($1, $2, $3, $4, $5, $6, $7, now() - make_interval(days => $8))", [id(3, n), name, mobile(n), 1350 + ((n * 5) % 34), officeFor(n), came[n] ? id(2, came[n]) : null, assistant.id, 200 - n * 7]);
+
+  // Working days around today
+  const open = (office: OfficeId, step: 1 | -1, count: number, from = now) => {
+    const out: string[] = [];
+    for (let d = from, k = 0; out.length < count && k < 90; k++, d = addDays(d, step)) if (officeOn(weekdayOf(d)) === office) out.push(d);
+    return out;
+  };
+  let v = 0;
+  const visit = async (n: number, office: OfficeId, day: string, clock: string | null, status: string, source = "phone", minutes = 20) => {
+    v++;
+    await q("insert into clinic.visits (id, code, office, day, clock, minutes, name, mobile, patient_id, status, source, link_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, (select link_id from clinic.patients where id = $9), now() - make_interval(hours => $12)) on conflict do nothing", [id(4, v), `D${String(1000 + v)}`, office, day, clock, minutes, people[n], mobile(n), status === "new" && n > 13 ? null : id(3, n), status, source, (v * 5) % 40]);
+    return id(4, v);
+  };
+
+  const stock: [string, string, number, string[]][] = [["توکسین نمونه", "واحد", 200, ["botox-face", "botox-area", "botox-underarm", "mesobotox"]], ["فیلر نمونه", "سی‌سی", 3, ["filler-innofill", "filler-alcaresa", "filler-pluryal", "filler-juvax", "filler-sypha"]], ["اسکین بوستر نمونه", "سی‌سی", 2, ["mesogel-luxiva", "profhilo"]], ["هیالاز نمونه", "ویال", 2, ["hyalase"]], ["PDRN نمونه", "سی‌سی", 4, ["meso-pdrn"]]];
+  const lots: [number, OfficeId, string, number, number][] = [[0, "karaj", "TX-2204", 210, 900], [0, "tehran", "TX-2204", 210, 500], [1, "karaj", "FL-0913", 34, 6], [1, "tehran", "FL-1022", 400, 3], [2, "karaj", "SB-118", 160, 5], [3, "karaj", "HY-77", 95, 2], [3, "tehran", "HY-77", 95, 3], [4, "karaj", "PD-31", -4, 2]];
+  for (const [i, [name, unit, low, items]] of stock.entries()) await q("insert into clinic.products (id, name, unit, low, items) values ($1, $2, $3, $4, $5)", [id(5, i), name, unit, low, items]);
+  for (const [i, [p, office, lot, days, qty]] of lots.entries()) {
+    await q("insert into clinic.batches (id, product_id, office, lot, expires, code, created_by) values ($1, $2, $3, $4, $5, $6, $7)", [id(6, i), id(5, p), office, lot, addDays(now, days), `0000${lot.replace(/\D/g, "")}0000`, doctor.id]);
+    await q("insert into clinic.stock_moves (batch_id, kind, qty, staff_id) values ($1, 'in', $2, $3)", [id(6, i), qty, assistant.id]);
+  }
+
+  // The past: visits that were done, with treatments that moved stock, made a bill and set a return
+  const base: Omit<NewTreatment, "patient" | "visit" | "office" | "item"> = { batch: null, amount: null, unit: null, areas: [], photo: null, points: [], note: "", toman: null, review: null, repeat: null };
+  const treat = (t: Partial<NewTreatment> & Pick<NewTreatment, "patient" | "visit" | "office" | "item">, day: string) => recordTreatment(db, doctor, { ...base, ...t }, day);
+  const pay = (n: number, visitId: string, office: OfficeId, day: string, method: string, toman: number) => q("insert into clinic.payments (patient_id, visit_id, office, day, method, toman, staff_id) values ($1, $2, $3, $4, $5, $6, $7)", [id(3, n), visitId, office, day, method, toman, office === "karaj" ? assistant.id : tehran.id]);
+  const note = (n: number, visitId: string | null, body: string, days: number, kind = "note") => q("insert into clinic.notes (patient_id, visit_id, kind, body, staff_id, at) values ($1, $2, $3, $4, $5, now() - make_interval(days => $6))", [id(3, n), visitId, kind, body, doctor.id, days]);
+
+  const kPast = open("karaj", -1, 14, addDays(now, -1)), tPast = open("tehran", -1, 10, addDays(now, -1));
+  const ago = (day: string) => Math.max(1, Math.round((Date.parse(now) - Date.parse(day)) / 864e5));
+  for (const [i, day] of [...kPast.slice(0, 12)].entries()) for (let k = 0; k < 2 + (i % 2); k++) {
+    const n = (i * 3 + k * 2) % people.length;
+    if (officeFor(n) !== "karaj" && k) continue;
+    const vid = await visit(n, "karaj", day, `${15 + k}:${k % 2 ? "30" : "00"}`, i === 4 && k === 1 ? "missed" : "done");
+    if (!(i === 4 && k === 1)) await pay(n, vid, "karaj", day, (["pos", "card", "cash"] as const)[(i + k) % 3]!, (2 + ((i * 5 + k) % 9)) * 1_000_000);
+  }
+  for (const [i, day] of tPast.slice(0, 8).entries()) {
+    const n = (i * 3 + 2) % people.length, vid = await visit(n, "tehran", day, "16:00", "done");
+    await pay(n, vid, "tehran", day, i % 2 ? "card" : "pos", (3 + (i % 7)) * 1_000_000);
+  }
+  // Paid money is matched by a bill, so balances are not all below zero.
+  await q("insert into clinic.charges (patient_id, visit_id, office, day, label, toman, staff_id) select patient_id, visit_id, office, day, 'ویزیت و خدمات', toman, staff_id from clinic.payments");
+
+  // One full story: سارا رستگار
+  const first = addDays(now, -118), second = kPast[4]!, third = kPast[1]!;
+  const s1 = await visit(0, "karaj", first, "15:30", "done", "web"), s2 = await visit(0, "karaj", second, "16:10", "done"), s3 = await visit(0, "karaj", third, "16:40", "done");
+  for (const k of ["care", "publication"] as const) await q("insert into clinic.consents (patient_id, kind, given, staff_id, at) values ($1, $2, true, $3, now() - interval '118 days')", [id(3, 0), k, assistant.id]);
+  await note(0, s1, "حساسیت به لیدوکائین گزارش می‌کند.", 118, "warning");
+  await note(0, s1, "خطوط پیشانی و اخم، بیشتر هنگام حرکت. انتظارش نرم‌شدن خطوط است، نه بی‌حرکتی. تزریق قبلی نداشته.", 118);
+  await note(0, s2, "از نتیجه‌ی پیشانی راضی است. ابروی راست کمی پایین‌تر. لک گونه‌ها بعد از تابستان پررنگ‌تر شده.", ago(second));
+  await note(0, s3, "لک‌ها روشن‌تر شده. ضدآفتاب را مرتب می‌زند. برای لب هنوز تصمیم نگرفته.", ago(third));
+  await treat({ patient: id(3, 0), visit: s1, office: "karaj", item: "botox-face", batch: id(6, 0), amount: 36, areas: [{ area: "پیشانی", amount: 14 }, { area: "خط اخم", amount: 14 }, { area: "دور چشم", amount: 8 }], toman: 3_000_000, review: 14, repeat: 120, note: "پیشانی کم‌دوز." }, first);
+  await treat({ patient: id(3, 0), visit: s2, office: "karaj", item: "meso-lightening", areas: [{ area: "گونه", amount: null }], toman: 5_000_000, repeat: 21 }, second);
+  await q("insert into clinic.payments (patient_id, visit_id, office, day, method, toman, staff_id) values ($1, $2, 'karaj', $3, 'pos', 3000000, $5), ($1, $4, 'karaj', $6, 'card', 3500000, $5)", [id(3, 0), s1, first, s2, assistant.id, second]);
+  await q("insert into clinic.returns (patient_id, office, kind, due, note, status) values ($1, 'karaj', 'review', $2, null, 'done')", [id(3, 0), addDays(first, 14)]);
+  await q("update clinic.returns set status = 'done' where patient_id = $1 and kind = 'review'", [id(3, 0)]);
+  for (const [name, days] of [["a", ago(second)], ["b", ago(third)]] as const) {
+    const pid = await addPhoto(db, doctor, { patient: id(3, 0), visit: name === "a" ? s2 : s3, angle: "detail", width: 900, height: 1200, bytes: readFileSync(join(process.cwd(), "src/assets/demo", `${name}.jpg`)) });
+    await q("update clinic.photos set at = now() - make_interval(days => $2) where id = $1", [pid, days]);
+  }
+  // Others who are due back
+  const more: [number, OfficeId, string, string, number, number, number][] = [[2, "tehran", "filler-innofill", tPast[2]!, 1, 14, 270], [3, "karaj", "botox-area", kPast[6]!, 12, 14, 120], [4, "karaj", "mesogel-luxiva", kPast[5]!, 1, 0, 28], [6, "karaj", "prp-scalp", kPast[8]!, 0, 0, 25], [5, "tehran", "botox-face", tPast[3]!, 34, 14, 120], [9, "karaj", "filler-innofill", kPast[3]!, 1, 14, 270]];
+  for (const [n, office, item, day, amount, review, repeat] of more) {
+    const vid = await visit(n, office, day, "17:20", "done");
+    const batch = item.startsWith("botox") ? (office === "karaj" ? 0 : 1) : item.startsWith("filler") ? (office === "karaj" ? 2 : 3) : item.startsWith("mesogel") ? 4 : null;
+    await treat({ patient: id(3, n), visit: vid, office, item, batch: batch === null ? null : id(6, batch), amount: amount || null, areas: [{ area: item.startsWith("filler") ? "لب" : item === "prp-scalp" ? "پوست سر" : "پیشانی", amount: amount || null }], toman: 4_000_000, review: review || null, repeat }, day);
+    await pay(n, vid, office, day, "pos", n % 2 ? 4_000_000 : 2_500_000);
+  }
+
+  // Today and the days ahead
+  const here: OfficeId = officeOn(weekdayOf(now)) ?? "karaj";
+  const team = here === "karaj" ? [0, 1, 7, 3, 12, 4, 15] : [2, 5, 8, 11, 14, 17];
+  const times = ["15:00", "15:30", "16:00", "16:20", "17:00", "17:40", "18:10"];
+  if (officeOn(weekdayOf(now))) for (const [i, n] of team.entries()) {
+    const vid = await visit(n, here, now, times[i]!, i < 2 ? "done" : i === 2 ? "arrived" : "confirmed", i % 3 ? "phone" : "web", i === 4 ? 40 : 20);
+    if (i > 1) continue;
+    await q("insert into clinic.charges (patient_id, visit_id, office, day, label, toman, staff_id) values ($1, $2, $3, $4, 'ویزیت', $5, $6)", [id(3, n), vid, here, now, (i + 2) * 1_000_000, doctor.id]);
+    await pay(n, vid, here, now, i ? "card" : "pos", (i + 2) * 1_000_000);
+  }
+  for (const o of ["karaj", "tehran"] as const) for (const [i, day] of open(o, 1, 4, addDays(now, 1)).entries()) for (let k = 0; k < 4 - i; k++) await visit([1, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17][(i * 4 + k * 3 + (o === "karaj" ? 0 : 5)) % 11]!, o, day, times[k * 2] ?? "18:30", "confirmed");
+  for (const [k, n] of [14, 16, 17, 10].entries()) await visit(n, k === 2 ? "tehran" : "karaj", open(k === 2 ? "tehran" : "karaj", 1, 2, addDays(now, 1))[k % 2]!, null, "new", "web");
+
+  const say = (office: OfficeId | null, channel: string, who: string, body: string, need: string, hours: number) => q("insert into clinic.messages (office, channel, who, body, need, created_by, created_at) values ($1, $2, $3, $4, $5, $6, now() - make_interval(hours => $7))", [office, channel, who, body, need, assistant.id, hours]);
+  await say("karaj", "instagram", "mina.s", "سلام، برای فیلر لب اول باید معاینه بشم یا همون روز تزریق می‌کنید؟", "assistant", 5);
+  await say("karaj", "whatsapp", "پریسا مهرآیین", "سه روز از بوتاکسم گذشته، می‌تونم برم استخر؟", "doctor", 27);
+  await say(null, "telegram", "آرش", "برای ریزش مو از کجا شروع کنم؟", "assistant", 2);
+  await q("insert into clinic.checkins (patient_id, feeling, signs, body, at) values ($1, 'warning', array['pain'], 'از دیشب درد لبم بیشتر شده.', now() - interval '2 hours'), ($2, 'question', '{}', 'کی می‌تونم آرایش کنم؟', now() - interval '6 hours')", [id(3, 9), id(3, 4)]);
+  await q("insert into clinic.passes (patient_id, token_hash, until, created_by) values ($1, $2, now() + interval '1 year', $3)", [id(3, 0), sha(DEMO_PASS), doctor.id]);
+
+  for (const [office, label, days, every, toman] of [["karaj", "اجاره‌ی مطب کرج", 4, "month", 30_000_000], ["tehran", "اجاره‌ی مطب تهران", 12, "month", 45_000_000], [null, "تمدید مجوز تبلیغات", 41, "year", null], ["karaj", "سرویس دستگاه لیزر", 8, "quarter", 6_000_000]] as const)
+    await q("insert into clinic.obligations (office, label, due, every, toman) values ($1, $2, $3, $4, $5)", [office, label, addDays(now, days), every, toman]);
+  for (const [office, kind, label, toman, days] of [["karaj", "rent", "اجاره", 30_000_000, 26], ["karaj", "bills", "برق و اینترنت", 2_400_000, 9], ["karaj", "stock", "خرید فیلر", 38_000_000, 12], ["tehran", "salary", "حقوق دستیار", 18_000_000, 5], [null, "other", "حسابداری", 3_000_000, 7]] as const)
+    await q("insert into clinic.expenses (office, day, kind, label, toman, staff_id) values ($1, $2, $3, $4, $5, $6)", [office, addDays(now, -days), kind, label, toman, doctor.id]);
+  for (const day of kPast.slice(1, 10)) await q("insert into clinic.closes (office, day, expected, counted, staff_id) select 'karaj', $1, x, x, $2 from (select jsonb_build_object('pos', coalesce(sum(toman) filter (where method = 'pos'), 0), 'card', coalesce(sum(toman) filter (where method = 'card'), 0), 'cash', coalesce(sum(toman) filter (where method = 'cash'), 0)) as x from clinic.payments where office = 'karaj' and day = $1) t", [day, assistant.id]);
+  for (const day of tPast) await q("insert into clinic.closes (office, day, expected, counted, staff_id) values ('tehran', $1, '{\"pos\":0,\"card\":0,\"cash\":0}', '{\"pos\":0,\"card\":0,\"cash\":0}', $2)", [day, tehran.id]);
+  return db;
+}

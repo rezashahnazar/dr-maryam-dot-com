@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import "./(site)/site.css";
 
 export const metadata: Metadata = { title: "صفحه پیدا نشد", robots: { index: false } };
 

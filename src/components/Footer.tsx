@@ -1,8 +1,8 @@
 import burgundy from "@/assets/brand/lockup-header-burgundy.svg";
 import { doctor, officeIds, offices } from "@/content/practice";
-import { readPrices } from "@/lib/prices";
+import { currentPrices } from "@/lib/pricebook";
 
-export function Footer() {
+export async function Footer() {
   return (
     <footer>
       <div className="wrap">
@@ -22,7 +22,7 @@ export function Footer() {
         </div>
         <div className="f-row">
           <a href="/treatments">درمان‌ها</a>
-          {readPrices() && <a href="/prices">قیمت‌ها</a>}
+          {(await currentPrices()) && <a href="/prices">قیمت‌ها</a>}
           <a href="/book">رزرو نوبت</a>
           <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
           <a href="/privacy">حریم خصوصی</a>
