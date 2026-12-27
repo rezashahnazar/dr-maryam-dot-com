@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { masked, stepOf } from "@/lib/codes";
+import { masked, stepOf, WAIT_SECONDS } from "@/lib/codes";
 import { hasDb, pool } from "@/lib/db";
 import { demo } from "@/lib/mode";
 import { MIN_PASSWORD } from "@/lib/staff";
 import { chooseNew, codeAgain, enterCode } from "../door";
 import { stepHere } from "../session";
 import { Act } from "../ui/client";
-import { CodeBox } from "../ui/code";
+import { CodeAgain, CodeForm } from "../ui/code";
 import { Door } from "../ui/door";
 
 /** Where the code from an email is written: to enter, to prove an address, or to choose a new password. */
@@ -29,9 +29,9 @@ export default async function Code() {
   return (
     <Door title="کد شش رقمی">
       <p>{here.kind === "reset" ? "اگر این ایمیل حساب داشته باشد، کد همین حالا به آن می‌رسد. پوشه‌ی اسپم را هم ببینید." : <>به <bdi dir="ltr">{masked(step!.email)}</bdi> فرستاده شد. پوشه‌ی اسپم را هم ببینید.</>}</p>
-      <Act action={enterCode} className="stack"><CodeBox /><button className="btn wide" type="submit">تأیید</button></Act>
+      <CodeForm action={enterCode} />
       <div className="else">
-        {here.kind !== "reset" && <Act action={codeAgain} stay><button className="text" type="submit">فرستادن دوباره</button></Act>}
+        {here.kind !== "reset" && <CodeAgain action={codeAgain} wait={step!.wait} every={WAIT_SECONDS} />}
         <a className="text" href={start}>{here.kind === "enter" ? "ورود با حساب دیگر" : "ایمیل دیگر"}</a>
       </div>
     </Door>

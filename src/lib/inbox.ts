@@ -34,7 +34,10 @@ export async function closeMessage(db: Db, s: Staff, id: string, reply: string) 
   if (!m) throw new Refused("این پیام با پزشک است، یا قبلاً بسته شده.");
   const direct = Boolean(m.thread && isDirect(m.channel) && text);
   if (direct) {
+    // Two assistants may have the same message open. Only one answer goes out.
+    if (!(await one(db, "update clinic.messages set claimed_at = now() where id = $1 and status = 'open' and (claimed_at is null or claimed_at < now() - interval '1 minute') returning id", [id]))) throw new Refused("همکارتان همین حالا دارد به این پیام جواب می‌دهد.");
     const why = await sendTo(db, m.channel as Direct, m.thread!, text);
+    if (why) await db.query("update clinic.messages set claimed_at = null where id = $1", [id]);
     if (why) throw new Refused(`پاسخ نرسید (${why.slice(0, 120)}). می‌توانید آن را در خود ${channels[m.channel]} بفرستید و اینجا بدون متن ببندید.`);
   }
   // Where health records may not be kept, neither may the answer to someone's question.

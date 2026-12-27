@@ -154,7 +154,7 @@ export async function demoDb(): Promise<Db> {
   for (const [k, days] of [[2, 3], [9, 2]] as const) await q("insert into clinic.followups (patient_id, treatment_id, office, due) select patient_id, id, office, $2 from clinic.treatments where patient_id = $1 order by day desc limit 1", [id(3, k), addDays(now, -days)]);
   const reel = (await draftPiece(db, doctor, REEL_SAID))!;
   await q("insert into clinic.pieces (id, said, title, caption, slides, body, doubts, slug, treatment, created_by, signed_by, published_at) values ($1, $2, $3, $4, $5, $6, $7, 'why-not-day-one', 'filler', $8, $8, now() - interval '3 days')", [id(8, 1), REEL_SAID, reel.title, reel.caption, JSON.stringify(reel.slides), reel.body, JSON.stringify(reel.doubts.map((text) => ({ text, ok: true }))), doctor.id]);
-  await q("insert into clinic.settings (key, value) values ('guide', '{\"stage\":\"patients\",\"channels\":[\"telegram\"]}'), ('channels', '{\"telegram\":\"@drmaryam_demo\"}')");
+  await q("insert into clinic.settings (key, value) values ('guide', '{\"stage\":\"patients\",\"channels\":[\"telegram\"]}'), ('channels', '{\"telegram\":\"@drmaryam_demo\"}'), ('online', '{\"on\":true}')");
   // People who would come sooner, and a time that opened this morning.
   for (const [i, [n, office, email]] of ([[4, "karaj", null], [7, "karaj", "demo-sooner@example.com"], [11, "tehran", null]] as const).entries())
     await q("insert into clinic.waitlist (id, office, name, mobile, email, patient_id, created_at) select $1, $2, name, mobile, $3, id, now() - make_interval(days => $5) from clinic.patients where id = $4", [id(9, i), office, email, id(3, n), 2 + i]);

@@ -64,7 +64,10 @@ export async function setup(_: State, f: FormData): Promise<State> {
 export async function accept(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     if (text(f, "password") !== text(f, "again")) throw new Refused("دو رمز یکی نیستند.");
-    await open(await join(pool(), text(f, "token"), text(f, "password")));
+    const name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile")), fresh = f.has("mobile");
+    if (fresh && (!validName(name) || !mobile)) throw new Refused("نام و نام خانوادگی و شماره‌ی موبایل را درست وارد کنید.");
+    await slow("join", 20);
+    await open(await join(pool(), text(f, "token"), text(f, "password"), fresh ? { name, mobile: mobile! } : undefined));
     revalidatePath("/", "layout");
     redirect("/clinic");
   });

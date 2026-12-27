@@ -16,11 +16,13 @@ import { allow, checkPassword, hashPassword, log, openSession, secret, sha, type
 export const codesOn = () => mailOn();
 export const STEP_MINUTES = 15;
 export const DEVICE_DAYS = 30;
-const TRIES = 5, SENDS = 4, WAIT_SECONDS = 45;
+export const WAIT_SECONDS = 45;
+const TRIES = 5, SENDS = 4;
 
 export const kinds = ["enter", "email", "reset"] as const;
 export type Kind = (typeof kinds)[number];
-export type Step = { kind: Kind; email: string; passed: boolean };
+/** `wait` is how long until another code can be asked for. */
+export type Step = { kind: Kind; email: string; passed: boolean; wait: number };
 const MINUTES = 10;
 const words: Record<Kind, { subject: string; what: string; unasked: string }> = {
   enter: { subject: "کد ورود", what: "کد ورود به برنامه‌ی مطب:", unasked: `اگر شما نبودید، کسی رمزتان را دارد. همین حالا عوضش کنید:\n${ORIGIN}/clinic/forgot` },
@@ -42,7 +44,7 @@ export async function sendCode(db: Db, staff: string, kind: Kind, email: string,
   if (!(await letter(kind, email, code))) { await db.query("delete from clinic.codes where token_hash = $1", [sha(token)]); throw notSent(); }
   return token;
 }
-export const stepOf = (q: Q, token: string) => one<Step>(q, "select kind, email, passed from clinic.codes where token_hash = $1 and until > now()", [sha(token)]);
+export const stepOf = (q: Q, token: string) => one<Step>(q, `select kind, email, passed, greatest(0, ceil(${WAIT_SECONDS} - extract(epoch from now() - sent_at)))::int as wait from clinic.codes where token_hash = $1 and until > now()`, [sha(token)]);
 /** A new code to the same address. The old one stops working. */
 export async function sendAgain(db: Db, token: string) {
   const code = fresh();

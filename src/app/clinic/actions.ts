@@ -19,13 +19,13 @@ import { saveReviews } from "@/lib/reviews";
 import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
-import { flush, mailOn, sendNow, type Notify } from "@/lib/mail";
+import { alertsTo, flush, mailOn, sendNow } from "@/lib/mail";
 import { withdraw } from "@/lib/gallery";
 import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
 import { syncNow } from "@/lib/hub-run";
 import { connect, isDirect, saveChannels } from "@/lib/inbound";
-import { addClosure, endClosure, saveHours } from "@/lib/schedule";
+import { addClosure, endClosure, saveHours, setOnline } from "@/lib/schedule";
 import { demo } from "@/lib/mode";
 import { addCharge, addExpense, addObligation, addPayment, closeDay, dropObligation, settle, voidLine } from "@/lib/money";
 import { endPass, makePass, markSeen } from "@/lib/passes";
@@ -35,7 +35,7 @@ import { savePrices } from "@/lib/pricebook";
 import { priceGroups } from "@/content/price-list";
 import { Refused } from "@/lib/refused";
 import { HOST } from "@/lib/site";
-import { allow, invite, knownBy, reinvite, roleName, setActive, type Role, type Staff } from "@/lib/staff";
+import { allow, endInvite, invite, inviteAgain, knownBy, reinvite, roleName, setActive, setAlerts, setOffices, type Role, type Staff } from "@/lib/staff";
 import { addProduct, adjust, receive } from "@/lib/stock";
 import { createRequest, isClock, joinPatient, move, reschedule, visitOf, type Status } from "@/lib/visits";
 import { cookieOptions, DEMO_COOKIE, need, setStep } from "./session";
@@ -253,19 +253,30 @@ export const pieceSave = act(async (s, f) => {
 
 /* the practice */
 /** The link goes to the person's own email. It is shown too, for when that does not arrive. */
-async function inviteBy(who: { name: string; role: Role; email: string | null; token: string }) {
-  const link = `${await host()}/clinic/join/${who.token}`;
-  const sent = mailOn() && who.email ? await sendNow(who.email, "دعوت به برنامه‌ی مطب", `سلام ${who.name}،\n\nبرای شما در برنامه‌ی مطب دکتر مریم حاجی‌بابایی حساب ${roleName[who.role]} ساخته شده است.\n\nگذاشتن رمز و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند. بعد از آن، کدی به همین ایمیل می‌آید.`) : false;
-  return said(sent ? "دعوت به ایمیلش فرستاده شد. اگر نرسید، این لینک را فقط برای خودش بفرستید." : "این لینک را فقط برای خودش بفرستید. دو روز اعتبار دارد و یک بار باز می‌شود.", { link });
+const byLink = async (token: string) => `${await host()}/clinic/join/${token}`;
+const handed = (link: string, sent: boolean) => said(sent ? "به ایمیلش فرستاده شد. اگر نرسید، این لینک را فقط برای خودش بفرستید." : "این لینک را فقط برای خودش بفرستید. دو روز اعتبار دارد و یک بار باز می‌شود.", { link });
+async function inviteBy(who: { role: Role; email?: string | null; offices: OfficeId[]; token: string }) {
+  const link = await byLink(who.token), where = who.role === "assistant" ? ` مطب ${who.offices.map((o) => offices[o].name).join(" و ")}` : "";
+  return handed(link, Boolean(mailOn() && who.email && (await sendNow(who.email, "دعوت به برنامه‌ی مطب", `سلام،\n\nشما به‌عنوان ${roleName[who.role]}${where} به برنامه‌ی مطب دکتر مریم حاجی‌بابایی دعوت شده‌اید.\n\nثبت‌نام و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند. بعد از ثبت‌نام، کدی به همین ایمیل می‌آید.`))));
 }
+const where = (f: FormData) => officeIds.filter((o) => f.getAll("offices").includes(o));
+const inSite = () => { if (isHub()) throw new Refused("همکار را از سایت دعوت کنید، نه از این رایانه."); };
 export const staffInvite = act(async (s, f) => {
-  const name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile")), role = text(f, "role") as Role, email = readEmail(text(f, "email"));
-  if (!validName(name) || !mobile || !["doctor", "assistant", "admin"].includes(role)) throw new Refused("نام، موبایل و نقش را درست وارد کنید.");
+  inSite();
+  const role = text(f, "role") as Role, email = readEmail(text(f, "email"));
+  if (!["doctor", "assistant", "admin"].includes(role)) throw new Refused("نقش را انتخاب کنید.");
   if (!email && (codesOn() || text(f, "email").trim())) throw new Refused("نشانی ایمیل درست نیست.");
-  const { token } = await invite(pool(), s, { name, mobile, role, email, offices: officeIds.filter((o) => f.getAll("offices").includes(o)) });
-  return inviteBy({ name, role, email, token });
+  const m = { role, email, offices: where(f) };
+  return inviteBy({ ...m, token: (await invite(pool(), s, m)).token });
 });
-export const staffAgain = act(async (s, f) => inviteBy(await reinvite(pool(), s, text(f, "id"))));
+export const inviteMore = act(async (s, f) => { inSite(); return inviteBy(await inviteAgain(pool(), s, text(f, "id"))); });
+export const inviteEnd = act(async (s, f) => (await endInvite(pool(), s, text(f, "id")), said("دعوت لغو شد. لینکش دیگر باز نمی‌شود.")));
+export const staffAgain = act(async (s, f) => {
+  const who = await reinvite(pool(), s, text(f, "id")), link = await byLink(who.token);
+  return handed(link, Boolean(mailOn() && who.email && (await sendNow(who.email, "گذاشتن رمز تازه", `سلام ${who.name}،\n\nگذاشتن رمز تازه و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند.`))));
+});
+export const staffOffices = act(async (s, f) => (await setOffices(pool(), s, text(f, "id"), where(f)), refreshSite(), said("ذخیره شد.")));
+export const onlineSet = act(async (s, f) => { const on = text(f, "on") === "yes"; await setOnline(pool(), s, on); refreshSite(); return said(on ? "رزرو آنلاین باز شد." : "رزرو آنلاین بسته شد. در سایت فقط شماره‌ی مطب‌ها دیده می‌شود."); });
 /** A new address needs the password, and then the code sent to it. */
 export const emailChange = act(async (s, f) => {
   const db = pool(), email = readEmail(text(f, "email"));
@@ -315,27 +326,20 @@ export const closureAdd = act(async (s, f) => {
   return said(n ? `تعطیلی ثبت شد. ${n.toLocaleString("fa-IR")} نفر در این روزها نوبت دارند و باید خبر شوند.` : "تعطیلی ثبت شد.");
 });
 export const closureEnd = act(async (s, f) => { await endClosure(pool(), s, text(f, "id")); refreshSite(); return said("تعطیلی برداشته شد."); });
-export const notifySave = act(async (s, f) => {
-  if (s.role === "assistant") throw new Refused("این کار با پزشک است.");
-  const out: Notify = {};
-  for (const k of [...officeIds, "doctor"] as const) {
-    const raw = text(f, k).trim();
-    if (!raw) continue;
-    const e = readEmail(raw);
-    if (!e) throw new Refused("یکی از نشانی‌ها درست نیست.");
-    out[k] = e;
-  }
-  await pool().query("insert into clinic.settings (key, value) values ('notify', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(out)]);
+/** Who hears what. Any number of people for each office. */
+export const alertsSave = act(async (s, f) => {
+  const next = Object.fromEntries(f.getAll("person").filter((x): x is string => typeof x === "string").map((id) => [id, f.getAll(`to.${id}`).filter((x): x is string => typeof x === "string")]));
+  await setAlerts(pool(), s, next);
   if (text(f, "test") && mailOn()) {
-    for (const to of new Set(Object.values(out))) await pool().query("insert into clinic.outbox (kind, email, subject, body) values ('office', $1, 'ایمیل آزمایشی برنامه‌ی مطب', 'اگر این را می‌خوانید، خبرهای مطب به این نشانی می‌رسد.')", [to]);
+    const to = new Set((await Promise.all((["doctor", ...officeIds] as const).map((k) => alertsTo(pool(), k)))).flat());
+    if (!to.size) throw new Refused("ذخیره شد، ولی کسی انتخاب نشده که ایمیل آزمایشی بگیرد.");
+    for (const t of to) await pool().query("insert into clinic.outbox (kind, email, subject, body) values ('office', $1, 'ایمیل آزمایشی برنامه‌ی مطب', 'اگر این را می‌خوانید، خبرهای مطب به این نشانی می‌رسد.')", [t]);
     const r = await flush(pool());
     if (r.failed) throw new Refused("ذخیره شد، ولی ایمیل آزمایشی فرستاده نشد. دلیلش پایین همین صفحه هست.");
     return said("ذخیره شد و ایمیل آزمایشی فرستاده شد.");
   }
   return said("ذخیره شد.");
 });
-
-/* before and after, the guide, messengers, the office computer */
 export const pairDrop = act(async (s, f) => { await withdraw(pool(), s, text(f, "id")); revalidatePath("/", "layout"); return said("از سایت برداشته و پاک شد."); });
 export const guideStage = act(async (s, f) => { await setStage(pool(), s, text(f, "stage"), f.getAll("channels").filter((x): x is string => typeof x === "string" && isDirect(x))); refreshSite(); return said("ذخیره شد."); });
 export const guideAsk = act(async (s, f) => {

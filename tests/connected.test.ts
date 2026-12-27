@@ -128,12 +128,18 @@ describe("letters", () => {
     expect(sent.filter((s) => s.url.endsWith("/emails")).map((s) => String(s.body.subject).slice(0, 8))).toEqual(["زمان نوب", "یادآوری "]);
   });
   it("lets the patient cancel from the letter, and tells the office without a name", async () => {
-    await db.query("insert into clinic.settings (key, value) values ('notify', $1)", [JSON.stringify({ karaj: "office@example.com", doctor: "doctor@example.com" })]);
+    // Two assistants share the office, one of them works at both, and one has not proved her address yet.
+    const hears = (name: string, mobile: string, role: string, where: string[], email: string, alerts: string[], proved = true) => db.query("insert into clinic.staff (name, mobile, role, offices, password, email, email_ok, alerts) values ($1, $2, $3, $4, 'x', $5, case when $7 then now() end, $6)", [name, mobile, role, where, email, alerts, proved]);
+    await hears("پزشک خبر", "09120000091", "doctor", ["karaj", "tehran"], "doctor@example.com", ["doctor"]);
+    await hears("دستیار یک", "09120000092", "assistant", ["karaj"], "office@example.com", ["karaj"]);
+    await hears("دستیار دو", "09120000093", "assistant", ["karaj", "tehran"], "both@example.com", ["karaj", "tehran"]);
+    await hears("دستیار تازه", "09120000094", "assistant", ["karaj"], "new@example.com", ["karaj"], false);
     expect(await giveUp(db, visit)).toBe(true);
     expect(await giveUp(db, visit)).toBe(false);
     await flush(db);
     const mails = sent.filter((s) => s.url.endsWith("/emails")).map((s) => s.body), office = mails.find((m) => (m.to as string[])[0] === "office@example.com")!;
-    expect(mails).toHaveLength(2);
+    const to = mails.map((m) => (m.to as string[])[0]);
+    expect([to.length, to.includes("both@example.com"), to.includes("office@example.com"), to.includes("new@example.com")]).toEqual([3, true, true, false]);
     expect(JSON.stringify(office)).not.toMatch(/سارا|0912|۰۹۱۲/);
     expect(await many(db, "select 1 from clinic.outbox where status = 'handed' and kind = 'remind' and provider_id is not null and send_at > now()")).toHaveLength(0);
   });
@@ -148,7 +154,7 @@ describe("letters", () => {
     expect(v.ok).toBe(true);
     await digest(db); await digest(db);
     const rows = await many<{ body: string; email: string }>(db, "select email, body from clinic.outbox where kind = 'digest'");
-    expect(rows.map((r) => r.email).sort()).toEqual(["doctor@example.com", "office@example.com"]);
+    expect(rows.map((r) => r.email).sort()).toEqual(["both@example.com", "doctor@example.com", "office@example.com"]);
     expect(rows[0]!.body).toContain("۱ درخواست");
     expect(rows[0]!.body).not.toContain("سارا");
   });

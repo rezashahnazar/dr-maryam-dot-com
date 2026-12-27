@@ -7,7 +7,7 @@ import { Refused } from "./refused";
 
 export type Role = "doctor" | "assistant" | "admin";
 export type Staff = { id: string; name: string; role: Role; offices: OfficeId[]; email?: string | null; verified?: boolean };
-export type Member = Staff & { mobile: string; active: boolean; joined: boolean; invited: boolean };
+export type Member = Staff & { mobile: string; active: boolean; alerts: Alert[] };
 
 export const roleName: Record<Role, string> = { doctor: "پزشک", assistant: "دستیار", admin: "مدیر سیستم" };
 export const MIN_PASSWORD = 10;
@@ -81,29 +81,43 @@ export async function firstAccount(db: Db, key: string, m: NewMember, password: 
   return transaction(db, async (c) => {
     await c.query("select pg_advisory_xact_lock(4712)");
     if (await anyStaff(c)) throw new Refused("حساب اول قبلاً ساخته شده است.");
-    const { id } = (await one<{ id: string }>(c, "insert into clinic.staff (name, mobile, role, offices, password, id, email) values ($1, $2, $3, $4, $5, $6, $7) returning id", [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, hash, sameId("staff", m.mobile), m.email ?? null]))!;
+    const { id } = (await one<{ id: string }>(c, "insert into clinic.staff (name, mobile, role, offices, password, id, email, alerts) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id", [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, hash, sameId("staff", m.mobile), m.email ?? null, hears(m.role, m.offices)]))!;
     await log(c, id, "staff.first", { detail: { role: m.role } });
     return openSession(c, id);
   });
 }
 
 export const canManageStaff = (s: Staff) => s.role !== "assistant";
-/** Makes an account without a password, and the one-time link with which its owner sets one. */
-export async function invite(db: Db, by: Staff, m: NewMember) {
+/** What someone is told by email from their first day. Changed later in Settings. */
+const hears = (role: Role, where: OfficeId[]): Alert[] => (role === "assistant" ? where : role === "doctor" ? ["doctor"] : []);
+export type Alert = OfficeId | "doctor";
+
+export type Invite = { id: string; email: string | null; role: Role; offices: OfficeId[]; until: Date; by: string | null };
+export const invites = (q: Q) => many<Invite>(q, "select i.id, i.email, i.role, i.offices, i.until, s.name as by from clinic.invites i left join clinic.staff s on s.id = i.created_by order by i.created_at desc");
+/** Asks someone to make an account. Several people can be asked for one office, and one person for both. */
+export async function invite(db: Db, by: Staff, m: { email?: string | null; role: Role; offices: OfficeId[] }) {
   if (!canManageStaff(by)) throw new Refused("این کار با شما نیست.");
-  if (m.role === "assistant" && !m.offices.length) throw new Refused("مطب دستیار را انتخاب کنید.");
+  if (m.role === "assistant" && !m.offices.length) throw new Refused("دست‌کم یک مطب را انتخاب کنید.");
   const token = secret();
   return transaction(db, async (c) => {
     if (m.role === "doctor" && by.role !== "doctor" && (await one(c, "select 1 from clinic.staff where role = 'doctor' and password is not null and active"))) throw new Refused("حساب پزشک را فقط پزشک می‌سازد.");
-    const old = await one<{ id: string; password: string | null }>(c, "select id, password from clinic.staff where mobile = $1", [m.mobile]);
-    if (old?.password) throw new Refused("این شماره قبلاً حساب دارد.");
-    if (m.email && (await one(c, "select 1 from clinic.staff where email = $1 and mobile <> $2", [m.email, m.mobile]))) throw new Refused("این ایمیل قبلاً حساب دارد.");
-    const row = (await one<{ id: string }>(c, `insert into clinic.staff (name, mobile, role, offices, invite_hash, invite_until, id, email) values ($1, $2, $3, $4, $5, now() + make_interval(hours => $6), $7, $8)
-      on conflict (mobile) do update set name = excluded.name, email = excluded.email, email_ok = null, role = excluded.role, offices = excluded.offices, invite_hash = excluded.invite_hash, invite_until = excluded.invite_until, active = true returning id`,
-      [m.name, m.mobile, m.role, m.role === "assistant" ? m.offices : officeIds, sha(token), INVITE_HOURS, sameId("staff", m.mobile), m.email ?? null]))!;
-    await log(c, by.id, "staff.invite", { detail: { who: m.name, role: m.role } });
-    return { id: row.id, token };
+    if (m.email && (await one(c, "select 1 from clinic.staff where email = $1 and active", [m.email]))) throw new Refused("این ایمیل قبلاً حساب دارد.");
+    const { id } = (await one<{ id: string }>(c, `insert into clinic.invites (email, role, offices, token_hash, until, created_by) values ($1, $2, $3, $4, now() + make_interval(hours => $5), $6)
+      on conflict (email) do update set role = excluded.role, offices = excluded.offices, token_hash = excluded.token_hash, until = excluded.until, created_by = excluded.created_by returning id`, [m.email ?? null, m.role, m.role === "assistant" ? m.offices : officeIds, sha(token), INVITE_HOURS, by.id]))!;
+    await log(c, by.id, "staff.invite", { detail: { who: m.email ?? "", role: m.role } });
+    return { id, token };
   });
+}
+/** The same invitation with a new link. The old link stops working. */
+export async function inviteAgain(db: Db, by: Staff, id: string) {
+  const old = canManageStaff(by) && isId(id) ? await one<{ email: string | null; role: Role; offices: OfficeId[] }>(db, "select email, role, offices from clinic.invites where id = $1", [id]) : undefined;
+  if (!old) throw new Refused("این دعوت دیگر نیست.");
+  if (!old.email) await db.query("delete from clinic.invites where id = $1", [id]);
+  return { ...old, ...(await invite(db, by, old)) };
+}
+export async function endInvite(db: Db, by: Staff, id: string) {
+  if (!canManageStaff(by) || !isId(id)) throw new Refused("این کار با شما نیست.");
+  await db.query("delete from clinic.invites where id = $1", [id]);
 }
 /** A new link for someone who forgot the password. Their old one stops working when they use it. */
 export async function reinvite(db: Db, by: Staff, id: string) {
@@ -114,18 +128,55 @@ export async function reinvite(db: Db, by: Staff, id: string) {
   await log(db, by.id, "staff.invite", { detail: { who: row.name, role: row.role } });
   return { token, name: row.name, role: row.role, email: row.email };
 }
-export const invited = (q: Q, token: string) => one<{ id: string; name: string; role: Role }>(q, "select id, name, role from clinic.staff where invite_hash = $1 and invite_until > now() and active", [sha(token)]);
-export async function join(db: Db, token: string, password: string) {
+export type Asked = { kind: "new"; email: string | null; role: Role; offices: OfficeId[] } | { kind: "again"; name: string; role: Role };
+/** What a link is for: a new account, or a new password for an old one. */
+export async function invited(q: Q, token: string): Promise<Asked | undefined> {
+  const fresh = await one<{ email: string | null; role: Role; offices: OfficeId[] }>(q, "select email, role, offices from clinic.invites where token_hash = $1 and until > now()", [sha(token)]);
+  if (fresh) return { kind: "new", ...fresh };
+  const old = await one<{ name: string; role: Role }>(q, "select name, role from clinic.staff where invite_hash = $1 and invite_until > now() and active", [sha(token)]);
+  return old && { kind: "again", ...old };
+}
+/** Uses a link once. Whoever holds it may have been handed it, so the address is proved afterwards. */
+export async function join(db: Db, token: string, password: string, about?: { name: string; mobile: string }) {
   checkPassword(password);
-  const hash = await hashPassword(password);
+  const hash = await hashPassword(password), gone = () => new Refused("این لینک دیگر معتبر نیست. یک لینک تازه بخواهید.");
   return transaction(db, async (c) => {
-    const row = await one<{ id: string }>(c, // The link may have come by hand, so the address has to be proved again.
-      "update clinic.staff set password = $2, email_ok = null, invite_hash = null, invite_until = null where invite_hash = $1 and invite_until > now() and active returning id", [sha(token), hash]);
-    if (!row) throw new Refused("این لینک دیگر معتبر نیست. یک لینک تازه بخواهید.");
-    for (const t of ["sessions", "passkeys", "devices", "codes"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [row.id]);
-    await log(c, row.id, "staff.join");
-    return openSession(c, row.id);
+    const i = await one<{ email: string | null; role: Role; offices: OfficeId[] }>(c, "delete from clinic.invites where token_hash = $1 and until > now() returning email, role, offices", [sha(token)]);
+    let id: string;
+    if (i) {
+      if (!about) throw new Refused("نام و موبایل خود را وارد کنید.");
+      if (await one(c, "select 1 from clinic.staff where mobile = $1 and active and password is not null", [about.mobile])) throw new Refused("این شماره قبلاً حساب دارد. با همان حساب وارد شوید.");
+      // Someone who left and came back keeps their old entries, and the address goes with the new account.
+      if (i.email) await c.query("update clinic.staff set email = null, email_ok = null where email = $1 and mobile <> $2 and not active", [i.email, about.mobile]);
+      id = (await one<{ id: string }>(c, `insert into clinic.staff (name, mobile, role, offices, password, id, email, alerts) values ($1, $2, $3, $4, $5, $6, $7, $8)
+        on conflict (mobile) do update set name = excluded.name, role = excluded.role, offices = excluded.offices, password = excluded.password, email = excluded.email, email_ok = null, alerts = excluded.alerts, active = true returning id`,
+        [about.name, about.mobile, i.role, i.offices, hash, sameId("staff", about.mobile), i.email, hears(i.role, i.offices)]))!.id;
+    } else {
+      const old = await one<{ id: string }>(c, "update clinic.staff set password = $2, email_ok = null, invite_hash = null, invite_until = null where invite_hash = $1 and invite_until > now() and active returning id", [sha(token), hash]);
+      if (!old) throw gone();
+      id = old.id;
+    }
+    for (const t of ["sessions", "passkeys", "devices", "codes"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [id]);
+    await log(c, id, "staff.join");
+    return openSession(c, id);
   });
+}
+/** Where an assistant works. It counts from the next page they open. */
+export async function setOffices(db: Db, by: Staff, id: string, where: OfficeId[]) {
+  if (!canManageStaff(by) || !isId(id)) throw new Refused("این کار با شما نیست.");
+  if (!where.length) throw new Refused("دست‌کم یک مطب را انتخاب کنید.");
+  await transaction(db, async (c) => {
+    const old = await one<{ name: string; offices: OfficeId[]; alerts: Alert[] }>(c, "select name, offices, alerts from clinic.staff where id = $1 and role = 'assistant' for update", [id]);
+    if (!old) throw new Refused("این کار انجام نشد.");
+    // News of a new office starts, news of one they left stops, and what they had switched off stays off.
+    const alerts = [...old.alerts.filter((a) => a === "doctor" || where.includes(a)), ...where.filter((o) => !old.offices.includes(o))];
+    await c.query("update clinic.staff set offices = $2, alerts = $3 where id = $1", [id, where, [...new Set(alerts)]]);
+    await log(c, by.id, "staff.offices", { detail: { who: old.name } });
+  });
+}
+export async function setAlerts(db: Db, by: Staff, next: Record<string, string[]>) {
+  if (!canManageStaff(by)) throw new Refused("این کار با شما نیست.");
+  for (const [id, list] of Object.entries(next)) if (isId(id)) await db.query("update clinic.staff set alerts = array(select x from unnest($2::text[]) x where x = 'doctor' or x = any(offices)) where id = $1", [id, list.filter((x) => x === "doctor" || (officeIds as readonly string[]).includes(x))]);
 }
 export async function setActive(db: Db, by: Staff, id: string, active: boolean) {
   if (!canManageStaff(by) || !isId(id) || id === by.id) throw new Refused("این کار انجام نشد.");
@@ -137,7 +188,7 @@ export async function setActive(db: Db, by: Staff, id: string, active: boolean) 
     await log(c, by.id, active ? "staff.on" : "staff.off", { detail: { who: row.name } });
   });
 }
-export const members = (q: Q) => many<Member>(q, "select id, name, role, offices, mobile, email, email_ok is not null as verified, active, password is not null as joined, coalesce(invite_until > now(), false) as invited from clinic.staff order by active desc, role <> 'doctor', name");
+export const members = (q: Q) => many<Member>(q, "select id, name, role, offices, mobile, email, email_ok is not null as verified, active, alerts from clinic.staff where password is not null order by active desc, role <> 'doctor', name");
 
 /* the log */
 export async function log(q: Q, staffId: string | null, action: string, more: { patient?: string; detail?: object } = {}) {

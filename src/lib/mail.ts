@@ -9,6 +9,7 @@ import { many, one, transaction, type Db, type Q } from "./db";
 import { signs } from "@/content/signs";
 import { demo } from "./mode";
 import { ORIGIN } from "./origin";
+import type { Alert } from "./staff";
 
 /** Never from the demo, whose patients are invented, nor from an office computer: the internet copy writes the letters. */
 export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM) && !demo() && process.env.CLINIC_HUB !== "1";
@@ -53,11 +54,11 @@ export async function reviewLetter(q: Q, p: { name: string; email: string }, pho
 }
 
 /* to the people who work here: no names, only that there is something to look at */
-export type Notify = Partial<Record<OfficeId | "doctor", string>>;
-export const notifyTo = async (q: Q): Promise<Notify> => (await one<{ value: Notify }>(q, "select value from clinic.settings where key = 'notify'"))?.value ?? {};
-async function tell(q: Q, who: OfficeId | "doctor", subject: string, body: string, kind = who === "doctor" ? "doctor" : "office") {
-  const to = mailOn() ? (await notifyTo(q))[who] : undefined;
-  if (to) await q.query("insert into clinic.outbox (kind, email, subject, body) values ($1, $2, $3, $4)", [kind, to, subject, `${body}\n\n${ORIGIN}/clinic`]);
+/** Everyone who is told about an office, or about warnings, each at their own proved address. */
+export const alertsTo = async (q: Q, who: Alert) => (await many<{ email: string }>(q, "select email from clinic.staff where active and password is not null and email_ok is not null and $1 = any(alerts) order by created_at", [who])).map((x) => x.email);
+const put = (q: Q, kind: string, to: string, subject: string, body: string) => q.query("insert into clinic.outbox (kind, email, subject, body) values ($1, $2, $3, $4)", [kind, to, subject, `${body}\n\n${ORIGIN}/clinic`]);
+async function tell(q: Q, who: Alert, subject: string, body: string) {
+  if (mailOn()) for (const to of await alertsTo(q, who)) await put(q, who === "doctor" ? "doctor" : "office", to, subject, body);
 }
 export const tellOffice = (q: Q, office: OfficeId, day: string) => tell(q, office, `درخواست نوبت تازه، مطب ${offices[office].name}`, `یک درخواست نوبت برای ${longDay(day)} ثبت شد.`);
 export const tellCancelled = (q: Q, office: OfficeId, day: string, clock: string | null) => tell(q, office, `یک نوبت لغو شد، مطب ${offices[office].name}`, `بیمار نوبت ${longDay(day)}${clock ? ` ساعت ${faDigits(clock)}` : ""} را لغو کرد. این وقت خالی است.`);
@@ -70,8 +71,11 @@ export async function digest(q: Q, day = today()) {
       (select count(*) from clinic.returns r where r.office = o.office and r.status = 'open' and r.due <= $1)::int as back from (values ('karaj'), ('tehran')) o(office)`, [day]);
   const line = (r: (typeof rows)[number]) => `مطب ${offices[r.office].name}: ${faDigits(r.today)} نوبت امروز، ${faDigits(r.fresh)} درخواست منتظر تماس، ${faDigits(r.back)} نفر که باید برگردند.`;
   const busy = rows.filter((r) => r.today + r.fresh + r.back > 0);
-  if (busy.length) await tell(q, "doctor", `امروز در مطب، ${shortDay(day)}`, busy.map(line).join("\n"), "digest");
-  for (const r of busy) await tell(q, r.office, `امروز در مطب ${offices[r.office].name}، ${shortDay(day)}`, line(r), "digest");
+  // One letter each, with the offices that person hears about.
+  for (const p of await many<{ email: string; alerts: Alert[] }>(q, "select email, alerts from clinic.staff where active and password is not null and email_ok is not null and alerts <> '{}' order by created_at")) {
+    const mine = busy.filter((r) => p.alerts.includes("doctor") || p.alerts.includes(r.office));
+    if (mine.length) await put(q, "digest", p.email, `امروز در مطب${mine.length === 1 ? ` ${offices[mine[0]!.office].name}` : ""}، ${shortDay(day)}`, mine.map(line).join("\n"));
+  }
 }
 
 /* handing them over */

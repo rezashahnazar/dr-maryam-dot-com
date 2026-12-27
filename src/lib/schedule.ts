@@ -23,6 +23,14 @@ export const closuresFrom = (q: Q, from = today()) => many<Closure>(q, "select i
 export const closedOn = (list: readonly Closure[], office: OfficeId, day: string) => list.find((c) => (c.office === null || c.office === office) && c.first <= day && c.last >= day);
 export const bookingRules = async (q: Q): Promise<Booking> => ({ ...STEP, ...((await one<{ value: Partial<Booking> }>(q, "select value from clinic.settings where key = 'booking'"))?.value ?? {}) });
 
+/** Whether the site takes requests at all. Someone here has to say so; nothing else opens it. */
+export const onlineOn = async (q: Q) => (await one<{ value: { on?: boolean } }>(q, "select value from clinic.settings where key = 'online'"))?.value.on === true;
+export async function setOnline(db: Db, s: Staff, on: boolean) {
+  if (s.role === "assistant") throw new Refused("این کار با شما نیست.");
+  await db.query("insert into clinic.settings (key, value) values ('online', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ on })]);
+  await log(db, s.id, on ? "online.on" : "online.off");
+}
+
 /** Working days of an office, closed ones left out. */
 export function openDaysOf(office: OfficeId, closed: readonly Closure[], from: string, count: number, span = 75) {
   const out: string[] = [];

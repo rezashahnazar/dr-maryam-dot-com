@@ -69,16 +69,17 @@ describe("clinic", () => {
 
   it("lets people choose their own password through a link that works once", async () => {
     const enter = async (name: string, mobile: string, role: Staff["role"], offices: Staff["offices"]) => {
-      const { token } = await invite(db, doctor, { name, mobile, role, offices });
-      const session = await join(db, token, PASS);
+      const { token } = await invite(db, doctor, { role, offices }), me = { name, mobile };
       await refused(join(db, token, PASS));
+      const session = await join(db, token, PASS, me);
+      await refused(join(db, token, PASS, me));
       return (await staffOf(db, session))!;
     };
     karaj = await enter("دستیار کرج", "09120000002", "assistant", ["karaj"]);
     tehran = await enter("دستیار تهران", "09120000003", "assistant", ["tehran"]);
     admin = await enter("مدیر سیستم", "09120000004", "admin", []);
-    await refused(invite(db, karaj, { name: "کسی دیگر", mobile: "09120000005", role: "assistant", offices: ["karaj"] }));
-    await refused(invite(db, admin, { name: "پزشک دیگر", mobile: "09120000006", role: "doctor", offices: [] }));
+    await refused(invite(db, karaj, { role: "assistant", offices: ["karaj"] }));
+    await refused(invite(db, admin, { role: "doctor", offices: [] }));
   });
 
   it("signs in with the right password only, and ends sessions when an account is closed", async () => {

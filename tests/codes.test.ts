@@ -6,7 +6,10 @@ import { embeddedDb } from "@/lib/embedded";
 import { html } from "@/lib/mail";
 import { applyMigrations } from "@/lib/migrate";
 import { Refused } from "@/lib/refused";
-import { everyOfficeStaffed, everyoneByEmail, firstAccount, invite, join, knownBy, reinvite, secret, setActive, signIn, staffOf, type Staff } from "@/lib/staff";
+import { fromBot } from "@/lib/inbound";
+import { closeMessage, messages } from "@/lib/inbox";
+import { onlineOn, setOnline } from "@/lib/schedule";
+import { endInvite, everyOfficeStaffed, everyoneByEmail, firstAccount, invite, inviteAgain, invited, invites, join, knownBy, members, reinvite, secret, setActive, setAlerts, setOffices, signIn, staffOf, type Staff } from "@/lib/staff";
 
 const refused = (p: Promise<unknown>) => expect(p).rejects.toBeInstanceOf(Refused);
 type Mail = { to: string[]; subject: string; text: string };
@@ -73,10 +76,10 @@ describe("email and codes", () => {
     expect(await many(db, "select 1 from clinic.codes")).toHaveLength(0);
   });
   it("invites by email, and a link alone proves no address", async () => {
-    await refused(invite(db, doctor, { name: "دستیار کرج", mobile: "09120000002", email: "doctor@example.com", role: "assistant", offices: ["karaj"] }));
-    const { id, token } = await invite(db, doctor, { name: "دستیار کرج", mobile: "09120000002", email: "desk@example.com", role: "assistant", offices: ["karaj"] });
-    desk = id;
-    let s = await as(await join(db, token, PW));
+    await refused(invite(db, doctor, { email: "doctor@example.com", role: "assistant", offices: ["karaj"] }));
+    const { token } = await invite(db, doctor, { email: "desk@example.com", role: "assistant", offices: ["karaj"] });
+    let s = await as(await join(db, token, PW, { name: "دستیار کرج", mobile: "09120000002" }));
+    desk = s.id;
     expect([s.email, s.verified]).toEqual(["desk@example.com", false]);
     await refused(askEmail(db, s, "doctor@example.com"));
     await passCode(db, await askEmail(db, s, "desk@example.com"), code(), s.id);
@@ -133,4 +136,74 @@ it("writes the direction on every part of a letter, because mail programs drop i
   expect(h.match(/<(?:p|div|body)\b[^>]*>/g)!.every((x) => x.includes('dir="rtl"'))).toBe(true);
   expect(h).toContain('<span dir="ltr" style="letter-spacing:6px">123456</span>');
   expect(h).toContain('<a href="https://www.dr-maryam.com/clinic" style="color:#651d32">دیدن</a>');
+});
+
+describe("a team that shares offices", () => {
+  let db: Db, doctor: Staff, admin: Staff;
+  const PW = "a long password", as = async (session: string) => (await staffOf(db, session))!;
+  const enter = async (by: Staff, role: Staff["role"], where: Staff["offices"], n: number) => as(await join(db, (await invite(db, by, { email: `p${n}@example.com`, role, offices: where })).token, PW, { name: `همکار شماره ${n}`, mobile: `0912000010${n}` }));
+  const row = async (id: string) => (await members(db)).find((m) => m.id === id)!;
+  beforeAll(async () => {
+    process.env.CLINIC_SETUP_KEY = "only-for-this-test";
+    db = await embeddedDb(); await applyMigrations(db);
+    admin = await as(await firstAccount(db, "only-for-this-test", { name: "مدیر آزمایشی", mobile: "09120000100", email: "admin@example.com", role: "admin", offices: [] }, PW));
+    doctor = await enter(admin, "doctor", [], 1);
+  }, 60_000);
+
+  it("takes several assistants for one office, and one for both", async () => {
+    const a = await enter(admin, "assistant", ["karaj"], 2), b = await enter(doctor, "assistant", ["karaj", "tehran"], 3);
+    expect([a.offices, b.offices]).toEqual([["karaj"], ["karaj", "tehran"]]);
+    expect([(await row(a.id)).alerts, (await row(b.id)).alerts, (await row(doctor.id)).alerts, (await row(admin.id)).alerts]).toEqual([["karaj"], ["karaj", "tehran"], ["doctor"], []]);
+    await refused(invite(db, a, { email: "x@example.com", role: "assistant", offices: ["karaj"] }));
+    await refused(invite(db, admin, { email: "x@example.com", role: "assistant", offices: [] }));
+  });
+  it("moves an assistant between offices, and the news with her", async () => {
+    const a = (await members(db)).find((m) => m.email === "p2@example.com")!;
+    await setOffices(db, doctor, a.id, ["karaj", "tehran"]);
+    expect(await row(a.id)).toMatchObject({ offices: ["karaj", "tehran"], alerts: ["karaj", "tehran"] });
+    await setAlerts(db, admin, { [a.id]: ["tehran"] });
+    await setOffices(db, admin, a.id, ["karaj"]);
+    expect(await row(a.id)).toMatchObject({ offices: ["karaj"], alerts: [] });
+    await setAlerts(db, admin, { [a.id]: ["karaj", "tehran", "doctor", "nonsense"] });
+    expect((await row(a.id)).alerts).toEqual(["karaj", "doctor"]);
+    await refused(setOffices(db, a, a.id, ["tehran"]));
+    await refused(setOffices(db, admin, doctor.id, ["tehran"]));
+    await refused(setAlerts(db, a, { [a.id]: [] }));
+  });
+  it("keeps one open invitation for each address, which can be sent again or taken back", async () => {
+    const first = await invite(db, doctor, { email: "late@example.com", role: "assistant", offices: ["karaj"] }), next = await inviteAgain(db, admin, first.id), me = { name: "دیر آمده", mobile: "09120000108" };
+    expect(await invites(db)).toHaveLength(1);
+    expect(await invited(db, first.token)).toBeUndefined();
+    expect(await invited(db, next.token)).toMatchObject({ kind: "new", email: "late@example.com", offices: ["karaj"] });
+    await endInvite(db, doctor, first.id);
+    await refused(join(db, next.token, PW, me));
+    const { token } = await invite(db, doctor, { email: "late@example.com", role: "assistant", offices: ["tehran"] });
+    await refused(join(db, token, PW, { ...me, mobile: "09120000102" }));
+    expect((await as(await join(db, token, PW, me))).offices).toEqual(["tehran"]);
+    await refused(invite(db, doctor, { email: "late@example.com", role: "assistant", offices: ["karaj"] }));
+  });
+  it("lets someone who left come back to the same record", async () => {
+    const old = (await members(db)).find((m) => m.email === "p3@example.com")!;
+    await setActive(db, doctor, old.id, false);
+    const { token } = await invite(db, doctor, { email: "p3@example.com", role: "assistant", offices: ["tehran"] });
+    expect((await as(await join(db, token, PW, { name: "همکار شماره ۳", mobile: old.mobile }))).id).toBe(old.id);
+  });
+  it("sends one answer when two people answer at once", async () => {
+    Object.assign(process.env, { TELEGRAM_BOT_TOKEN: "t", CLINICAL_RECORDS: "on" });
+    await fromBot(db, "telegram", { message: { message_id: 1, chat: { id: 5, type: "private" }, from: { first_name: "مینا" }, text: "سلام، وقت خالی دارید؟" } });
+    const [m] = await messages(db, doctor, "open"), b = (await members(db)).find((x) => x.email === "p2@example.com")!;
+    sent = [];
+    const both = await Promise.allSettled([closeMessage(db, doctor, m!.id, "بله، شنبه."), closeMessage(db, b, m!.id, "بله، یکشنبه.")]);
+    expect(both.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    delete process.env.TELEGRAM_BOT_TOKEN;
+  });
+  it("opens booking only when someone here says so", async () => {
+    expect(await onlineOn(db)).toBe(false);
+    await refused(setOnline(db, (await members(db)).find((m) => m.role === "assistant")!, true));
+    await setOnline(db, admin, true);
+    expect(await onlineOn(db)).toBe(true);
+    await setOnline(db, doctor, false);
+    expect(await onlineOn(db)).toBe(false);
+  });
 });
