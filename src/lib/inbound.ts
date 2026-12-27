@@ -225,7 +225,7 @@ export async function saveChannels(db: Db, s: Staff, next: Record<string, string
 /* connecting */
 export async function connect(db: Db, s: Staff, c: string) {
   if (s.role === "assistant") doctorOnly(s);
-  if (!isDirect(c) || !connected(c)) throw new Refused("اول توکن را در تنظیمات ورسل بگذارید و دوباره منتشر کنید.");
+  if (!isDirect(c) || !connected(c)) throw new Refused("این کانال هنوز آماده‌ی وصل شدن نیست.");
   if (c === "email") {
     const hook = await openMailbox(hookUrl(c), await mailHook(db));
     if (typeof hook === "string") throw new Refused(`وصل نشد: ${hook.slice(0, 160)}`);

@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} hide={s.role === "assistant" ? ["/clinic/content"] : []} />
           <GuideButton />
           <div className="self">
-            <a href="/clinic/settings?view=device"><b>{s.name}</b><small>{roleName[s.role]}</small></a>
+            <a href="/clinic/settings?view=device" aria-label={`حساب من، ${s.name}`}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="10" r="2.800" /><path d="M6.800 18.200c1-2.400 2.900-3.600 5.200-3.600s4.200 1.200 5.200 3.600" /></svg><b>{s.name}</b><small>{roleName[s.role]}</small></a>
             {!demo() && <form action={logout}><button className="text" type="submit">خروج</button></form>}
           </div>
         </aside>

@@ -87,7 +87,7 @@ export function BackupMake() {
   };
   return (
     <form onSubmit={make} className="stack">
-      <p className="hint">یک فایل رمزشده از همه‌ی پرونده‌ها، حساب‌ها و انبار، برای نگه‌داشتن بیرون از ورسل. خود عکس‌ها در آن نیست. بدون این عبارت، فایل برای هیچ‌کس باز نمی‌شود، حتی خودتان.</p>
+      <p className="hint">بدون این عبارت، فایل برای هیچ‌کس باز نمی‌شود، حتی خودتان.</p>
       <div className="cols"><label className="f"><span>عبارت رمز</span><input name="pass" type="password" required autoComplete="new-password" /></label><label className="f"><span>دوباره</span><input name="again" type="password" required autoComplete="new-password" /></label></div>
       <button className="btn" type="submit" disabled={busy}>{busy ? "در حال آماده‌کردن…" : "گرفتن نسخه"}</button>
       <p className={error ? "err" : "ok"} role="status">{error || (ok ? "فایل ذخیره شد. آن را جایی بیرون از این کامپیوتر هم نگه دارید." : "")}</p>

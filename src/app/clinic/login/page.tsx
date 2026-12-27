@@ -13,7 +13,7 @@ import { PasskeyEnter } from "../ui/passkey";
 export default async function Login() {
   if (await me()) redirect("/clinic");
   if (await holder()) redirect("/clinic/email");
-  if (!hasDb()) return <Door title="برنامه‌ی مطب"><p>هنوز به پایگاه داده وصل نشده است. در ورسل، بخش Storage، یک پایگاه Neon به این پروژه وصل کنید و دوباره منتشر کنید.</p></Door>;
+  if (!hasDb()) return <Door title="برنامه‌ی مطب"><p>برنامه هنوز آماده نشده است.</p></Door>;
   if (!(await anyStaff(pool()))) {
     if (!isHub()) redirect("/clinic/setup");
     const st = await hubState(pool());

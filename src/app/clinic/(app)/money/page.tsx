@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { isOfficeId, officeIds, offices, type OfficeId } from "@/content/practice";
 import { placeToday } from "@/lib/attention";
 import { addDays, addPersianMonths, dayName, faDigits, longDay, monthName, near, persianMonth, persianParts, shortDay, today } from "@/lib/days";
@@ -7,7 +8,7 @@ import { twoReports, type Rate } from "@/lib/report";
 import { dayClose, expense, lineVoid, obligation, obligationDone, obligationDrop } from "../../actions";
 import { need } from "../../session";
 import { Act, Sheet, Toman } from "../../ui/client";
-import { Empty, Hidden, Money, money, Panel, Tabs, Top } from "../../ui/parts";
+import { Empty, Hidden, Money, Panel, Stepper, Tabs, Top, money } from "../../ui/parts";
 
 const M = Object.keys(methods) as Method[];
 
@@ -38,9 +39,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       <>
         <div className="pick">
           {s.offices.length > 1 && <nav className="tabs">{s.offices.map((o) => <a key={o} href={`/clinic/money?office=${o}&day=${day}`} aria-current={o === office ? "page" : undefined}>{offices[o].name}</a>)}</nav>}
-          <p><a className="text" href={`/clinic/money?office=${office}&day=${addDays(day, -1)}`}>روز قبل</a><b>{longDay(day)}</b>{day < now && <a className="text" href={`/clinic/money?office=${office}&day=${addDays(day, 1)}`}>روز بعد</a>}</p>
+          <Stepper label={longDay(day)} back={`/clinic/money?office=${office}&day=${addDays(day, -1)}`} next={day < now ? `/clinic/money?office=${office}&day=${addDays(day, 1)}` : null} home={day === now ? null : `/clinic/money?office=${office}`} />
         </div>
-        {left.length > 0 && <p className="notice">حساب این روزها بسته نشده: {left.slice(0, 6).map((d) => <a key={d.office + d.day} href={`/clinic/money?office=${d.office}&day=${d.day}`}>{shortDay(d.day)} {offices[d.office].name}</a>)}</p>}
+        {left.length > 0 && <p className="notice">بسته نشده: {left.slice(0, 6).map((d) => <a key={d.office + d.day} href={`/clinic/money?office=${d.office}&day=${d.day}`}>{shortDay(d.day)} {offices[d.office].name}</a>)}</p>}
         <div className="two">
           <Panel guide="money-day" title="دریافتی‌ها" side={<Money n={total} />} className="flush">
             {paid.length ? <ul className="lines">{paid.map((m) => <li key={m.id} className={m.void_at ? "void" : ""}><span><a href={`/clinic/patients/${m.patient_id}`}>{m.name}</a><small>{methods[m.method]}{m.by && `، ${m.by}`}</small></span><b>{money(m.toman)}</b></li>)}</ul> : <Empty>دریافتی ثبت نشده است.</Empty>}
@@ -76,12 +77,13 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     days.sort((a, b) => (a.d < b.d ? -1 : 1));
     return (
       <>
-        <div className="pick"><p><a className="text" href={`/clinic/money?view=month&at=${addPersianMonths(m.first, -1)}`}>ماه قبل</a><b>{monthName(at)}</b>{persianMonth(now)[0] > m.first && <a className="text" href={`/clinic/money?view=month&at=${addPersianMonths(m.first, 1)}`}>ماه بعد</a>}</p></div>
-        <dl className="glance">
-          <div><dt>دریافتی</dt><dd><Money n={total} /><small>{officeIds.filter((o) => m.income[o]).map((o) => `${offices[o].name} ${money(m.income[o]!)}`).join("، ")}</small></dd></div>
-          <div><dt>هزینه</dt><dd><Money n={m.spent} /></dd></div>
-          <div><dt>مانده</dt><dd className={total < m.spent ? "bad" : ""}><bdi dir="ltr">{total < m.spent ? "−" : ""}{money(Math.abs(total - m.spent))}</bdi><i> تومان</i></dd></div>
-          <div><dt>آمدند</dt><dd>{faDigits(m.came)}<small>{m.missed ? `${faDigits(m.missed)} نفر نیامد` : ""}</small></dd></div>
+        <div className="pick"><Stepper label={monthName(at)} back={`/clinic/money?view=month&at=${addPersianMonths(m.first, -1)}`} next={persianMonth(now)[0] > m.first ? `/clinic/money?view=month&at=${addPersianMonths(m.first, 1)}` : null} /></div>
+        <dl className="strip">
+          <div title={officeIds.filter((o) => m.income[o]).map((o) => `${offices[o].name} ${money(m.income[o]!)}`).join("، ")}><dt>دریافتی</dt><dd>{money(total)}</dd></div>
+          <div><dt>هزینه</dt><dd>{money(m.spent)}</dd></div>
+          <div><dt>مانده</dt><dd className={total < m.spent ? "bad" : ""}><bdi dir="ltr">{total < m.spent ? "−" : ""}{money(Math.abs(total - m.spent))}</bdi></dd></div>
+          <div><dt>آمدند</dt><dd>{faDigits(m.came)}</dd></div>
+          <div><dt>نیامدند</dt><dd>{faDigits(m.missed)}</dd></div>
         </dl>
         <Panel title="دریافتی هر روز کاری" side={<span className="key"><i className="karaj" />کرج<i className="tehran" />تهران</span>}>
           <ol className="bars">{days.map(({ d, o }) => { const n = m.days.find((x) => x.day === d && x.office === o)?.n ?? 0; return <li key={d + o}><a href={`/clinic/money?office=${o}&day=${d}`} title={`${longDay(d)}، ${offices[o].name}: ${money(n)} تومان`} aria-label={`${longDay(d)}، ${offices[o].name}، ${money(n)} تومان`}><i className={o} style={{ height: `${Math.max(n ? 3 : 0, (n / top) * 100)}%` }} /><span>{faDigits(persianParts(d)[2])}</span></a></li>; })}</ol>
@@ -96,16 +98,16 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   async function Practice() {
     const { now: a, before: b } = await twoReports(db, s.offices), sum = (r: typeof a, k: "fresh" | "again") => r.came.reduce((n, x) => n + x[k], 0), pc = (r: Rate) => Math.round((r.n / r.of) * 100);
     // A share of three or four people says nothing, so it is not shown as one.
-    const Share = ({ name, r, was, why }: { name: string; r: Rate; was: Rate; why: string }) => <div><dt>{name}</dt><dd>{r.of < 5 ? "هنوز کم است" : <>{faDigits(pc(r))}٪</>}<small>{r.of ? `${faDigits(r.n)} از ${faDigits(r.of)} ${why}` : why}{r.of >= 5 && was.of >= 5 && `، سه ماه قبل ${faDigits(pc(was))}٪`}</small></dd></div>;
+    const Share = ({ name, r, was, why }: { name: string; r: Rate; was: Rate; why: string }) => <div title={r.of ? `${faDigits(r.n)} از ${faDigits(r.of)} ${why}` : why}><dt>{name}</dt><dd>{r.of < 5 ? <i>هنوز کم است</i> : <>{faDigits(pc(r))}٪{was.of >= 5 && <i>({faDigits(pc(was))}٪)</i>}</>}</dd></div>;
     return (
       <>
-        <div className="pick"><p><b>{monthName(a.first)} تا امروز</b></p></div>
-        <dl className="glance">
-          <div><dt>بار اول آمدند</dt><dd>{faDigits(sum(a, "fresh"))}<small>سه ماه قبل {faDigits(sum(b, "fresh"))}</small></dd></div>
-          <div><dt>دوباره آمدند</dt><dd>{faDigits(sum(a, "again"))}<small>سه ماه قبل {faDigits(sum(b, "again"))}</small></dd></div>
-          {a.days !== null && <div><dt>فاصله تا درمان بعدی</dt><dd>{faDigits(a.days)} روز<small>میانه، برای همان درمان</small></dd></div>}
+        <div className="pick"><p><b>{monthName(a.first)} تا امروز</b><small>در پرانتز، سه ماه پیش از آن</small></p></div>
+        <dl className="strip">
+          <div><dt>بار اول آمدند</dt><dd>{faDigits(sum(a, "fresh"))}<i>({faDigits(sum(b, "fresh"))})</i></dd></div>
+          <div><dt>دوباره آمدند</dt><dd>{faDigits(sum(a, "again"))}<i>({faDigits(sum(b, "again"))})</i></dd></div>
+          {a.days !== null && <div title="میانه، برای همان درمان"><dt>فاصله تا درمان بعدی</dt><dd>{faDigits(a.days)}<i>روز</i></dd></div>}
         </dl>
-        <dl className="glance">
+        <dl className="strip">
           <Share name="سر نوبت آمدند" r={a.shown} was={b.shown} why="نوبت" />
           <Share name="برای بررسی برگشتند" r={a.reviews} was={b.reviews} why="بررسی" />
           <Share name="برای تکرار برگشتند" r={a.again} was={b.again} why="تکرار" />
@@ -123,28 +125,32 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   async function Spent() {
     const [first] = persianMonth(now), list = await expensesIn(db, s.offices, addPersianMonths(first, -1), now, boss);
     return (
-      <div className="two">
-        <Panel title="این ماه و ماه پیش" className="flush">
-          {list.length ? <ul className="lines">{list.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{expenseKinds[e.kind]}، {shortDay(e.day)}، {e.office ? offices[e.office].name : "هر دو مطب"}</small></span><b>{money(e.toman)}</b>{boss && !e.void_at && <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set" now="void"><Hidden id={e.id} table="expenses" /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>)}</ul> : <Empty>هزینه‌ای ثبت نشده است.</Empty>}
-        </Panel>
-        <Panel title="هزینه‌ی تازه">
-          <Act action={expense} className="stack">
+      <Fragment>
+        <div className="pick end"><Sheet label="هزینه‌ی تازه" title="هزینه‌ی تازه" className="btn"><Act action={expense} className="stack">
             <label className="f"><span>شرح</span><input name="label" required maxLength={120} autoComplete="off" /></label>
             <div className="f"><span>مبلغ</span><Toman name="toman" required label="مبلغ" /></div>
             <div className="cols"><label className="f"><span>نوع</span><select name="kind">{(Object.keys(expenseKinds) as ExpenseKind[]).map((k) => <option key={k} value={k}>{expenseKinds[k]}</option>)}</select></label>{officeSelect(true)}</div>
             <label className="f"><span>روز</span><select name="day">{Array.from({ length: 31 }, (_, i) => addDays(now, -i)).map((d) => <option key={d} value={d}>{d === now ? "امروز" : longDay(d)}</option>)}</select></label>
             <button className="btn wide" type="submit">ثبت هزینه</button>
-          </Act>
+          </Act></Sheet></div>
+        <Panel className="flush">
+          {list.length ? <ul className="lines">{list.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{expenseKinds[e.kind]}، {shortDay(e.day)}، {e.office ? offices[e.office].name : "هر دو مطب"}</small></span><b>{money(e.toman)}</b>{boss && !e.void_at && <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set" now="void"><Hidden id={e.id} table="expenses" /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>)}</ul> : <Empty>هزینه‌ای ثبت نشده است.</Empty>}
         </Panel>
-      </div>
+      </Fragment>
     );
   }
 
   async function Dates() {
     const list = await obligations(db, s.offices, true);
     return (
-      <div className="two">
-        <Panel title="سررسیدها" className="flush">
+      <Fragment>
+        <div className="pick end"><Sheet label="سررسید تازه" title="سررسید تازه" className="btn"><Act action={obligation} className="stack">
+            <label className="f"><span>شرح</span><input name="label" required maxLength={120} placeholder="مثل اجاره یا تمدید مجوز" autoComplete="off" /></label>
+            <div className="cols"><label className="f"><span>تاریخ</span><input name="due" required placeholder="۱۴۰۵/۱۱/۰۱" inputMode="numeric" /></label><label className="f"><span>تکرار</span><select name="every" defaultValue="month">{(Object.keys(periods) as Period[]).map((k) => <option key={k} value={k}>{periods[k]}</option>)}</select></label></div>
+            <div className="cols"><div className="f"><span>مبلغ</span><Toman name="toman" label="مبلغ" /></div>{officeSelect(true)}</div>
+            <button className="btn wide" type="submit">ثبت</button>
+          </Act></Sheet></div>
+        <Panel className="flush">
           {list.length ? (
             <ul className="lines">{list.map((o) => (
               <li key={o.id}><span>{o.label}<small className={o.due < now ? "bad" : ""}>{near(o.due, now)}، {shortDay(o.due)}، {periods[o.every]}{o.office && `، ${offices[o.office].name}`}</small></span>{o.toman ? <b>{money(o.toman)}</b> : <b />}
@@ -154,17 +160,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 </Sheet>
               </li>
             ))}</ul>
-          ) : <Empty>اجاره، قسط، مجوز یا سرویس دستگاه را اینجا بگذارید تا ده روز قبل یادآوری شود.</Empty>}
+          ) : <Empty>سررسیدی ثبت نشده است.</Empty>}
         </Panel>
-        <Panel title="سررسید تازه">
-          <Act action={obligation} className="stack">
-            <label className="f"><span>شرح</span><input name="label" required maxLength={120} placeholder="مثل اجاره یا تمدید مجوز" autoComplete="off" /></label>
-            <div className="cols"><label className="f"><span>تاریخ</span><input name="due" required placeholder="۱۴۰۵/۱۱/۰۱" inputMode="numeric" /></label><label className="f"><span>تکرار</span><select name="every" defaultValue="month">{(Object.keys(periods) as Period[]).map((k) => <option key={k} value={k}>{periods[k]}</option>)}</select></label></div>
-            <div className="cols"><div className="f"><span>مبلغ</span><Toman name="toman" label="مبلغ" /></div>{officeSelect(true)}</div>
-            <button className="btn wide" type="submit">ثبت</button>
-          </Act>
-        </Panel>
-      </div>
+      </Fragment>
     );
   }
 }

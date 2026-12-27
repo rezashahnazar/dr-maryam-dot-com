@@ -26,7 +26,7 @@ import { charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patien
 import { need } from "../../../session";
 import { Act, Sheet, Toman } from "../../../ui/client";
 import { After, Before, During } from "../../../ui/desk";
-import { BookForm, Clock, Empty, Hidden, Money, money, Panel, Phone, Top } from "../../../ui/parts";
+import { BookForm, Clock, Empty, Fold, Hidden, Money, Panel, Phone, Top, money } from "../../../ui/parts";
 import { Compare, Look, PhotoAdd, type Shot } from "../../../ui/photos";
 import { PairMaker } from "../../../ui/gallery";
 import { TreatmentForm } from "../../../ui/treatment";
@@ -120,7 +120,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <Top title={p.name} sub={<>{age ? `${faDigits(age)} ساله، ` : ""}<Phone mobile={p.mobile} />{p.link && `، از ${p.link}`}</>}>
+      <Top title={p.name} sub={<>{age ? `${faDigits(age)} ساله، ` : ""}<Phone mobile={p.mobile} /></>}>
         {live?.status === "arrived" && <Act action={step}><Hidden id={live.id} to="done" /><button className="btn" type="submit">ویزیت تمام شد</button></Act>}
         <Sheet label="نوبت بعدی" title={`نوبت برای ${p.name}`}><BookForm offices={s.offices} who={p} office={office} day={returns[0]?.due} back={returns[0]?.id} /></Sheet>
       </Top>
@@ -134,10 +134,10 @@ export default async function PatientPage({ params, searchParams }: Props) {
       ))}
 
       {done && (last || returns.length > 0) && (
-        <dl className="glance">
-          {last && <div><dt>آخرین درمان</dt><dd>{last.name}<small>{near(last.day)}</small></dd></div>}
-          {returns[0] && <div><dt>{returnKind[returns[0].kind]}</dt><dd>{returns[0].item ? itemName(returns[0].item) : returns[0].note || "پیگیری"}<small>{near(returns[0].due)}</small></dd></div>}
-          <div><dt>حساب</dt><dd>{owed > 0 ? <Money n={owed} /> : "تسویه"}<small>{owed > 0 ? "مانده" : owed < 0 ? `${money(-owed)} بستانکار` : ""}</small></dd></div>
+        <dl className="strip">
+          {last && <div><dt>آخرین درمان، {near(last.day)}</dt><dd>{last.name}</dd></div>}
+          {returns[0] && <div><dt>{returnKind[returns[0].kind]}، {near(returns[0].due)}</dt><dd>{returns[0].item ? itemName(returns[0].item) : returns[0].note || "پیگیری"}</dd></div>}
+          <div><dt>{owed < 0 ? "بستانکار" : "مانده"}</dt><dd className={owed > 0 ? "owes" : ""}>{owed ? money(Math.abs(owed)) : "تسویه"}</dd></div>
         </dl>
       )}
 
@@ -173,20 +173,20 @@ export default async function PatientPage({ params, searchParams }: Props) {
         </div>
 
         <div className="col">
-          <Panel title="پرداخت" side={owed > 0 ? <span className="owes">{money(owed)} مانده</span> : undefined}>
+          <Panel guide="rec-pay" title="پرداخت">
             <Act action={payment} className="stack">
               <Hidden patient={id} visit={live?.id ?? visit?.id} office={office} />
               <div className="f"><span>مبلغ</span><Toman key={owed} name="toman" value={owed > 0 ? owed : null} required label="مبلغ" /></div>
               <div className="seg">{(Object.keys(methods) as Method[]).map((m, i) => <label key={m}><input type="radio" name="method" value={m} defaultChecked={i === 0} /><span>{methods[m]}</span></label>)}</div>
-              {s.role !== "assistant" && <label className="check"><input type="checkbox" name="refund" value="1" /><span>پول به بیمار برگردانده شد</span></label>}
               <button className="btn wide" type="submit">ثبت پرداخت</button>
+              {s.role !== "assistant" && <details className="more"><summary>برگشت پول</summary><label className="check"><input type="checkbox" name="refund" value="1" /><span>این مبلغ به بیمار برگردانده شد</span></label></details>}
             </Act>
-            <details className="more wide"><summary>هزینه‌ی دیگر (ویزیت یا خدمات)</summary>
+            <details className="more"><summary>هزینه‌ی دیگر</summary>
               <Act action={charge} className="stack"><Hidden patient={id} visit={live?.id ?? visit?.id} office={office} /><label className="f"><span>شرح</span><input name="label" required defaultValue="ویزیت" maxLength={120} /></label><div className="f"><span>مبلغ</span><Toman name="toman" required label="مبلغ" /></div><button className="btn ghost" type="submit">اضافه شود</button></Act>
             </details>
             {lines.length > 0 && (
               <ul className="lines">
-                {lines.slice(0, 6).map((l) => (
+                {lines.slice(0, 4).map((l) => (
                   <li key={l.id} className={`${l.type}${l.void_at ? " void" : ""}`}>
                     <span>{l.type === "payment" ? `${l.toman < 0 ? "برگشت پول، " : ""}${methods[l.label as Method]}` : l.label}<small>{shortDay(l.day)}{l.by && `، ${l.by}`}</small></span>
                     <b>{l.type === "payment" ? money(-l.toman) : money(l.toman)}</b>
@@ -197,45 +197,44 @@ export default async function PatientPage({ params, searchParams }: Props) {
             )}
           </Panel>
 
-          <Panel guide="rec-returns" title="برگشت‌ها">
-            {returns.length ? <ul className="plain">{returns.map((r) => <li key={r.id}><span>{r.item ? `${returnKind[r.kind]} ${itemName(r.item)}` : r.note || "تماس"}<small>{near(r.due)}، {shortDay(r.due)}{r.booked && "، نوبت دارد"}</small></span><Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">لازم نیست</button></Act></li>)}</ul> : <p className="hint">تاریخ برگشتی تعیین نشده است.</p>}
-            <details className="more wide"><summary>پیگیری تازه</summary>
-              <Act action={returnAdd} className="stack"><Hidden patient={id} office={office} /><label className="f"><span>چند روز دیگر</span><input name="days" inputMode="numeric" required placeholder="۳۰" /></label><label className="f"><span>برای چه</span><input name="note" maxLength={300} autoComplete="off" /></label><button className="btn ghost" type="submit">ثبت</button></Act>
-            </details>
-          </Panel>
-
-          {done && (
-            <Panel guide="rec-warn" title="هشدار و رضایت">
-              <ul className="plain">
-                {(Object.keys(consentName) as ConsentKind[]).map((k) => <li key={k}><span>{consentName[k]}<small>{given(k) === null ? "پرسیده نشده" : given(k) ? "رضایت دارد" : "رضایت ندارد"}</small></span><Act action={consent}><Hidden patient={id} kind={k} given={given(k) ? "no" : "yes"} /><button className="text" type="submit">{given(k) ? "پس گرفت" : "رضایت داد"}</button></Act></li>)}
-              </ul>
-              <details className="more wide"><summary>هشدار تازه (حساسیت، دارو، بارداری)</summary>
-                <Act action={noteAdd} className="stack"><Hidden patient={id} visit={live?.id} kind="warning" /><label className="f"><span>هشدار</span><input name="body" required maxLength={300} autoComplete="off" /></label><button className="btn ghost" type="submit">ثبت هشدار</button></Act>
+          <section className="panel flush folds">
+            <Fold guide="rec-returns" title="برگشت‌ها" side={returns[0] ? near(returns[0].due) : "ندارد"}>
+              {returns.length > 0 && <ul className="plain">{returns.map((r) => <li key={r.id}><span>{r.item ? `${returnKind[r.kind]} ${itemName(r.item)}` : r.note || "تماس"}<small>{shortDay(r.due)}{r.booked && "، نوبت دارد"}</small></span><Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">لازم نیست</button></Act></li>)}</ul>}
+              <details className="more"><summary>پیگیری تازه</summary>
+                <Act action={returnAdd} className="stack"><Hidden patient={id} office={office} /><div className="cols"><label className="f"><span>چند روز دیگر</span><input name="days" inputMode="numeric" required placeholder="۳۰" /></label><label className="f"><span>برای چه</span><input name="note" maxLength={300} autoComplete="off" /></label></div><button className="btn ghost" type="submit">ثبت</button></Act>
               </details>
-            </Panel>
-          )}
+            </Fold>
 
-          {done && clinicalOn() && (
-            <Panel guide="rec-page" title="صفحه‌ی خود بیمار">
-              <p className="hint">{pass ? `لینک از ${shortDay(today(pass.created_at))} باز است. درمان‌ها، سری ساخت، مراقبت و راه خبر دادن در آن هست.` : "صفحه‌ای خصوصی با درمان‌ها، سری ساخت، مراقبت بعد از درمان و راه خبر دادن."}</p>
-              <Act action={passMake} className="stack" stay><Hidden patient={id} /><button className="btn ghost" type="submit">{pass ? "لینک تازه" : "ساختن لینک"}</button></Act>
-              {plan && <details className="more wide"><summary>برنامه‌ی امضاشده، {shortDay(today(plan.signed_at))}</summary><p className="body">{plan.body}</p>{doctor && <Act action={planEnd}><Hidden patient={id} /><button className="text" type="submit">برداشتن از صفحه‌ی بیمار</button></Act>}</details>}
-              {checks.length > 0 && <p className="hint">احوال‌پرسی بعدی: {checks.map((c) => shortDay(c.due)).join("، ")}{!byEmail() ? "، تلفنی" : p.email ? "، با ایمیل" : "، تلفنی، چون ایمیل ندارد"}</p>}
-              {pass && <Act action={passEnd}><Hidden patient={id} /><button className="text" type="submit">بستن صفحه</button></Act>}
-            </Panel>
-          )}
+            {done && (
+              <Fold guide="rec-warn" title="هشدار و رضایت" side={given("care") ? "رضایت دارد" : given("care") === null ? "پرسیده نشده" : "رضایت ندارد"} open={Boolean(live) && given("care") === null}>
+                <ul className="plain">
+                  {(Object.keys(consentName) as ConsentKind[]).map((k) => <li key={k}><span>{consentName[k]}</span><Act action={consent}><Hidden patient={id} kind={k} given={given(k) ? "no" : "yes"} /><button className={`tick-it${given(k) ? " on" : ""}`} type="submit" aria-pressed={Boolean(given(k))}>{given(k) ? "دارد" : given(k) === null ? "پرسیده نشده" : "ندارد"}</button></Act></li>)}
+                </ul>
+                <details className="more"><summary>هشدار تازه</summary>
+                  <Act action={noteAdd} className="stack"><Hidden patient={id} visit={live?.id} kind="warning" /><label className="f"><span>حساسیت، دارو، بارداری</span><input name="body" required maxLength={300} autoComplete="off" /></label><button className="btn ghost" type="submit">ثبت هشدار</button></Act>
+                </details>
+              </Fold>
+            )}
 
-          <Panel title="مشخصات">
-            <details className="more"><summary>تغییر نام، موبایل یا سال تولد</summary>
-            <Act action={patientEdit} className="stack">
-              <Hidden patient={id} />
-              <label className="f"><span>نام و نام خانوادگی</span><input name="name" defaultValue={p.name} required minLength={3} maxLength={80} /></label>
-              <div className="cols"><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" defaultValue={faDigits(p.mobile)} required /></label><label className="f"><span>سال تولد</span><input name="year" inputMode="numeric" defaultValue={p.birth_year ? faDigits(p.birth_year) : ""} /></label></div>
-              <label className="f"><span>ایمیل (اختیاری)</span><input name="email" type="email" dir="ltr" defaultValue={p.email ?? ""} maxLength={120} /></label>
-              <button className="btn ghost" type="submit">ذخیره</button>
-            </Act>
-            </details>
-          </Panel>
+            {done && clinicalOn() && (
+              <Fold guide="rec-page" title="صفحه‌ی خود بیمار" side={pass ? "باز" : "ندارد"}>
+                <Act action={passMake} className="stack" stay><Hidden patient={id} /><button className="btn ghost" type="submit">{pass ? "لینک تازه" : "ساختن لینک"}</button></Act>
+                {checks.length > 0 && <p className="line"><span>احوال‌پرسی بعدی</span><span>{shortDay(checks[0]!.due)}{!byEmail() || !p.email ? "، تلفنی" : ""}</span></p>}
+                {plan && <details className="more"><summary>برنامه‌ی امضاشده</summary><p className="body">{plan.body}</p>{doctor && <Act action={planEnd}><Hidden patient={id} /><button className="text" type="submit">برداشتن از صفحه‌ی بیمار</button></Act>}</details>}
+                {pass && <Act action={passEnd}><Hidden patient={id} /><button className="text" type="submit">بستن صفحه</button></Act>}
+              </Fold>
+            )}
+
+            <Fold title="مشخصات" side={p.link ? `از ${p.link}` : undefined}>
+              <Act action={patientEdit} className="stack">
+                <Hidden patient={id} />
+                <label className="f"><span>نام و نام خانوادگی</span><input name="name" defaultValue={p.name} required minLength={3} maxLength={80} /></label>
+                <div className="cols"><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" defaultValue={faDigits(p.mobile)} required /></label><label className="f"><span>سال تولد</span><input name="year" inputMode="numeric" defaultValue={p.birth_year ? faDigits(p.birth_year) : ""} /></label></div>
+                <label className="f"><span>ایمیل</span><input name="email" type="email" dir="ltr" defaultValue={p.email ?? ""} maxLength={120} /></label>
+                <button className="btn ghost" type="submit">ذخیره</button>
+              </Act>
+            </Fold>
+          </section>
         </div>
       </div>
     </>

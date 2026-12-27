@@ -21,7 +21,7 @@ import { stockTrouble } from "./stock";
 import { waiting } from "./visits";
 
 export type Item = { key: string; tone: "alarm" | "now" | "soon"; title: string; detail: string; href: string; /** Found by the model in an old note. */ ai?: true };
-export const SHOWN = 7;
+export const SHOWN = 5;
 const BACKUP_DAYS = 30;
 
 /** Where this person is today: the office that is open, if it is one of theirs. */

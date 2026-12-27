@@ -36,7 +36,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
   const all = await allPieces(db);
   return (
     <>
-      <Top title="محتوا" sub="از یک ریل تا کپشن، اسلاید و صفحه‌ی سایت" />
+      <Top title="محتوا" />
       <div className="two">
         <Panel guide="content-list" title="نوشته‌ها" className="flush">
           {all.length ? <ul className="pieces">{all.map((p) => <li key={p.id}><a href={`/clinic/content?id=${p.id}`}><b>{p.title || p.said.slice(0, 60)}</b><small>{state(p)}، {shortDay(today(p.updated_at))}</small></a></li>)}</ul> : <Empty>هنوز نوشته‌ای نیست.</Empty>}

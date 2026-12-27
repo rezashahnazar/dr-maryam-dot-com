@@ -1,7 +1,6 @@
 /** Who is shown what, what they have finished, and the first steps that are still to be done here. */
 import { officeIds } from "@/content/practice";
 import { guideOf, guides, type Guide } from "@/content/guides";
-import { sees } from "./access";
 import { many, one, type Db, type Q } from "./db";
 import { clinicalOn } from "./mode";
 import { aiOn } from "./model";
@@ -24,7 +23,7 @@ export async function noteShown(db: Db, s: Staff, n: Note) {
 export async function guidesFor(q: Q, s: Staff): Promise<Guide[]> {
   const on = { clinical: clinicalOn(), ai: aiOn(), mail: mailOn() };
   const fit = guides.filter((g) => (!g.roles || g.roles.includes(s.role)) && (!g.needs || on[g.needs]));
-  const p = sees.record(s) ? await one<{ id: string }>(q, "select patient_id as id from clinic.visits where patient_id is not null and office = any($1) order by updated_at desc limit 1", [s.offices]) : undefined;
+  const p = s.role !== "admin" ? await one<{ id: string }>(q, "select patient_id as id from clinic.visits where patient_id is not null and office = any($1) order by updated_at desc limit 1", [s.offices]) : undefined;
   return fit.map((g) => ({ ...g, steps: g.steps.map((x) => (x.path === "{patient}" ? { ...x, path: p ? `/clinic/patients/${p.id}` : "/clinic/patients" } : x)) }));
 }
 

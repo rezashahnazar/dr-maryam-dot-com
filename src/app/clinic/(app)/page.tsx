@@ -25,24 +25,25 @@ function Ribbon({ list, now }: { list: Visit[]; now: string | null }) {
   return (
     <div className="ribbon" aria-hidden="true">
       {Array.from({ length: span / 60 + 1 }, (_, i) => <i key={i} style={{ insetInlineStart: at(from + i * 60) }}><span>{faDigits((from / 60 + i) % 24)}</span></i>)}
-      {timed.map((v) => <a key={v.id} className={v.status} href={`#v-${v.id}`} tabIndex={-1} style={{ insetInlineStart: at(mins(v.clock!)), width: `${(v.minutes / span) * 100}%` }} title={v.name}><span>{v.name.split(" ")[0]}</span></a>)}
+      {timed.map((v) => <a key={v.id} className={v.status} href={`#v-${v.id}`} tabIndex={-1} style={{ insetInlineStart: at(mins(v.clock!)), width: `${(v.minutes / span) * 100}%` }} title={v.name} />)}
       {n !== null && n >= from && n <= to && <em style={{ insetInlineStart: at(n) }} />}
     </div>
   );
 }
 
-/** Six numbers, each a way to the screen it comes from. */
-function Tiles({ b, list, here }: { b: Board; list: Visit[]; here: boolean }) {
-  const real = list.filter((v) => v.status !== "missed"), done = real.filter((v) => v.status === "done").length, next = list.find((v) => v.status === "confirmed"), week = b.before ? Math.round(((b.taken - b.before) / b.before) * 100) : null;
+/** Six numbers in one strip, each a way to the screen it comes from. */
+function Tiles({ b, list }: { b: Board; list: Visit[] }) {
+  const real = list.filter((v) => v.status !== "missed"), done = real.filter((v) => v.status === "done").length, next = list.find((v) => v.status === "confirmed");
+  const Tile = ({ href, name, children, hot, note }: { href: string; name: string; children: React.ReactNode; hot?: boolean; note?: string }) => <a href={href} title={note}><small>{name}</small><b className={hot ? "hot" : ""}>{children}</b></a>;
   return (
-    <ul className="tiles" data-guide="today-tiles">
-      <li><a href={next ? `#v-${next.id}` : "/clinic/calendar"}><small>نفر بعدی</small><b>{next ? <><bdi dir="ltr">{next.clock ? faDigits(next.clock) : "—"}</bdi></> : "—"}</b><i>{next?.name ?? "کسی در راه نیست"}</i></a></li>
-      <li><a href="/clinic/calendar"><small>{here ? "انجام‌شده" : "نوبت‌ها"}</small><b>{here ? faDigits(done) : faDigits(real.length)}{here && <em>از {faDigits(real.length)}</em>}</b><u aria-hidden="true"><s style={{ inlineSize: `${real.length ? (done / real.length) * 100 : 0}%` }} /></u></a></li>
-      <li><a href="/clinic/money"><small>دریافتی امروز</small><b>{money(b.taken)}</b><i>{week === null ? "تومان" : `${week >= 0 ? "بیشتر" : "کمتر"} از هفته‌ی پیش، ${faDigits(Math.abs(week))}٪`}</i></a></li>
-      <li><a href="/clinic/calendar#asks"><small>منتظر تماس</small><b className={b.asks ? "hot" : ""}>{faDigits(b.asks)}</b><i>درخواست نوبت</i></a></li>
-      <li><a href="/clinic/messages"><small>پیام باز</small><b className={b.msgs ? "hot" : ""}>{faDigits(b.msgs)}</b><i>{faDigits(b.due)} برگشت این هفته</i></a></li>
-      <li><a href={b.free ? `/clinic/calendar?day=${b.free.day}` : "/clinic/calendar"}><small>پر بودن ۷ روز</small><b>{b.full === null ? "—" : `${faDigits(b.full)}٪`}</b><i>{b.free ? `${dayName(b.free.day)} ${faDigits(b.free.hours)} ساعت خالی` : "ساعت کار ثبت نشده"}</i></a></li>
-    </ul>
+    <nav className="strip" data-guide="today-tiles" aria-label="امروز در یک نگاه">
+      <Tile href={next ? `#v-${next.id}` : "/clinic/calendar"} name="نفر بعدی" note={next?.name}>{next?.clock ? <bdi dir="ltr">{faDigits(next.clock)}</bdi> : "—"}</Tile>
+      <Tile href="/clinic/calendar" name="انجام‌شده">{faDigits(done)}<i>از {faDigits(real.length)}</i></Tile>
+      <Tile href="/clinic/money" name="دریافتی">{money(b.taken)}</Tile>
+      <Tile href="/clinic/calendar" name="منتظر تماس" hot={b.asks > 0}>{faDigits(b.asks)}</Tile>
+      <Tile href="/clinic/messages" name="پیام باز" hot={b.msgs > 0}>{faDigits(b.msgs)}</Tile>
+      <Tile href={b.free ? `/clinic/calendar?day=${b.free.day}` : "/clinic/calendar"} name="پر بودن هفته" note={b.free ? `${dayName(b.free.day)} ${faDigits(b.free.hours)} ساعت خالی است` : undefined}>{b.full === null ? "—" : `${faDigits(b.full)}٪`}</Tile>
+    </nav>
   );
 }
 
@@ -53,19 +54,18 @@ export default async function Today() {
   const [list, needs, b] = await Promise.all([dayVisits(db, s, shown), attention(db, s, day), board(db, s, closed, day)]);
   const clash = clashes(list), record = sees.record(s);
   const known = new Map(await Promise.all(list.filter((v) => v.status === "arrived" && !v.patient_id).map(async (v) => [v.id, await sameNumber(db, v.mobile)] as const)));
-  const left = list.filter((v) => v.status === "confirmed").length, inside = list.filter((v) => v.status === "arrived").length;
 
   return (
     <>
-      <Top guide="today-top" title={longDay(day)} sub={here ? `مطب ${offices[here].name}${list.length ? `، ${faDigits(left)} نفر در راه${inside ? `، ${faDigits(inside)} نفر در مطب` : ""}` : ""}` : `${usual && !here ? `امروز تعطیل است: ${closedOn(closed, usual, day)?.label ?? ""}. ` : "امروز مطبی باز نیست. "}نوبت‌های ${longDay(shown)}، ${offices[next![1]].name}:`}>
+      <Top guide="today-top" title={longDay(day)} sub={here ? `مطب ${offices[here].name}` : `${usual && !here ? `امروز تعطیل است: ${closedOn(closed, usual, day)?.label ?? ""}. ` : "امروز مطبی باز نیست. "}نوبت‌های ${longDay(shown)}، ${offices[next![1]].name}:`}>
         <Sheet label="نوبت تازه" title="نوبت تازه" className="btn"><BookForm offices={mine} office={here ?? next?.[1]} /></Sheet>
-        {here && <Sheet label="بدون نوبت آمد" title="بیمار بدون نوبت"><BookForm offices={[here]} office={here} walkin={clockNow()} /></Sheet>}
+        {here && <Sheet label="بدون نوبت" title="بیمار بدون نوبت"><BookForm offices={[here]} office={here} walkin={clockNow()} /></Sheet>}
       </Top>
       {!clinicalOn() && <p className="notice">پرونده‌ی پزشکی هنوز خاموش است. نوبت، پرداخت، انبار و پیام‌ها کار می‌کنند.</p>}
-      <Tiles b={b} list={list} here={Boolean(here)} />
+      <Tiles b={b} list={list} />
       <FirstSteps />
       <div className="two">
-        <Panel guide="today-visits" title="نوبت‌ها" side={list.length > 0 && <span>{faDigits(list.length)}</span>} className="flush">
+        <Panel guide="today-visits" title="نوبت‌ها" className="flush">
           <Ribbon list={list} now={here ? clockNow() : null} />
           {list.length ? <ul>{list.map((v) => <VisitRow key={v.id} v={v} mine={mine} clash={clash.has(v.id)} record={record} known={known.get(v.id)} />)}</ul> : <Empty>نوبتی ثبت نشده است.</Empty>}
         </Panel>

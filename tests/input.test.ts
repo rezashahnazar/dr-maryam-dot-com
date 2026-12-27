@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readTime } from "@/app/clinic/ui/time";
 import { normalMobile, readRequest, tidyName, validName } from "@/lib/input";
 
 const now = new Date("2026-12-26T08:00:00Z");
@@ -22,5 +23,12 @@ describe("input", () => {
     expect(readRequest({ ...good, day: "2026-12-28" }, now)).toEqual({ ok: false, why: "day" });
     expect(readRequest({ ...good, name: 5 }, now)).toEqual({ ok: false, why: "name" });
     expect(readRequest({ ...good, mobile: "123" }, now)).toEqual({ ok: false, why: "mobile" });
+  });
+});
+
+describe("a time as people type it", () => {
+  it("reads short, long and Persian forms, and refuses what is no hour", () => {
+    expect(["۱۶", "1630", "۴:۵", "16.05", " ۰۹:۳۰ ", "23:59"].map(readTime)).toEqual(["16:00", "16:30", "04:05", "16:05", "09:30", "23:59"]);
+    expect(["", "24", "16:60", "صبح", "12345"].map(readTime)).toEqual([null, null, null, null, null]);
   });
 });

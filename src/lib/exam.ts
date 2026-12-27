@@ -129,7 +129,7 @@ export const exams = (q: Q) => many<Omit<Exam, "sheet">>(q, "select id, at, mode
 export async function examine(db: Db, s: Staff) {
   doctorOnly(s);
   if (demo()) throw new Refused("در نسخه‌ی نمایشی مدلی صدا زده نمی‌شود.");
-  if (!aiOn()) throw new Refused("اول کلید را در تنظیمات ورسل بگذارید.");
+  if (!aiOn()) throw new Refused("هوش مصنوعی هنوز روشن نشده است.");
   const sheet = await sit();
   await db.query("insert into clinic.exams (model, version, passed, sheet, staff_id) values ($1, $2, $3, $4, $5)", [sheet.model, sheet.version, sheet.passed, JSON.stringify(sheet), s.id]);
   await log(db, s.id, "ai.exam", { detail: { model: sheet.model, right: sheet.right, of: sheet.of } });

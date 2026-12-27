@@ -24,12 +24,12 @@ export default async function Returns() {
   ];
   return (
     <>
-      <Top title="برگشت‌ها" sub="کسانی که وقت بررسی یا تکرار درمانشان رسیده است" />
+      <Top title="برگشت‌ها" />
       {quiet.length > 0 && (
         <Panel title="احوال‌پرسی تلفنی" side={<span>{faDigits(quiet.length)}</span>} className="flush">
           <ul className="back">{quiet.map((f) => (
             <Row key={f.id} kind="" status="">
-              <div className="who"><a href={`/clinic/patients/${f.patient_id}`}><b>{f.name}</b></a><small><span>بعد از {itemName(f.item)}</span><span>{f.status === "sent" ? "به ایمیل جواب نداده" : byEmail() ? "ایمیل ندارد" : "باید تلفن بزنید"}</span></small></div>
+              <div className="who"><a href={`/clinic/patients/${f.patient_id}`}><b>{f.name}</b></a><small><span>بعد از {itemName(f.item)}</span>{f.status === "sent" && <span>به ایمیل جواب نداده</span>}</small></div>
               <span className="due">{near(f.due, now)}<small>{shortDay(f.due)}</small></span>
               <Phone mobile={f.mobile} />
               <div className="do"><Act action={followHeard} now="gone"><Hidden id={f.id} /><button className="btn small" type="submit">صحبت کردیم</button></Act></div>
@@ -45,7 +45,7 @@ export default async function Returns() {
               <Row key={r.id} kind="" status={r.booked ? "booked" : ""}>
                 <div className="who"><a href={`/clinic/patients/${r.patient_id}`}><b>{r.name}</b></a><small><span>{returnKind[r.kind]}{r.item && ` ${itemName(r.item)}`}</span>{r.note && <span>{r.note}</span>}{s.offices.length > 1 && <span>{offices[r.office].name}</span>}</small></div>
                 <span className="due">{near(r.due, now)}<small>{shortDay(r.due)}</small></span>
-                {r.booked ? <span className="ok">نوبت دارد، {near(r.booked, now)}</span> : <Phone mobile={r.mobile} />}
+                {r.booked ? <span className="ok">نوبت {near(r.booked, now)}</span> : <Phone mobile={r.mobile} />}
                 <div className="do">
                   {r.booked ? <Act action={returnClose} now="gone"><Hidden id={r.id} how="done" /><button className="btn ghost small" type="submit">بستن</button></Act> : (
                     <>

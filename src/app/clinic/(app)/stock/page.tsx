@@ -18,8 +18,8 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
   const [list, boxes, trouble] = await Promise.all([products(db), batches(db, [office]), stockTrouble(db, [office], now)]);
   return (
     <>
-      <Top guide="stock-top" title="انبار" sub={`مطب ${offices[office].name}`}>
-        <Sheet label="بسته‌ی تازه رسید" title={`رسیدن بسته به مطب ${offices[office].name}`} className="btn">
+      <Top guide="stock-top" title="انبار">
+        <Sheet label="بسته رسید" title={`رسیدن بسته به مطب ${offices[office].name}`} className="btn">
           {list.length ? (
             <Delivery office={office} products={list.map((p) => ({ id: p.id, name: p.name, unit: p.unit, gtins: p.gtins }))} />
           ) : <p className="hint">اول کالا را تعریف کنید.</p>}
@@ -47,7 +47,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
               {bad.filter((t) => t.kind === "low" || t.kind === "out").map((t) => <p key={t.kind} className="bad">{word[t.kind]}</p>)}
               {mine.length ? (
                 <ul className="plain">{mine.map((b) => { const t = bad.find((x) => x.batch === b.id); return <li key={b.id}><a href={`/clinic/stock/${b.id}`}><bdi dir="ltr">{b.lot}</bdi><small className={t ? "bad" : ""}>{t ? `${word[t.kind]}، ` : "انقضا "}{near(b.expires, now)}</small></a><span>{faDigits(b.left)}</span></li>; })}</ul>
-              ) : <p className="hint">در این مطب موجود نیست.</p>}
+              ) : null}
             </section>
           );
         })}

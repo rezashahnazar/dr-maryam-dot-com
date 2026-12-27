@@ -39,7 +39,7 @@ export async function trial(q: Q) {
 export async function setStage(db: Db, s: Staff, to: string, channels: readonly string[] = []) {
   doctorOnly(s);
   if (to !== "off" && to !== "staff" && to !== "patients") throw new Refused("یکی را انتخاب کنید.");
-  if (to !== "off" && !aiOn()) throw new Refused("اول کلید را در تنظیمات ورسل بگذارید.");
+  if (to !== "off" && !aiOn()) throw new Refused("هوش مصنوعی هنوز روشن نشده است.");
   if (to === "patients" && !(await lastPass(db))) throw new Refused("اول مدل باید در آزمون قبول شود: تنظیمات، هوش مصنوعی، آزمون مدل.");
   if (to === "patients" && !(await trial(db)).ready) throw new Refused(`اول باید از ${faDigits(TRIAL.of)} پاسخ آخر، دست‌کم ${faDigits(TRIAL.right)} پاسخ را درست زده باشید.`);
   await db.query("insert into clinic.settings (key, value) values ('guide', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ stage: to, channels: to === "patients" ? channels : [] })]);

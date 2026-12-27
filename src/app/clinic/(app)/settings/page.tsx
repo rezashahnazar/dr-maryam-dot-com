@@ -27,6 +27,7 @@ import { Act, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
 import { PairMaker } from "../../ui/gallery";
 import { Empty, Hidden, Panel, Phone, Top } from "../../ui/parts";
+import { Time } from "../../ui/time";
 import { AiMark } from "../../ui/mark";
 import { PasskeyAdd } from "../../ui/passkey";
 import { Trial } from "../../ui/trial";
@@ -84,7 +85,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Panel title="ایمیل و رمز">
             <div className="stack">
               <p><bdi dir="ltr">{s.email}</bdi></p>
-              <p className="hint">با این ایمیل وارد می‌شوید. روی دستگاه تازه، و روی هر دستگاه ماهی یک بار، کدی هم به آن می‌آید.</p>
+              
               <Sheet label="تغییر ایمیل" title="تغییر ایمیل" className="btn ghost wide"><Act action={emailChange} className="stack"><label className="f"><span>ایمیل تازه</span><input name="email" type="email" dir="ltr" required autoComplete="email" /></label><label className="f"><span>رمز فعلی شما</span><input name="password" type="password" dir="ltr" required autoComplete="current-password" /></label><button className="btn wide" type="submit">فرستادن کد به نشانی تازه</button></Act></Sheet>
               <a className="btn ghost wide" href="/clinic/forgot">تغییر رمز</a>
             </div>
@@ -93,7 +94,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Panel guide="offline" title="کار بدون اینترنت روی این دستگاه"><DeviceSetup /></Panel>
         <Panel guide="passkey" title="ورود با چهره یا اثر انگشت">
           {keys.length > 0 && <ul className="plain">{keys.map((k) => <li key={k.id}><span>{k.label}<small>{k.used_at ? `آخرین ورود ${when(k.used_at)}` : `ثبت ${shortDay(today(k.created_at))}`}</small></span><Act action={keyDrop} now="gone"><Hidden id={k.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
-          {demo() ? <p className="hint">در نسخه‌ی نمایشی ورود لازم نیست.</p> : <div className="stack"><p className="hint">به‌جای رمز، با قفل خود گوشی یا رایانه وارد می‌شوید. رمزتان هم کار می‌کند.</p><PasskeyAdd /></div>}
+          {demo() ? <p className="hint">در نسخه‌ی نمایشی ورود لازم نیست.</p> : <div className="stack"><PasskeyAdd /></div>}
         </Panel>
       </div>
     );
@@ -121,7 +122,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <div className="stack-panels">
           <Panel guide="staff-invite" title="دعوت همکار">
             <Act action={staffInvite} className="stack invite" stay>
-              <p className="hint">ایمیلش را بنویسید. خودش با لینکی که می‌رسد ثبت‌نام می‌کند: نام، موبایل و رمز.</p>
+              
               <label className="f"><span>ایمیل</span><input name="email" type="email" dir="ltr" required={codesOn()} autoComplete="off" /></label>
               <label className="f"><span>نقش</span><select name="role"><option value="assistant">دستیار: نوبت، پرداخت، انبار و پیام مطب خودش</option><option value="doctor">پزشک: همه چیز</option><option value="admin">مدیر سیستم: تنظیمات و گزارش، پرونده فقط با دلیل</option></select></label>
               <Pick />
@@ -150,7 +151,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     ]);
     return (
       <Panel guide="online" title="رزرو آنلاین در سایت" side={<b className={on && ready ? "ok" : "soft"}>{on ? (ready ? "باز است" : "منتظر همکار") : "بسته است"}</b>} className="slim">
-        <p className="hint">{on ? (ready ? "بیماران در سایت روز و ساعت انتخاب می‌کنند و درخواستشان به تقویم می‌آید." : "روشن است، ولی تا هر دو مطب کسی برای دیدن درخواست‌ها نداشته باشد، سایت فقط شماره‌ها را نشان می‌دهد.") : "سایت فقط شماره‌ی مطب‌ها را نشان می‌دهد. تا اینجا باز نشود، کسی نمی‌تواند آنلاین نوبت بگیرد."}</p>
+        {on && !ready && <p className="hint">تا هر دو مطب کسی برای دیدن درخواست‌ها نداشته باشد، سایت فقط شماره‌ها را نشان می‌دهد.</p>}
         <ul className="plain ready">{list.map(([name, ok, why]) => <li key={name}><span>{name}<small>{why}</small></span><b className={ok ? "ok" : "soft"}>{ok ? "آماده" : "مانده"}</b></li>)}</ul>
         <Act action={onlineSet} stay><Hidden on={on ? "no" : "yes"} /><button className={`btn ${on ? "danger" : ""}`} type="submit">{on ? "بستن رزرو آنلاین" : "باز کردن رزرو آنلاین"}</button></Act>
       </Panel>
@@ -178,11 +179,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Act action={hoursSave} className="stack" stay>
             {officeIds.map((o) => (
               <div key={o} className="f"><span>مطب {offices[o].name}</span>
-                {offices[o].days.map((d) => <div key={d} className="hours"><b>{week.find((w) => w.day === d)!.full}</b><input type="time" name={`${o}.${d}.opens`} defaultValue={hours[o][d]?.opens ?? ""} step={300} aria-label="از" /><span>تا</span><input type="time" name={`${o}.${d}.closes`} defaultValue={hours[o][d]?.closes ?? ""} step={300} aria-label="تا" /></div>)}
+                {offices[o].days.map((d) => <div key={d} className="hours"><b>{week.find((w) => w.day === d)!.full}</b><Time name={`${o}.${d}.opens`} value={hours[o][d]?.opens ?? ""} label="از" /><span>تا</span><Time name={`${o}.${d}.closes`} value={hours[o][d]?.closes ?? ""} label="تا" /></div>)}
               </div>
             ))}
             <div className="cols"><label className="f"><span>طول هر نوبت (دقیقه)</span><input name="minutes" inputMode="numeric" defaultValue={faDigits(rules.minutes)} required /></label><label className="f"><span>رزرو آنلاین تا چند ساعت قبل</span><input name="hoursBefore" inputMode="numeric" defaultValue={faDigits(rules.hoursBefore)} required /></label></div>
-            <p className="hint">وقتی ساعت یک روز نوشته شود، سایت وقت‌های خالی همان روز را نشان می‌دهد. اگر خالی بماند، بیمار فقط روز را انتخاب می‌کند.</p>
+            
             <button className="btn" type="submit">ذخیره</button>
           </Act>
           )}
@@ -232,18 +233,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     return (
       <div className="two">
       <Panel guide="ai-what" title="چه کارهایی بکند">
-        <div className="ai legend"><AiMark /><p>این نشان و این رنگ یعنی هوش مصنوعی آماده کرده و هنوز کار شما نیست. با ویرایش، ثبت یا امضای شما، رنگ برداشته می‌شود.</p></div>
-        {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> را بگذارید. همه‌چیز بدون آن هم کار می‌کند.</p>}
+        
+        {!aiOn() && <p className="notice">هوش مصنوعی هنوز روشن نشده است.</p>}
         <Act action={aiSwitches} className="stack switches" stay>
-          {(Object.keys(features) as Feature[]).map((f) => { const u = use.filter((x) => kindsOf[f].includes(x.kind)), n = u.reduce((a, x) => a + x.n, 0), k = u.reduce((a, x) => a + x.kept, 0); return <label key={f} className="switch"><input type="checkbox" name="on" value={f} defaultChecked={!off.includes(f)} /><span><b>{features[f]}</b><small>{why[f]}</small>{n > 0 && <small>۳۰ روز گذشته: {faDigits(n)} بار{k > 0 && `، ${faDigits(k)} بار پذیرفته شد`}</small>}</span></label>; })}
+          {(Object.keys(features) as Feature[]).map((f) => { const u = use.filter((x) => kindsOf[f].includes(x.kind)), n = u.reduce((a, x) => a + x.n, 0), k = u.reduce((a, x) => a + x.kept, 0); return <label key={f} className="switch"><input type="checkbox" name="on" value={f} defaultChecked={!off.includes(f)} /><b title={why[f]}>{features[f]}</b>{n > 0 && <small title="۳۰ روز گذشته">{faDigits(n)} بار{k > 0 && `، ${faDigits(k)} پذیرفته`}</small>}</label>; })}
           <button className="btn" type="submit">ذخیره</button>
         </Act>
-        <p className="hint">هیچ متنی خودش ثبت یا فرستاده نمی‌شود. علامت‌های هشدار قانون ثابت دارند و به هوش مصنوعی سپرده نمی‌شوند. نام و شماره پیش از فرستادن حذف می‌شود، و عکس هیچ بیماری فرستاده نمی‌شود.</p>
+        
       </Panel>
       <Panel guide="ai-exam" title="آزمون مدل" side={exam ? <b className={exam.passed ? "ok" : "bad"}>{exam.passed ? "قبول" : "قبول نشد"}</b> : undefined}>
         <div className="stack">
-          <p className="hint">حدود شصت سؤال و پرونده‌ی ساختگی. پیش از روشن‌شدن راهنما برای بیماران باید قبول شود، و با هر مدل تازه دوباره. جا انداختن یک علامت هشدار یا ساختن چیزی که گفته نشده، به‌تنهایی یعنی قبول نشدن.</p>
-          {exam && <p>{faDigits(exam.sheet.right)} از {faDigits(exam.sheet.of)} درست، {when(exam.at)}<br /><small><bdi dir="ltr">{exam.model}</bdi></small></p>}
+          
+          {exam && <p>{faDigits(exam.sheet.right)} از {faDigits(exam.sheet.of)} درست، {when(exam.at)}</p>}
           {wrong.length > 0 && <ul className="marks">{wrong.map((m, i) => <li key={i} className={m.grave ? "grave" : ""}><small>{parts[m.part]}</small><b>{m.name}</b><p>{m.got}</p></li>)}</ul>}
           {aiOn() && <Act action={aiExam} stay><button className="btn ai" type="submit"><AiMark quiet />{exam ? "آزمون دوباره" : "گرفتن آزمون"}</button></Act>}
         </div>
@@ -267,10 +268,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </Panel>
         <div className="col">
           <Panel guide="answers" title="چه کسی ببیند">
-            {!aiOn() && <p className="notice">در تنظیمات ورسل، <bdi dir="ltr">OPENROUTER_API_KEY</bdi> را بگذارید.</p>}
+            {!aiOn() && <p className="notice">هوش مصنوعی هنوز روشن نشده است.</p>}
             <Act action={guideStage} className="stack" stay>
               {([["off", "خاموش"], ["staff", "فقط آزمایش در مطب"], ["patients", "بیماران در سایت"]] as const).map(([v, name]) => <label key={v} className="check"><input type="radio" name="stage" value={v} defaultChecked={v === stage} disabled={!aiOn() || (v === "patients" && !open && stage !== "patients")} /><span>{name}</span></label>)}
-              <p className="hint">فقط از روی صفحه‌های همین سایت جواب می‌دهد. علامت‌های هشدار همیشه جواب ثابت می‌گیرند و به هوش مصنوعی نمی‌رسند. از {faDigits(TRIAL.of)} پاسخ آخری که علامت زده‌اید، {faDigits(t.good)} تا درست بوده؛ برای باز کردن روی سایت {faDigits(TRIAL.right)} تا لازم است{!exam?.passed && !demo() && <>، و <a href="/clinic/settings?view=ai">آزمون مدل</a> هم باید قبول شده باشد</>}.</p>
+              <p className="line"><span>درست در آزمایش</span><b>{faDigits(t.good)} از {faDigits(TRIAL.right)}</b></p>{!exam?.passed && !demo() && <p className="hint"><a href="/clinic/settings?view=ai">آزمون مدل</a> هم باید قبول شده باشد.</p>}
               {ways.length > 0 && <fieldset className="picks"><legend>وقتی برای بیماران روشن است، خودش جواب بدهد در</legend>{ways.map((c) => <label key={c} className="check"><input type="checkbox" name="channels" value={c} defaultChecked={auto.includes(c)} disabled={!open && stage !== "patients"} /><span>{channels[c]}</span></label>)}</fieldset>}
               {aiOn() && <button className="btn" type="submit">ذخیره</button>}
             </Act>
@@ -282,19 +283,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   }
   async function Channels() {
     const mine = await channelsOf(db), state = await Promise.all(directs.map(async (c) => ({ c, set: connected(c), on: await isConnected(db, c) })));
-    const keys = { instagram: "INSTAGRAM_TOKEN و INSTAGRAM_APP_SECRET", whatsapp: "WHATSAPP_TOKEN و WHATSAPP_PHONE_ID و WHATSAPP_ACCOUNT_ID و WHATSAPP_APP_SECRET", telegram: "TELEGRAM_BOT_TOKEN", bale: "BALE_BOT_TOKEN", email: "RESEND_API_KEY و MAIL_FROM" };
     return (
       <div className="two">
       <Panel guide="channels-in" title="پیام‌هایی که خودشان می‌آیند">
         <ul className="plain">{state.map(({ c, set, on }) => (
-          <li key={c}><span>{channels[c]}<small>{on ? "وصل است. پیام‌ها در بخش «پیام‌ها» می‌آید و پاسخ از همان‌جا می‌رود." : set ? "کلید هست، ولی هنوز وصل نشده." : <>در تنظیمات ورسل <bdi dir="ltr">{keys[c].replaceAll(" و ", ", ")}</bdi> را بگذارید.</>}</small></span>{set && <Act action={channelConnect} stay><Hidden channel={c} /><button className={on ? "text" : "btn small"} type="submit">{on ? "دوباره وصل شود" : "وصل شود"}</button></Act>}</li>
+          <li key={c}><span>{channels[c]}<small>{on ? "وصل است" : set ? "آماده‌ی وصل شدن" : "هنوز وصل نشده"}</small></span>{set && <Act action={channelConnect} stay><Hidden channel={c} /><button className={on ? "text" : "btn small"} type="submit">{on ? "دوباره وصل شود" : "وصل شود"}</button></Act>}</li>
         ))}</ul>
-        {state.filter((x) => x.set && (x.c === "instagram" || x.c === "whatsapp")).map(({ c }) => <div key={c} className="stack meta"><p className="hint">برای {channels[c]}، در تنظیمات اپ متا بخش Webhooks این دو را وارد کنید و فیلد <bdi dir="ltr">messages</bdi> را روشن کنید. بعد دکمه‌ی «وصل شود» را بزنید.</p><label className="f"><span dir="ltr">Callback URL</span><input readOnly dir="ltr" value={hookUrl(c)} /></label><label className="f"><span dir="ltr">Verify token</span><input readOnly dir="ltr" value={verifyToken(c as "instagram" | "whatsapp")} /></label></div>)}
-        <p className="hint">اگر کسی علامت هشدار بنویسد، همان لحظه جواب ثابتِ «همین حالا تماس بگیرید» می‌گیرد و پیام به پزشک می‌رسد.{!clinicalOn() && " تا روشن‌شدن پرونده‌ی پزشکی، متن پیام‌ها اینجا نگه داشته نمی‌شود."}</p>
+        {s.role === "admin" && state.filter((x) => x.set && (x.c === "instagram" || x.c === "whatsapp")).map(({ c }) => <details key={c} className="more"><summary>مشخصات اتصال {channels[c]}</summary><div className="stack"><label className="f"><span>نشانی</span><input readOnly dir="ltr" value={hookUrl(c)} /></label><label className="f"><span>کلید تأیید</span><input readOnly dir="ltr" value={verifyToken(c as "instagram" | "whatsapp")} /></label></div></details>)}
+        
       </Panel>
       <Panel guide="channels-own" title="کانال‌های شما">
         <Act action={channelsSave} className="stack" stay>
-          <p className="hint">نوشته‌ای که در سایت منتشر شده، با یک دکمه از بخش محتوا به کانال می‌رود. ربات باید در کانال مدیر باشد.</p>
+          
           {(["telegram", "bale"] as const).map((c) => <label key={c} className="f"><span>کانال {channels[c]}</span><input name={c} dir="ltr" defaultValue={mine[c] ?? ""} placeholder="@channel" maxLength={60} autoComplete="off" /></label>)}
           <button className="btn" type="submit">ذخیره</button>
         </Act>
@@ -313,13 +313,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Panel guide="hub" title="این رایانه">
             <p>{st.at ? `آخرین هماهنگی با سایت: ${when(new Date(st.at))}.` : "هنوز با سایت هماهنگ نشده است."}</p>
             {st.problem && <p className="bad">{st.problem} کار مطب ادامه دارد و بعداً هماهنگ می‌شود.</p>}
-            {!st.clinical && st.at && <p className="hint">سایت هنوز اجازه‌ی نگه‌داری پرونده‌ی پزشکی را ندارد. یادداشت، درمان و عکس فقط در همین رایانه می‌ماند، پس از آن نسخه‌ی پشتیبان بگیرید.</p>}
+            {!st.clinical && st.at && <p className="hint">یادداشت، درمان و عکس فقط در همین رایانه می‌ماند. مرتب نسخه‌ی پشتیبان بگیرید.</p>}
             <Act action={hubSync} stay><button className="btn" type="submit">همین حالا هماهنگ شود</button></Act>
           </Panel>
         ) : (
           <Panel guide="hub" title="رایانه‌های مطب">
             {list.length > 0 && <ul className="plain">{list.map((h) => <li key={h.id}><span>مطب {offices[h.office].name}<small>{h.seen_at ? `آخرین تماس ${when(h.seen_at)}` : "هنوز تماس نگرفته"}</small></span><Act action={hubEnd} now="gone"><Hidden id={h.id} /><button className="text" type="submit">بستن دسترسی</button></Act></li>)}</ul>}
-            <p className="hint">یک رایانه در مطب که نسخه‌ی کامل برنامه را نگه می‌دارد. وقتی اینترنت قطع است، همه‌ی گوشی‌ها و رایانه‌های مطب از همان کار می‌کنند. راه نصب در فایل <bdi dir="ltr">office/README.md</bdi> است.</p>
+            
             <Act action={hubNew} className="stack" stay><label className="f"><span>مطب</span><select name="office">{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}</select></label><button className="btn ghost" type="submit">ساختن کلید</button></Act>
           </Panel>
         )}
@@ -334,9 +334,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     return (
       <div className="two">
       <Panel guide="alerts" title="خبرها با ایمیل">
-        {!mailOn() && <p className="notice">فرستادن ایمیل هنوز روشن نیست. در تنظیمات ورسل، <bdi dir="ltr">RESEND_API_KEY</bdi> و <bdi dir="ltr">MAIL_FROM</bdi> را بگذارید و دوباره منتشر کنید.</p>}
+        {!mailOn() && <p className="notice">فرستادن ایمیل هنوز روشن نشده است.</p>}
         <Act action={alertsSave} className="stack" stay>
-          <p className="hint">هر چند نفر که بخواهید. «هشدار» یعنی بیماری علامت هشدار نوشته. هر مطب یعنی درخواست تازه، لغو و خلاصه‌ی هر صبح.</p>
+          
           <ul className="hears">{all.filter((m) => m.active).map((m) => (
             <li key={m.id}><input type="hidden" name="person" value={m.id} /><span><b>{m.name}</b><small>{roleName[m.role]}{!m.verified && "، ایمیلش هنوز تأیید نشده"}</small></span>
               <div className="seg">{([["doctor", "هشدار"], ...m.offices.map((o) => [o, offices[o].name] as const)] as const).map(([k, label]) => <label key={k}><input type="checkbox" name={`to.${m.id}`} value={k} defaultChecked={m.alerts.includes(k)} /><span>{label}</span></label>)}</div></li>
@@ -344,12 +344,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {mailOn() && <label className="check"><input type="checkbox" name="test" value="1" /><span>یک ایمیل آزمایشی هم بفرست</span></label>}
           <button className="btn" type="submit">ذخیره</button>
         </Act>
-        <p className="hint">در این ایمیل‌ها نام و شماره‌ی بیمار نیست. بیماری که ایمیل داده باشد، تأیید نوبت، یادآوری روز قبل و لغو را می‌گیرد، بی‌آنکه دلیل مراجعه نوشته شود.</p>
+        
         {trouble && trouble.failed + trouble.waiting > 0 && <p className="bad">{trouble.failed ? `${faDigits(trouble.failed)} ایمیل نرسید. ` : ""}{trouble.waiting ? `${faDigits(trouble.waiting)} ایمیل در صف است. ` : ""}{trouble.last && <bdi dir="ltr">{trouble.last}</bdi>}</p>}
       </Panel>
-      <Panel title="خواستن نظر بعد از ویزیت">
+      <Panel guide="reviews" title="خواستن نظر">
         <Act action={reviewsSave} className="stack" stay>
-          <p className="hint">یک ایمیل با متن یکسان برای همه، راضی یا ناراضی، حداکثر سالی یک بار. تا لینک نگذارید فرستاده نمی‌شود.</p>
+          
           {officeIds.map((o) => <label key={o} className="f"><span>لینک صفحه‌ی مطب {offices[o].name} در گوگل</span><input name={o} type="url" dir="ltr" defaultValue={ask[o] ?? ""} maxLength={400} /></label>)}
           <label className="f"><span>چند روز بعد از ویزیت</span><input name="days" inputMode="numeric" defaultValue={faDigits(ask.days)} required /></label>
           <button className="btn" type="submit">ذخیره</button>
@@ -369,10 +369,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   async function System() {
     const store = demo() || isHub() || Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
     const rows: [string, boolean, string][] = [
-      ["پرونده‌ی پزشکی", clinicalOn(), "یادداشت، درمان، عکس و صفحه‌ی بیمار. پس از موافقت کتبی میزبان، با CLINICAL_RECORDS=on روشن می‌شود."],
-      ["محل نگهداری عکس", store, isHub() ? "پایگاه داده‌ی همین رایانه. هر عکس با کلید همان بیمار رمز می‌شود." : "فضای خصوصی Blob. هر عکس پیش از ذخیره با کلید همان بیمار رمز می‌شود."],
-      ["پیش‌نویس و پاسخ هوشمند", aiOn(), "با OPENROUTER_API_KEY روشن می‌شود. نام و شماره پیش از ارسال حذف می‌شود."],
-      ["ایمیل", mailOn(), "با RESEND_API_KEY و MAIL_FROM. نشانی‌ها در بخش «ایمیل» نوشته می‌شود."],
+      ["پرونده‌ی پزشکی", clinicalOn(), "یادداشت، درمان، عکس و صفحه‌ی بیمار"],
+      ["عکس‌ها", store, "هر عکس با کلید همان بیمار رمز می‌شود"],
+      ["هوش مصنوعی", aiOn(), "نام و شماره‌ی بیمار فرستاده نمی‌شود"],
+      ["ایمیل", mailOn(), "تأیید نوبت، یادآوری و خبرها"],
     ];
     const n = (await many<{ k: string; n: number }>(db, "select 'بیمار' as k, count(*)::int as n from clinic.patients union all select 'ویزیت', count(*)::int from clinic.visits where status = 'done'"));
     return <Panel guide="system" title="چه چیزی روشن است" side={<span>{n.map((x) => `${faDigits(x.n)} ${x.k}`).join("، ")}</span>} className="slim"><ul className="plain">{rows.map(([name, on, why]) => <li key={name}><span>{name}<small>{why}</small></span><b className={on ? "ok" : "soft"}>{on ? "روشن" : "خاموش"}</b></li>)}</ul></Panel>;

@@ -13,7 +13,7 @@ export function ReelIn({ on, voice, sample }: { on: boolean; voice: boolean; sam
     <Act action={pieceNew} className="stack" stay>
       <div className={on ? "ai" : ""}><div className="say">{voice && <Mic sample={sample} onText={(t) => setSaid((x) => (x.trim() ? `${x.trim()}\n${t}` : t))} />}<textarea name="said" rows={7} required maxLength={9000} value={said} onChange={(e) => setSaid(e.target.value)} placeholder="حرف‌هایی که در ریل زدید" aria-label="متن ریل" /></div></div>
       <button className={on ? "btn ai" : "btn"} type="submit">{on ? <><AiMark quiet />نوشتن کپشن، اسلاید و صفحه</> : "ساختن نوشته"}</button>
-      {on && <p className="hint">فقط از حرف‌های خودتان می‌نویسد. هر ادعای پزشکی جدا نشان داده می‌شود تا شما تأیید کنید.</p>}
+
     </Act>
   );
 }

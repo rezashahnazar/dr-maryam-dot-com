@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Guide, GuideStep } from "@/content/guides";
 import type { Note, Shown, Start } from "@/lib/guides";
+import { useSheet } from "@/client/sheet";
 import { guideNote } from "../actions";
 import { PasskeyAdd } from "./passkey";
 
@@ -73,6 +74,8 @@ function Pointer({ guide, i, go, close, finish }: { guide: Guide; i: number; go:
     const look = () => {
       el = step.at ? [...document.querySelectorAll(`[data-guide~="${step.at}"]`)].find((x) => x.getBoundingClientRect().width > 0) ?? null : null;
       if (!el && step.at && tries++ < 12) { timer = setTimeout(look, 120); return; }
+      // A part that waits closed is opened first.
+      const fold = el?.closest("details"); if (fold && !fold.open) fold.open = true;
       const r = el?.getBoundingClientRect(), smooth = calm() ? "auto" : "smooth";
       // On a phone the card sits at the bottom, so the part it speaks of goes to the top.
       if (r && innerWidth <= 900) scrollTo({ top: r.top + scrollY - 24, behavior: smooth });
@@ -149,27 +152,20 @@ function Welcome({ name, role, guides }: { name: string; role: string; guides: r
 
 /** Always in reach: what this page can do, and every other guide. */
 export function GuideButton() {
-  const { guides, state, start, note } = useContext(Ctx)!, el = useRef<HTMLDialogElement>(null), [open, setOpen] = useState(false), [find, setFind] = useState(""), id = useId();
+  const { guides, state, start, note } = useContext(Ctx)!, { open, show, close, end, dialog, head } = useSheet(), [find, setFind] = useState(""), id = useId();
   const path = usePathname(), query = useSearchParams().toString(), now = `${path}?${query}`;
-  const close = useCallback(() => { const d = el.current; if (!d?.open) return; d.classList.remove("in"); setTimeout(() => { d.close(); setOpen(false); setFind(""); }, calm() ? 0 : 180); }, []);
-  useEffect(() => {
-    if (!open) return;
-    el.current?.showModal();
-    const f = requestAnimationFrame(() => requestAnimationFrame(() => el.current?.classList.add("in")));
-    return () => cancelAnimationFrame(f);
-  }, [open]);
-  const go = (g: string) => { el.current?.close(); setOpen(false); start(g); };
+  const go = (g: string) => { end(); start(g); };
   const flat = (s: string) => s.replace(/\u200c/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک"), word = flat(find.trim());
   const hit = (g: Guide) => !word || flat(`${g.title} ${g.line} ${g.steps.map((s) => `${s.title} ${s.text}`).join(" ")}`).includes(word);
   const here = word ? [] : guides.filter((g) => same(g.steps[0]!.path, now) || (g.id === "record" && /^\/clinic\/patients\/./.test(path))), rest = guides.filter((g) => !here.includes(g) && hit(g)), groups = [...new Set(rest.map((g) => g.group))];
   const Row = ({ g }: { g: Guide }) => <li><button type="button" onClick={() => go(g.id)}><span><b>{g.title}</b><small>{g.line}</small></span>{state.done?.[g.id] ? <i className="tick" aria-label="دیده شده">{tick}</i> : <em>{fa(g.steps.length)} قدم</em>}</button></li>;
   return (
     <>
-      <button type="button" className="help" onClick={() => setOpen(true)} aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.6a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.8" /><path d="M12 16.4v.1" /></svg><span>راهنما</span></button>
+      <button type="button" className="help" onClick={() => { setFind(""); show(); }} aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.6a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.8" /><path d="M12 16.4v.1" /></svg><span>راهنما</span></button>
       {open && (
-        <dialog ref={el} className="sheet guide-list" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === el.current) close(); }}>
-          <div>
-            <header><h2 id={id}>راهنما</h2><button type="button" className="x" onClick={close} aria-label="بستن">{cross}</button></header>
+        <dialog {...dialog} className="sheet guide-list" aria-labelledby={id}>
+          <div tabIndex={-1}>
+            <header {...head}><h2 id={id}>راهنما</h2><button type="button" className="x" onClick={close} aria-label="بستن">{cross}</button></header>
             <div className="body">
               <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="مثلاً بستن حساب یا رضایت" aria-label="جست‌وجو در راهنما" />
               {here.length > 0 && <section><h3>همین صفحه</h3><ul>{here.map((g) => <Row key={g.id} g={g} />)}</ul></section>}

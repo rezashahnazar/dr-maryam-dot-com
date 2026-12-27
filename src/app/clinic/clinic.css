@@ -138,17 +138,17 @@ form[data-busy]{cursor:progress}
 .hours b{font-weight:450}
 
 /* sheet */
-.sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:transparent;overflow:hidden;color:inherit}
-.sheet::backdrop{background:var(--veil);opacity:0;transition:opacity .16s ease}
-.sheet.in::backdrop{opacity:1}
-.sheet>div{position:absolute;inset-block:10px;left:10px;width:min(440px,100% - 20px);display:flex;flex-direction:column;border-radius:18px;background:var(--card);transform:translateX(calc(-100% - 20px));transition:transform .22s var(--drawer)}
-.sheet.in>div{transform:none}
-.sheet header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+/* `clip` and not `hidden`: nothing may scroll this layer, so the browser cannot pull the panel in before it moves */
+.sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:transparent;overflow:clip;color:inherit}
+.sheet::backdrop{background:none}
+.sheet>div{position:absolute;inset-block:8px;left:8px;width:min(420px,100% - 16px);display:flex;flex-direction:column;border-radius:16px;background:var(--card);outline:0;will-change:transform}
+.sheet header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 10px}
 .sheet header h2{font-size:15px}
-.sheet .x{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--tint)}
-.sheet .body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 20px}
+.sheet .x{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--fill);color:var(--soft)}
+.sheet .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 16px 20px}
 .sheet .body>*+*{margin-top:12px}
-.sheet .body h3{margin-top:22px}
+.sheet .body h3{margin-top:20px}
+html.held{overflow:hidden}
 .sheet .line{display:flex;justify-content:space-between;color:var(--soft)}
 .sheet blockquote{padding:12px 14px;border-radius:12px;background:var(--tint)}
 .said{position:fixed;inset-inline:0;bottom:24px;z-index:60;display:grid;place-items:center;pointer-events:none}
@@ -235,12 +235,6 @@ form[data-busy]{cursor:progress}
 .alarm:where(div) :is(b,span){display:block}
 .alarm.warning b{color:var(--red)}
 .alarm.question{background:var(--tint)}
-.glance{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.glance>div{flex:1 1 140px;padding:10px 14px;border-radius:12px;background:var(--panel)}
-.glance dt{font-size:12.5px;color:var(--soft)}
-.glance dd{font-size:14px;font-weight:600;color:var(--ink)}
-.glance dd.bad{color:var(--red)}
-.glance dd small{display:block;font-weight:400}
 .col{display:grid;gap:10px;min-width:0}
 .col>.panel+.panel{margin-top:0}
 .plain li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
@@ -578,8 +572,7 @@ form[data-busy]{cursor:progress}
   .wk a:has(em){padding-bottom:26px}
   .people li,.two .people li{grid-template-columns:minmax(0,1fr) auto}
   .people li>span{display:none}
-  .glance>div{flex:1 1 44%;padding:12px 15px}
-  .history section{grid-template-columns:minmax(0,1fr)}
+    .history section{grid-template-columns:minmax(0,1fr)}
   .history section>h3{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
   .reach li{grid-template-columns:minmax(0,1fr)}
   .reach .do{justify-content:flex-start}
@@ -593,7 +586,10 @@ form[data-busy]{cursor:progress}
   .bars li:nth-child(even) span{visibility:hidden}
   .ribbon>a span{display:none}
   .demo p{width:100%}
-  .sheet>div{inset:auto 0 0;width:100%;max-height:90dvh;border-radius:18px 18px 0 0;transform:translateY(102%)}
+  .sheet>div{inset:auto 0 0;width:100%;max-height:min(90dvh,100dvh - 24px);border-radius:16px 16px 0 0}
+  .sheet header{position:relative;padding-top:22px;touch-action:none}
+  .sheet header::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;translate:-50% 0;border-radius:4px;background:var(--press)}
+  .sheet .x{width:36px;height:36px}
   .sheet .body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
   .said{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
@@ -714,16 +710,6 @@ form[data-busy]{cursor:progress}
   .staff li>:last-child{grid-column:2;grid-row:1/3}
 }
 
-/* six numbers */
-.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.tiles a{display:grid;align-content:start;height:100%;padding:9px 14px 10px;border-radius:12px;background:var(--card)}
-.tiles b{font-size:19px;line-height:1.5;white-space:nowrap}
-.tiles b.hot{color:var(--wine)}
-.tiles em{margin-inline-start:6px;font-size:12.5px;font-weight:400;color:var(--soft)}
-.tiles i{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--soft)}
-.tiles u{align-self:center;height:4px;margin-top:8px;border-radius:4px;background:var(--press);overflow:hidden;text-decoration:none}
-.tiles s{display:block;height:100%;border-radius:4px;background:var(--ink)}
-
 /* the box that finds anything */
 .jump{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;margin-bottom:10px;padding:0 10px;border-radius:8px;background:var(--card);color:var(--soft);font-size:12.5px}
 .jump kbd{margin-inline-start:auto;font:inherit;font-size:11.5px}
@@ -764,7 +750,6 @@ form[data-busy]{cursor:progress}
 .broken{display:grid;gap:10px;justify-items:start}
 .line-off p{position:sticky;top:0;z-index:30;padding:7px 16px;background:var(--ink);color:#fff;font-size:12.5px;text-align:center}
 .line-off a{text-decoration:underline;text-underline-offset:4px}
-@media (max-width:1180px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){
   .cl{font-size:14px}
   .cl .btn{min-height:44px;border-radius:10px}
@@ -773,10 +758,6 @@ form[data-busy]{cursor:progress}
   .tabs a,.tabs button{min-height:38px;padding:0 14px}
   .chips button,.seg span{min-height:38px}
   .panel{border-radius:14px}
-  .tiles{gap:6px}
-  .tiles a{padding:8px 11px 9px}
-  .tiles b{font-size:16px}
-  .tiles i,.tiles small{font-size:11.5px}
   .first{grid-template-columns:minmax(0,1fr) auto;padding:10px 14px}
   .first>.progress{display:none}
   .first ul{order:3;grid-column:1/-1}
@@ -806,3 +787,106 @@ form[data-busy]{cursor:progress}
 .cl form[data-busy] .btn[type=submit]::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:currentColor;opacity:.7;transform-origin:right;animation:sending 1s var(--out) infinite}
 @keyframes sending{from{transform:scaleX(0)}to{transform:scaleX(1);opacity:0}}
 .sheet[open] .btn{transition-duration:.12s}
+
+/* ---- five patterns, used on every screen ---- */
+/* 1. a strip of numbers: one surface, a quiet name over each */
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-bottom:12px;padding:4px;border-radius:12px;background:var(--card)}
+.strip>*{min-width:0;padding:8px 12px;border-radius:9px}
+.strip :is(small,dt){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--soft)}
+.strip :is(b,dd){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:600;line-height:1.5}
+.strip dd{font-size:15px}
+.strip i{margin-inline-start:6px;font-size:12px;font-weight:400;color:var(--soft)}
+.strip .hot{color:var(--wine)}
+.strip dd.bad{color:var(--red)}
+.strip+.strip{margin-top:-4px}
+/* 2. where you are in time, with a step to each side */
+.stepper{display:inline-flex;align-items:center;gap:2px}
+.stepper>a:not(.home),.stepper>i{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:var(--soft)}
+.stepper>b{padding-inline:4px;font-weight:inherit}
+.stepper .home{display:inline-flex;align-items:center;min-height:28px;margin-inline-start:8px;padding:0 10px;border-radius:7px;background:var(--press);font-size:12px;font-weight:600}
+.pick .stepper>b{font-weight:600}
+.pick{min-height:30px;gap:8px 16px;margin-bottom:10px}
+.pick.end{justify-content:flex-end}
+.pick:has(>p:only-child){justify-content:flex-start}
+/* 3. a row: one line. What is usual is not said */
+.visit{min-height:40px}
+.visit .who{display:flex;align-items:baseline;gap:12px;overflow:hidden}
+.visit .who>:first-child{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.visit .who small{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.visit.done .who::after{content:"";align-self:center;width:9px;height:5px;border:solid var(--green);border-width:0 0 1.5px 1.5px;rotate:-45deg;translate:0 -2px}
+.needs small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.needs b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.needs .from-ai b{font-weight:500}
+/* 4. a part that waits closed */
+.folds{padding-block:4px!important}
+.fold>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 16px;cursor:pointer;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary b{font-size:13.5px}
+.fold>summary span{margin-inline-start:auto;color:var(--soft);font-size:12.5px;text-align:end}
+.fold>summary::after{content:"";flex:none;width:6px;height:6px;border:solid var(--soft);border-width:0 0 1.5px 1.5px;rotate:45deg;transition:rotate .16s var(--out)}
+.fold[open]>summary::after{rotate:-45deg}
+.fold>div{display:grid;gap:10px;padding:2px 16px 14px}
+.tick-it{min-height:28px;padding:0 10px;border-radius:7px;background:var(--fill);color:var(--soft);font-size:12.5px}
+.tick-it.on{background:#e3efe9;color:var(--green);font-weight:600}
+/* 5. adding something: one button, and the form in a sheet */
+.panel>header>.add{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--fill);font-size:17px;line-height:1;color:var(--ink)}
+/* the question mark waits for the hand, except on a guide */
+.help-at{opacity:0;transition:opacity .12s ease}
+.panel:hover>header .help-at,.top>div:hover .help-at,.help-at:focus-visible{opacity:1}
+@media (hover:none){.help-at{display:none}}
+/* one grid of 4: 12 between surfaces, 16 inside them */
+.panel+.panel{margin-top:12px}
+.two,.col,.shelf{gap:12px}
+.panel>header h2{font-size:13.5px}
+@media (hover:hover) and (pointer:fine){
+  .strip>a:hover,.stepper>a:hover,.fold>summary:hover,.panel>header>.add:hover{background:var(--fill)}
+  .stepper>a:not(.home):hover{background:var(--press)}
+  .folds .fold>summary:hover{background:none}
+}
+@media (max-width:900px){
+  .strip{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px}
+  .strip>*{padding:8px 10px}
+  .strip :is(b,dd){font-size:15.5px}
+  dl.strip:has(>:nth-child(3):last-child) dd,dl.strip:has(>:nth-child(2):last-child) dd{font-size:13.5px;white-space:normal;line-height:1.6}
+  dl.strip:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stepper>a:not(.home){width:38px;height:38px}
+  .stepper .home{min-height:34px}
+  .fold>summary{min-height:48px}
+  .tick-it,.panel>header>.add{min-height:36px}
+  .panel>header>.add{width:36px;height:36px}
+  .visit{min-height:52px}
+  .visit .who{flex-wrap:wrap;gap:0 10px}
+  .visit .who>:first-child{max-width:100%}
+  .top .acts:has(>:only-child){width:auto}
+  .top:has(.acts>:only-child){flex-wrap:nowrap;align-items:center}
+}
+
+/* second-rank choices are quiet */
+.panel .more>summary{color:var(--soft);font-weight:500}
+.panel .more[open]>summary{color:var(--ink)}
+.self a svg{display:none}
+@media (max-width:900px){
+  .self a svg{display:block}
+  .self a small{display:none}
+  .rail .self a{display:grid;place-items:center;width:40px;height:44px;color:var(--soft)}
+  /* three facts about a person become three lines */
+  dl.strip:has(>:nth-child(3):last-child),dl.strip:has(>:nth-child(2):last-child){grid-template-columns:minmax(0,1fr);padding:6px 4px}
+  dl.strip:has(>:nth-child(3):last-child)>div,dl.strip:has(>:nth-child(2):last-child)>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:4px 12px}
+  dl.strip:has(>:nth-child(3):last-child) dt,dl.strip:has(>:nth-child(2):last-child) dt{flex:none;font-size:12.5px}
+}
+
+.when{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;align-items:end}
+.cl .time{text-align:center!important}
+.cl .set .time{flex:0 0 72px;min-width:0}
+.cl .hours .time{padding-inline:4px}
+.switches{gap:0!important}
+.switches .switch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:40px;padding:0}
+.switches .switch input{margin:0}
+.switches .switch b{font-weight:500}
+.switches+*,.switches .btn{margin-top:10px;justify-self:start}
+@media (max-width:900px){
+  .cl .rail .jump{margin:0 auto 0 0}
+  .cl .rail .help{margin:0}
+  .cl .rail .self small{display:none}
+  .rail{gap:0}
+}

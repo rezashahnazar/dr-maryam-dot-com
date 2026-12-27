@@ -9,6 +9,7 @@ import { deskDays } from "@/lib/slots";
 import { book, joinTo, later, step, visitMinutes } from "../actions";
 import { Act, Row, Sheet, Word } from "./client";
 import { HelpAt } from "./guide";
+import { Time } from "./time";
 
 /** Read once for a page, however many forms are on it. */
 export const shut = cache(() => closuresFrom(pool()));
@@ -25,6 +26,15 @@ export function Top({ title, sub, children, guide }: { title: ReactNode; sub?: R
 /** `guide` is the name by which the guides point at this part. */
 export function Panel({ title, side, children, className = "", guide }: { title?: ReactNode; side?: ReactNode; children: ReactNode; className?: string; guide?: string }) {
   return <section className={`panel ${className}`} data-guide={guide}>{title && <header><h2>{title}{guide && <HelpAt at={guide} />}</h2>{side}</header>}{children}</section>;
+}
+/** A part that waits closed: its name, and in one or two words how it stands. */
+export function Fold({ title, side, children, guide, open }: { title: ReactNode; side?: ReactNode; children: ReactNode; guide?: string; open?: boolean }) {
+  return <details className="fold" data-guide={guide} open={open}><summary><b>{title}</b>{side && <span>{side}</span>}</summary><div>{children}</div></details>;
+}
+const arrow = (d: string) => <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+/** Back and forward in time, around the name of where you are. */
+export function Stepper({ label, back, next, home }: { label: ReactNode; back: string; next?: string | null; home?: string | null }) {
+  return <nav className="stepper"><a href={back} aria-label="قبل">{arrow("M6 3.500l4.500 4.500L6 12.500")}</a><b>{label}</b>{next ? <a href={next} aria-label="بعد">{arrow("M10 3.500L5.500 8l4.500 4.500")}</a> : <i />}{home && <a className="home" href={home}>امروز</a>}</nav>;
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
 export function Tabs({ base, now, items, guide }: { base: string; now: string; items: [string, ReactNode][]; guide?: string }) {
@@ -58,11 +68,10 @@ export function BookForm({ offices: mine, who, office, day, back, walkin }: { of
         <>
           <label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} maxLength={80} autoComplete="off" /></label>
           <label className="f"><span>موبایل</span><input name="mobile" type="tel" inputMode="tel" dir="ltr" required maxLength={20} autoComplete="off" /></label>
-          <label className="f"><span>ایمیل (اختیاری، برای تأیید و یادآوری)</span><input name="email" type="email" dir="ltr" maxLength={120} autoComplete="off" /></label>
+          <label className="f"><span>ایمیل، برای یادآوری</span><input name="email" type="email" dir="ltr" maxLength={120} autoComplete="off" /></label>
         </>
       )}
-      <SlotPicker staffOffices={mine} office={office} day={day} />
-      <label className="f"><span>ساعت</span><input type="time" name="clock" required defaultValue={walkin} step={300} /></label>
+      <div className="when"><SlotPicker staffOffices={mine} office={office} day={day} /><label className="f"><span>ساعت</span><Time name="clock" required value={walkin} /></label></div>
       <button className="btn wide" type="submit">{walkin ? "ثبت و باز کردن پرونده" : "ثبت نوبت"}</button>
     </Act>
   );
@@ -80,10 +89,10 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
       <Clock at={v.clock} />
       <div className="who">
         {file ? <a href={file}><b>{v.name}</b></a> : <b>{v.name}</b>}
+        {/* what is usual is not said */}
         <small>
-          <Word of={statusName} />
-          {v.before > 0 ? <span>مراجعه‌ی {faDigits(v.before + 1)}</span> : v.status !== "missed" && <span>بار اول</span>}
-          {v.link && <span>از {v.link}</span>}
+          <Word of={{ arrived: statusName.arrived, missed: statusName.missed }} />
+          {v.before === 0 && v.status === "confirmed" && <span>بار اول</span>}
           {v.owed > 0 && <span className="owes">{money(v.owed)} مانده</span>}
           {clash && <span className="bad">هم‌زمان با نوبت دیگر</span>}
         </small>
@@ -102,6 +111,7 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
         {v.status === "arrived" && file && (record ? <a className="btn small" href={file}>پرونده</a> : <a className="btn small" href={file}>پرداخت</a>)}
         <Sheet icon className="dots" title={v.name} label={<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></g></svg>}>
           <p className="line"><Phone mobile={v.mobile} /><span>{longDay(v.day)}، {offices[v.office].name}</span></p>
+          {(v.before > 0 || v.link) && <p className="line"><span>{v.before > 0 && `مراجعه‌ی ${faDigits(v.before + 1)}`}</span><span>{v.link && `از ${v.link}`}</span></p>}
           <div className="stack">
             {v.status === "confirmed" && <a className="btn ghost wide" href={remind(v)}>پیامک یادآوری</a>}
             {file && <a className="btn ghost wide" href={file}>باز کردن پرونده</a>}
@@ -117,7 +127,7 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
               <Act action={later} className="cols">
                 <Hidden id={v.id} />
                 <label className="f"><span>روز</span><select name="day" defaultValue={v.day}>{[...new Set([v.day, ...deskDays(v.office, closed)])].sort().map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
-                <label className="f"><span>ساعت</span><input type="time" name="clock" required defaultValue={v.clock ?? ""} step={300} /></label>
+                <label className="f"><span>ساعت</span><Time name="clock" required value={v.clock ?? ""} /></label>
                 <button className="btn" type="submit">جابه‌جا شود</button>
               </Act>
               <h3>مدت</h3>
@@ -135,8 +145,8 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
 export function RequestRow({ v }: { v: Visit }) {
   return (
     <Row kind="ask" status="new" id={`v-${v.id}`}>
-      <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span>{v.clock && <span className="state">ساعت {faDigits(v.clock)} را خواسته</span>}{v.link && <span>از {v.link}</span>}</small></div>
-      <Act action={step} className="set" now="gone"><Hidden id={v.id} to="confirmed" /><input type="time" name="clock" required defaultValue={v.clock ?? ""} aria-label={`ساعت نوبت ${v.name}`} step={300} /><button className="btn small" type="submit">قطعی شد</button></Act>
+      <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span></small></div>
+      <Act action={step} className="set" now="gone"><Hidden id={v.id} to="confirmed" /><Time name="clock" required value={v.clock ?? ""} label={`ساعت نوبت ${v.name}`} /><button className="btn small" type="submit">قطعی شد</button></Act>
       <Act action={step} now="gone"><Hidden id={v.id} to="cancelled" /><button className="text" type="submit">لغو</button></Act>
     </Row>
   );
