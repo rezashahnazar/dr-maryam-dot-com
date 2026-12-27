@@ -760,7 +760,9 @@ export const SkinAtlas = (() => {
       set(id) {
         const next = S[id];
         if (!next || next === cur) return;
-        prev = cur; prevT = t; cur = next; mix = 0; t = playing ? 0 : 0.8; phase = -1;
+        // Out of view there is nothing to cross-fade from, so a page opens straight on its own scene.
+        prev = seen ? cur : null; prevT = t; cur = next; mix = seen ? 0 : 1; t = playing ? 0 : 0.8; phase = -1;
+        if (!seen) Object.assign(cam, { x: cur.box[0], y: cur.box[1], w: cur.box[2], h: cur.box[3] });
         draw(); run();
       },
       play(on) { playing = on; last = performance.now(); if (!on) { t = 0.8; mix = 1; phase = -1; Object.assign(cam, { x: cur.box[0], y: cur.box[1], w: cur.box[2], h: cur.box[3] }); draw(); } else run(); },
