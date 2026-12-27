@@ -36,7 +36,7 @@ import type { Shape } from "./schema-check";
 import { addWait, endWait, waitlist } from "./sooner";
 import { log, roleName, type Role, type Staff } from "./staff";
 import { adjust, batches, products, receive, stockTrouble } from "./stock";
-import { createRequest, dayVisits, isClock, move, moves, reschedule, statusName, visitOf, visitsOf, waiting, type Status, type Visit } from "./visits";
+import { createRequest, dayVisits, isClock, move, moves, reschedule, statusName, takenBy, visitOf, visitsOf, waiting, type Status, type Visit } from "./visits";
 
 export type Area = "desk" | "messages" | "money" | "club" | "growth" | "settings" | "record";
 /** What someone can hand to an agent, in the words of the page where they do it. */
@@ -54,6 +54,11 @@ export type Ctx = { db: Db; s: Staff };
 type In = Record<string, unknown>;
 export type Tool = { name: string; title: string; area: Area | "any"; kind: Kind; roles?: readonly Role[]; about: string; input: Shape; run: (c: Ctx, x: never) => Promise<unknown>; /** What a person reads before they say yes. */ say?: (c: Ctx, x: never) => Promise<[string, string][]> };
 
+const anyway = { type: "boolean", description: "True to book although someone else already has that time" } as const;
+async function mustBeFree(c: Ctx, office: OfficeId, d: string, clock: string, x: { even_if_taken?: boolean }, except: string | null = null) {
+  const other = x.even_if_taken ? undefined : await takenBy(c.db, office, d, clock, except, (await bookingRules(c.db)).minutes);
+  if (other) throw new Refused(`${other.name} already has ${other.clock} at that office. Offer another time from free_times, or send even_if_taken: true if the person wants both at once.`);
+}
 /* the pieces schemas are made of */
 const str = (description: string, maxLength?: number) => ({ type: "string", description, ...(maxLength && { maxLength }) }) as const, int = (description: string, minimum = 0, maximum = 1e12) => ({ type: "integer", description, minimum, maximum }) as const, bool = (description: string) => ({ type: "boolean", description }) as const;
 const oneOf = (list: readonly string[], description: string) => ({ type: "string", enum: list, description }) as const;
@@ -99,20 +104,21 @@ export const tools: readonly Tool[] = [
     return { visits: out.filter((v) => !x.status || v.status === x.status).map(visitOut) };
   } }),
   tool({ name: "free_times", title: "وقت‌های خالی", area: "desk", kind: "read", about: "Open days and free start times at each office for the coming days. A day with times=null is open but has no hours set.", input: shape({ office }), run: async ({ db, s }, x: { office?: string }) => { const all = await offers(db), rules = await bookingRules(db); return { minutes_each: rules.minutes, offices: officeIn(s, x.office).map((o) => ({ office: o, days: all[o].map((d) => ({ ...when(d.day), times: d.times })) })) }; } }),
-  tool({ name: "book_visit", title: "ثبت نوبت", area: "desk", kind: "write", about: "Books a confirmed visit. Give patient_id for someone known, or name and mobile for someone new. If they have an email they get a confirmation and a reminder. Check free_times first.", input: shape({ patient_id, name: str("Full name in Persian, for someone new", 80), mobile: str("Iranian mobile, for someone new", 20), email: str("Optional, for reminders", 120), office, day, time }, ["office", "day", "time"]), run: async ({ db, s }, x: { patient_id?: string; name?: string; mobile?: string; email?: string; office: OfficeId; day: string; time: string }) => {
+  tool({ name: "book_visit", title: "ثبت نوبت", area: "desk", kind: "write", about: "Books a confirmed visit. Give patient_id for someone known, or name and mobile for someone new. If they have an email they get a confirmation and a reminder. Check free_times first.", input: shape({ patient_id, name: str("Full name in Persian, for someone new", 80), mobile: str("Iranian mobile, for someone new", 20), email: str("Optional, for reminders", 120), office, day, time, even_if_taken: anyway }, ["office", "day", "time"]), run: async ({ db, s }, x: { patient_id?: string; name?: string; mobile?: string; email?: string; office: OfficeId; day: string; time: string; even_if_taken?: boolean }) => {
     const p = x.patient_id ? await who({ db, s }, x.patient_id) : null, name = p?.name ?? tidyName(x.name ?? ""), mobile = p?.mobile ?? normalMobile(x.mobile ?? ""), email = p ? p.email : x.email ? readEmail(x.email) : null, d = dayIn(x.day), clock = timeIn(x.time);
     if (!s.offices.includes(x.office)) throw new Refused("این مطب با شما نیست.");
     if (!validName(name) || !mobile) throw new Refused("نام و نام خانوادگی و موبایل را کامل بدهید.");
     if (x.email && !p && !email) throw new Refused("نشانی ایمیل درست نیست.");
     if (d < today()) throw new Refused("این روز گذشته است.");
     if (!offices[x.office].days.includes(week.find((w) => w.day === new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }))!.day)) throw new Refused(`مطب ${offices[x.office].name} در ${longDay(d)} باز نیست. روزهای کاری: ${offices[x.office].daysText}.`);
+    await mustBeFree({ db, s }, x.office, d, clock, x);
     const made = await createRequest(db, { office: x.office, day: d, name, mobile, email }, "phone", new Date(), { patient: p?.id ?? null, staff: s.id });
     if (!made.ok) throw new Refused("نوبت ثبت نشد.");
     if (made.repeat) throw new Refused("برای این نفر، همین روز نوبت باز هست.");
     await move(db, s, made.id, "confirmed", clock);
     return { booked: visitOut((await visitOf(db, s, made.id))!) };
   } }),
-  tool({ name: "change_visit", title: "جابه‌جایی نوبت", area: "desk", kind: "write", about: "Moves a visit to another day or time. The patient gets an email about the change if they have one, so agree it with them first.", input: shape({ visit_id: str("From list_visits", 40), day, time }, ["visit_id", "day", "time"]), run: async (c, x: { visit_id: string; day: string; time: string }) => { await reschedule(c.db, c.s, x.visit_id, dayIn(x.day), timeIn(x.time)); return { visit: visitOut(await theVisit(c, x.visit_id)) }; } }),
+  tool({ name: "change_visit", title: "جابه‌جایی نوبت", area: "desk", kind: "write", about: "Moves a visit to another day or time. The patient gets an email about the change if they have one, so agree it with them first.", input: shape({ visit_id: str("From list_visits", 40), day, time, even_if_taken: anyway }, ["visit_id", "day", "time"]), run: async (c, x: { visit_id: string; day: string; time: string; even_if_taken?: boolean }) => { const v = await theVisit(c, x.visit_id); await mustBeFree(c, v.office, dayIn(x.day), timeIn(x.time), x, v.id); await reschedule(c.db, c.s, x.visit_id, dayIn(x.day), timeIn(x.time)); return { visit: visitOut(await theVisit(c, x.visit_id)) }; } }),
   tool({ name: "visit_step", title: "وضعیت نوبت", area: "desk", kind: "write", about: "Moves a visit one step: confirmed (needs time, after the phone call), arrived, done, missed. To cancel, use cancel_visit.", input: shape({ visit_id: str("From list_visits", 40), to: oneOf(["confirmed", "arrived", "done", "missed"], "The next status"), time }, ["visit_id", "to"]), run: async (c, x: { visit_id: string; to: Status; time?: string }) => {
     const v = await theVisit(c, x.visit_id);
     if (!moves[v.status].includes(x.to)) throw new Refused(`This visit is ${v.status}; from there it can go to: ${moves[v.status].filter((m) => m !== "cancelled").join(", ") || "nothing"}.`);

@@ -46,8 +46,9 @@ export async function answer(req: Request, s: Server): Promise<Response> {
     if (typeof meta[`${META}clientCapabilities`] !== "object") return no(-32602, `_meta must carry ${META}clientCapabilities`, 400);
   } else if (said && !KNOWN.includes(said)) return no(-32022, "Unsupported protocol version", 400, { supported: KNOWN, requested: said });
 
-  const yes = (result: Record<string, unknown>) => json({ jsonrpc: "2.0", id, result: { ...(modern && { resultType: "complete" }), ...result } }, 200, c);
-  const info = { name: s.name, title: s.title, version: "1.0.0", websiteUrl: ORIGIN }, capabilities = { tools: {}, ...(s.prompts?.length && { prompts: {} }) }, keep = modern ? { ttlMs: 300_000, cacheScope: s.shared ? "public" : "private" } : {};
+  const info = { name: s.name, title: s.title, version: "1.0.0", websiteUrl: ORIGIN };
+  const yes = (result: Record<string, unknown>) => json({ jsonrpc: "2.0", id, result: { ...(modern && { resultType: "complete", _meta: { [`${META}serverInfo`]: info } }), ...result } }, 200, c);
+  const capabilities = { tools: {}, ...(s.prompts?.length && { prompts: {} }) }, keep = modern ? { ttlMs: 300_000, cacheScope: s.shared ? "public" : "private" } : {};
   switch (method) {
     case "server/discover": return yes({ supportedVersions: KNOWN, capabilities, serverInfo: info, instructions: s.about, ttlMs: 300_000, cacheScope: s.shared ? "public" : "private" });
     case "initialize": { const want = String(params.protocolVersion ?? ""); return yes({ protocolVersion: (LEGACY as readonly string[]).includes(want) ? want : LEGACY[0], capabilities, serverInfo: info, instructions: s.about }); }

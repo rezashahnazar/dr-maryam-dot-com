@@ -18,7 +18,7 @@ import { areasOf, dayIn, tools } from "@/lib/tools";
 const verifier = "v".repeat(50), challenge = createHash("sha256").update(verifier).digest("base64url"), BACK = "https://claude.ai/api/mcp/auth_callback";
 describe("agents", () => {
   let db: Db, doctor: Staff, desk: Staff, admin: Staff, sara: string;
-  const value = async (r: ReturnType<typeof useTool>) => { const x = await r; if (!x.ok) throw new Error(x.why); return x.value as Record<string, never>; };
+  const value = async (r: ReturnType<typeof useTool>) => { const x = await r; if (!x.ok) throw new Error(x.why); return x.value as Record<string, unknown>; };
   const why = async (r: ReturnType<typeof useTool>) => { const x = await r; if (x.ok) throw new Error("it was done"); return x.why; };
   const connect = async (s: Staff, areas = Object.keys(areasOf), write = true): Promise<{ a: Agent; access: string; refresh: string; client: string }> => {
     const c = await register(db, { client_name: "Claude", redirect_uris: [BACK] }, "k"); if ("error" in c) throw new Error(c.error);
@@ -89,6 +89,8 @@ describe("agents", () => {
     expect(await why(useTool(db, a, "book_visit", { patient_id: sara, office: "karaj", day, time: "25:00" }))).toContain("24-hour");
     const made = await value(useTool(db, a, "book_visit", { patient_id: sara, office: "karaj", day, time: "۱۶:۳۰" })); expect(made.booked).toMatchObject({ day, time: "16:30", status: "confirmed", name: "سارا رستگار" });
     expect(await why(useTool(db, a, "book_visit", { patient_id: sara, office: "karaj", day, time: "17:00" }))).toContain("نوبت باز");
+    expect(await why(useTool(db, a, "book_visit", { name: "نفر دیگر", mobile: "09121112299", office: "karaj", day, time: "16:40" })), "someone has that time").toContain("even_if_taken");
+    expect((await value(useTool(db, a, "change_visit", { visit_id: (made.booked as { visit_id: string }).visit_id, day, time: "16:40" }))).visit, "her own time is not in her way").toMatchObject({ time: "16:40" });
     const list = await value(useTool(db, a, "list_visits", { day })); expect((list.visits as unknown[]).length).toBe(1);
     expect(((await value(useTool(db, a, "find_patients", { words: "سارا" }))).patients as unknown[]).length).toBe(2);
     expect(((await value(useTool(db, a, "find_patients", { words: "پروین" }))).patients as unknown[]).length, "not of her office").toBe(0);
@@ -124,7 +126,7 @@ describe("agents", () => {
 
   const server: Server = { name: "t", title: "ت", about: "about", shared: false, prompts: [{ name: "p", title: "پ", description: "d", text: "t" }], tools: [{ name: "x", title: "ایکس", about: "what", kind: "read", input: { type: "object", properties: {} } }], use: async () => ({ ok: true, value: { n: 1 } }) };
   const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "c", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
-  const send = async (body: unknown, headers: Record<string, string> = {}) => { const r = await answer(new Request("https://x/mcp", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }), server), t = await r.text(); return { status: r.status, body: t ? (JSON.parse(t) as { result?: Record<string, never>; error?: { code: number; data?: unknown } }) : null }; };
+  const send = async (body: unknown, headers: Record<string, string> = {}) => { const r = await answer(new Request("https://x/mcp", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }), server), t = await r.text(); return { status: r.status, body: t ? (JSON.parse(t) as { result?: Record<string, unknown>; error?: { code: number; data?: unknown } }) : null }; };
   const modern = (method: string, params: object = {}, headers: Record<string, string> = {}) => send({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta: meta } }, { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": method, ...headers });
   it("speaks the new protocol, where every request stands alone", async () => {
     expect((await modern("server/discover")).body!.result).toMatchObject({ resultType: "complete", supportedVersions: expect.arrayContaining(["2026-07-28", "2025-11-25"]), cacheScope: "private" });

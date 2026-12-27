@@ -1010,3 +1010,7 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 .understood:not(.ai)>p{margin-bottom:4px}
 .understood .choose{padding:0;max-height:none}
 .understood .choose li{display:block;padding:0;min-height:0}
+.finder input::-webkit-search-cancel-button{display:none}
+.stack-panels{gap:12px}
+.stack-panels>.panel+.panel{margin-top:0}
+.understood dd.bad{color:var(--red)}

@@ -70,7 +70,7 @@ function Form({ plan, back, choose, done }: { plan: Plan | "wait"; back: () => v
   return (
     <div className="understood ai">
       <h2><AiMark />{plan.title}</h2>
-      <dl>{plan.lines.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+      <dl>{plan.lines.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd className={a === "هم‌زمان با" ? "bad" : undefined}>{b}</dd></div>)}</dl>
       <Act action={commandRun} onDone={done}><input type="hidden" name="tool" value={plan.tool} /><input type="hidden" name="input" value={JSON.stringify(plan.input)} /><div className="do start"><button className={plan.danger ? "btn danger" : "btn"} type="submit" autoFocus>انجام شود</button><button type="button" className="text" onClick={back}>برگشت</button></div></Act>
     </div>
   );

@@ -162,6 +162,9 @@ export async function joinPatient(db: Db, s: Staff, id: string, patient: string 
     return to;
   });
 }
+/** Whoever already has part of this time, other than this visit itself. Two at once is allowed here, but nobody should do it unknowingly. */
+export const takenBy = (q: Q, office: string, day: string, clock: string, except: string | null = null, minutes = 20) =>
+  one<{ name: string; clock: string }>(q, "select name, clock from clinic.visits where office = $1 and day = $2 and status in ('confirmed', 'arrived') and clock is not null and id is distinct from $4::uuid and clock::time < $3::time + make_interval(mins => $5) and clock::time + make_interval(mins => minutes) > $3::time order by clock limit 1", [office, day, clock, except, minutes]);
 export const sameNumber = (q: Q, mobile: string) => many<{ id: string; name: string }>(q, "select id, name from clinic.patients where mobile = $1 order by name", [mobile]);
 
 /** Two people at the same minute. The desk decides; nothing is refused. */
