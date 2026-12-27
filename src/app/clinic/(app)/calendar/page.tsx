@@ -64,9 +64,9 @@ export default async function Calendar({ searchParams }: Props) {
         <Panel title="منتظر تماس" side={asks.length ? <span>{faDigits(asks.length)}</span> : undefined} className="flush">
           {asks.length ? <ul>{asks.map((v) => <RequestRow key={v.id} v={v} />)}</ul> : <Empty>درخواست تازه‌ای نیست.</Empty>}
         </Panel>
-        <Panel title="وقت زودتر می‌خواهند" side={early.length ? <span>{faDigits(early.length)}</span> : undefined} className="flush">
+        <Panel title="وقت زودتر می‌خواهند" side={early.length ? <span>{faDigits(early.length)}</span> : undefined} className="early">
           {opened.map((f) => <p key={f.id} className="notice">{longDay(f.day)}، ساعت {faDigits(f.clock)}، {offices[f.office].name} خالی است.</p>)}
-          {early.length > 0 && <ul className="plain early">{early.map((w) => <li key={w.id}><span>{w.name}<small>{offices[w.office].name}، {w.day ? `نوبتش ${shortDay(w.day)}` : "بدون نوبت"}{w.email && "، با ایمیل خبر می‌شود"}</small></span><Phone mobile={w.mobile} /><Act action={waitEnd}><Hidden id={w.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
+          {early.length > 0 && <ul className="plain">{early.map((w) => <li key={w.id}><span>{w.name}<small>{offices[w.office].name}، {w.day ? `نوبتش ${shortDay(w.day)}` : "بدون نوبت"}{w.email && "، با ایمیل خبر می‌شود"}</small></span><Phone mobile={w.mobile} /><Act action={waitEnd}><Hidden id={w.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
           <details className="more wide"><summary>افزودن به این فهرست</summary><Act action={waitAdd} className="stack">
             <div className="cols"><label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} maxLength={80} autoComplete="off" /></label><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" required maxLength={20} autoComplete="off" /></label></div>
             <div className="cols"><label className="f"><span>ایمیل (اختیاری)</span><input name="email" type="email" dir="ltr" maxLength={120} autoComplete="off" /></label><label className="f"><span>مطب</span><select name="office">{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}</select></label></div>

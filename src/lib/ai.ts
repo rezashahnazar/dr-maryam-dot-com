@@ -115,7 +115,7 @@ export async function brief(db: Db, s: Staff, patient: string) {
 export type Filled = { id: string; said: string; note: string; item: string | null; name: string | null; amount: number | null; areas: { area: string; amount: number | null }[]; review: number | null; repeat: number | null; warning: string | null; missed: string[] };
 const items = priceGroups.flatMap((g) => g.items);
 /** Names a speech model should expect here. */
-export const heardTerms = [...new Set([...areas, ...items.map((i) => i.name.split(/،| یا | با |\(/)[0]!.trim()), "بوتاکس", "فیلر", "هیالاز", "مزوتراپی", "پی‌آر‌پی", "لیدوکائین", "ایزوترتینوئین", "رواکوتان", "کبودی", "اریتم", "پاپول", "آکنه", "ملاسما", "روزاسه", "کانولا", "سی‌سی", "واحد"])].filter((x) => x.length < 40);
+export const heardTerms = [...new Set([...areas, ...items.map((i) => i.name.split(/،| یا | با |\(/)[0]!.trim()), "بوتاکس", "فیلر", "هیالاز", "مزوتراپی", "پی‌آر‌پی", "لیدوکائین", "ایزوترتینوئین", "رواکوتان", "کبودی", "اریتم", "پاپول", "آکنه", "ملاسما", "روزاسه", "کانولا", "سی‌سی", "واحد"])].filter((x) => x.length < 40 && x.split(" ").length < 5);
 const VISIT = `${HOUSE}
 The doctor has just seen a patient and says what happened. Put her words in order. Reply with one JSON object and nothing else:
 {"note":"...","item":"<id or null>","amount":<number or null>,"areas":[{"area":"<from the list>","amount":<number or null>}],"review":<days or null>,"repeat":<days or null>,"warning":"<an allergy, pregnancy or medicine she mentioned, or null>"}
@@ -261,7 +261,8 @@ export function readHint(raw: string | null, message: string): (Omit<Hint, "id">
   const o = objectIn(raw), topic = str(o?.topic) as Hint["topic"];
   if (!o || !(topic in topics)) return null;
   const line = str(o.line, 160), reply = str(o.reply, 900), from = `${pages()} ${message}`;
-  const good = reply.length > 8 && onlyNumbersFrom(reply, from) && mayTellPatient(reply) && !alarmIn(reply);
+  // A person reads it first, so it may name warning signs, but only to say that they cannot wait.
+  const good = reply.length > 8 && onlyNumbersFrom(reply, from) && mayTellPatient(reply) && (!alarmIn(reply) || /همین حالا|فور[اًا]|اورژانس|تماس/.test(reply));
   return { topic, line: onlyNumbersFrom(line, message) ? named(line) : "", reply: good ? named(reply) : "", doctor: o.need === "doctor" };
 }
 export const askHint = (words: string, wait?: number) => complete("triage", TRIAGE(), inside(words), { max: 500, wait });

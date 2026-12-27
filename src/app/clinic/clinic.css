@@ -602,3 +602,5 @@ form[data-busy]{cursor:progress}
 .marks .grave{background:var(--press)}
 .marks .grave small{color:var(--red)}
 .early li>span{flex:1;min-width:0}
+.early li .text{min-height:0}
+.early .plain+.more{margin-top:6px}
