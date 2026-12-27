@@ -4,9 +4,11 @@ import { Atlas } from "@/components/Atlas";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
+import { PriceTable } from "@/components/PriceTable";
 import { doctor, officeIds, offices } from "@/content/practice";
 import { bySlug, care, fillerWarning, groups, inGroup, treatments } from "@/content/treatments";
 import { pageMeta } from "@/lib/meta";
+import { faDate, priced, readPrices } from "@/lib/prices";
 import { breadcrumbs, graph, medicalPage, person } from "@/lib/schema";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -27,6 +29,8 @@ export default async function TreatmentPage({ params }: Props) {
   if (!t) notFound();
   const group = groups.find((g) => g.id === t.group)!;
   const others = inGroup(t.group).filter((x) => x.slug !== t.slug);
+  const prices = readPrices();
+  const rows = prices ? priced(prices, t.slug).flatMap((g) => g.items) : [];
 
   return (
     <>
@@ -54,8 +58,15 @@ export default async function TreatmentPage({ params }: Props) {
               <p>{care[t.care].urgent}</p>
               <p>روش درمان و نتیجه در هر فرد فرق می‌کند و بعد از معاینه تعیین می‌شود.</p>
             </section>
+            {prices && rows.length > 0 && (
+              <section>
+                <h2>قیمت</h2>
+                <PriceTable items={rows} prices={prices} label={`قیمت ${t.name}`} />
+                <p className="note">به تومان، به تاریخ <time dateTime={prices.asOf}>{faDate(prices.asOf)}</time>. <a href="/prices">همه‌ی قیمت‌ها</a></p>
+              </section>
+            )}
             <div className="cta">
-              <a className="btn big" href="/book" data-book="">رزرو نوبت</a>
+              <a className="btn" href="/book" data-book="">رزرو نوبت</a>
               {officeIds.map((id) => (
                 <p key={id}><a href={`/offices/${id}`}>مطب {offices[id].name}</a> <span>{offices[id].daysText}</span></p>
               ))}

@@ -42,7 +42,7 @@ export default async function OfficePage({ params }: Props) {
           <div><dt>تلفن نوبت</dt><dd><a className="phone" href={`tel:${o.tel}`}><bdi dir="ltr">{o.phone}</bdi></a></dd></div>
         </dl>
         <div className="acts">
-          <a className="btn big" href={`/book?office=${office}`} data-book={office}>رزرو در {o.name}</a>
+          <a className="btn" href={`/book?office=${office}`} data-book={office}>رزرو در {o.name}</a>
           <a className="link" href={o.map} target="_blank" rel="noopener">مسیریابی</a>
         </div>
         {groups.map((g) => (

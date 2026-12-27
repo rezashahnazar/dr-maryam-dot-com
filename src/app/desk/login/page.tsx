@@ -22,7 +22,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
           <label className="field" htmlFor="password">رمز پذیرش</label>
           <input className="text ltr" id="password" name="password" type="password" autoComplete="current-password" required dir="ltr" />
           <p className="err" role="alert">{typeof m === "string" ? notes[m] : ""}</p>
-          <button className="btn big wide" type="submit">ورود</button>
+          <button className="btn wide" type="submit">ورود</button>
         </form>
       ) : (
         <p className="off">پذیرش آنلاین هنوز راه‌اندازی نشده است. پایگاه داده و رمز پذیرش باید در تنظیمات میزبانی سایت وارد شوند.</p>

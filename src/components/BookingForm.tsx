@@ -36,9 +36,9 @@ export function Received({ done, onClose }: { done: Done; onClose?: () => void }
         <div><dt>تلفن مطب</dt><dd><a href={`tel:${office.tel}`}><bdi dir="ltr">{office.phone}</bdi></a></dd></div>
       </dl>
       {onClose ? (
-        <button type="button" className="btn big wide" onClick={onClose}>باشه</button>
+        <button type="button" className="btn wide" onClick={onClose}>باشه</button>
       ) : (
-        <a className="btn big wide" href="/">بازگشت به صفحه‌ی اصلی</a>
+        <a className="btn wide" href="/">بازگشت به صفحه‌ی اصلی</a>
       )}
     </div>
   );
@@ -120,7 +120,7 @@ export function BookingForm({ days, office: first = "karaj", error = "", onDone 
       </div>
       <p className="note">ساعت را مطب تلفنی با شما هماهنگ می‌کند. فقط نام، موبایل، مطب و روز ذخیره می‌شود. <a href="/privacy">حریم خصوصی</a></p>
       <p className="err" role="alert">{message}</p>
-      <button type="submit" className="btn big wide" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت درخواست"}</button>
+      <button type="submit" className="btn wide" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت درخواست"}</button>
     </form>
   );
 }

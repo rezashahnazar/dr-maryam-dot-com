@@ -1,24 +1,32 @@
+import burgundy from "@/assets/brand/lockup-header-burgundy.svg";
 import { doctor, officeIds, offices } from "@/content/practice";
+import { readPrices } from "@/lib/prices";
 
 export function Footer() {
   return (
     <footer>
-      <p className="sign">{doctor.name}</p>
-      <div className="f-offices">
-        {officeIds.map((id) => (
-          <p key={id}>
-            <a href={`/offices/${id}`}>مطب {offices[id].name}</a>
-            <span>{offices[id].daysText}</span>
-            <a href={`tel:${offices[id].tel}`}><bdi dir="ltr">{offices[id].phone}</bdi></a>
-          </p>
-        ))}
-      </div>
-      <div className="f-row">
-        <a href="/treatments">درمان‌ها</a>
-        <a href="/book">رزرو نوبت</a>
-        <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
-        <a href="/privacy">حریم خصوصی</a>
-        <small>تصاویر تزئینی‌اند و تصویر بیمار یا نتیجه‌ی درمان نیستند.</small>
+      <div className="wrap">
+        <div className="f-top">
+          <a className="brand" href="/" aria-label={doctor.name}>
+            <img src={burgundy.src} alt="" width={658} height={112} loading="lazy" />
+          </a>
+          <div className="f-offices">
+            {officeIds.map((id) => (
+              <p key={id}>
+                <a href={`/offices/${id}`}>مطب {offices[id].name}</a>
+                <span>{offices[id].daysText}</span>
+                <a href={`tel:${offices[id].tel}`}><bdi dir="ltr">{offices[id].phone}</bdi></a>
+              </p>
+            ))}
+          </div>
+        </div>
+        <div className="f-row">
+          <a href="/treatments">درمان‌ها</a>
+          {readPrices() && <a href="/prices">قیمت‌ها</a>}
+          <a href="/book">رزرو نوبت</a>
+          <a href={doctor.instagram} target="_blank" rel="noopener">اینستاگرام</a>
+          <a href="/privacy">حریم خصوصی</a>
+        </div>
       </div>
     </footer>
   );

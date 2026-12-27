@@ -37,7 +37,7 @@ export const treatments: readonly Treatment[] = [
     steps: ["پوست کم‌آب، سطحی ناهموارتر دارد", "قطره‌های ریز، پخش در درم", "آب بیشتر در بافت و سطحی یکدست‌تر"] },
   { slug: "collagen-stimulator", scene: "plla", group: "injectables", care: "injection", name: "تحریک کلاژن", english: "Collagen stimulator (PLLA)",
     line: "تزریق PLLA برای سفت‌شدن تدریجی پوست در چند ماه.",
-    steps: ["با سن، کلاژن کم و پوست شل‌تر می‌شود", "ذرات PLLA در عمق پوست قرار می‌گیرند", "طی چند ماه، کلاژن تازه دور آن‌ها ساخته می‌شود"] },
+    steps: ["با افزایش سن، کلاژن کم و پوست شل‌تر می‌شود", "ذرات PLLA در عمق پوست قرار می‌گیرند", "طی چند ماه، کلاژن تازه دور آن‌ها ساخته می‌شود"] },
   { slug: "mesotherapy", scene: "meso", group: "injectables", care: "injection", name: "مزوتراپی", english: "Mesotherapy",
     line: "تزریق ترکیب‌های انتخاب‌شده در لایه‌ی سطحی پوست و پوست سر.",
     steps: ["هدف، لایه‌ی سطحی پوست است", "تزریق‌های ریز، نزدیک به هم و کم‌عمق", "ترکیب در بالای درم پخش می‌شود"] },

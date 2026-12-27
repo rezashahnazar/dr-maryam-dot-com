@@ -9,6 +9,7 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | Address | What it is |
 | --- | --- |
 | `/` | Opening page: treatments, offices, common questions |
+| `/prices` | The price list for both offices |
 | `/treatments`, `/treatments/…` | One page for each treatment, with its schematic animation |
 | `/offices/karaj`, `/offices/tehran` | Address, days, phone and map for each office |
 | `/book` | Request a visit (office and day). The office phones to set the time |
@@ -39,6 +40,16 @@ The site is set up for a licensed variable font (Ravi). Its licence allows web u
 3. Set the environment variable `FONT_LICENSE_CODE` to the licence code and redeploy.
 
 The build log says which fonts it used. If any step is missing, the site uses the open fonts.
+
+## Prices
+
+Row names are in `src/content/price-list.ts`. Figures are not in this repository. The build reads the environment variable `PRICE_LIST`:
+
+```json
+{"asOf":"YYYY-MM-DD","t":{"<item id>":[karaj,tehran]}}
+```
+
+Amounts are in thousands of tomans, `null` where an office does not offer the item. `asOf` is the date printed with the prices, so change it only when the figures are confirmed. Change the variable in Vercel, then redeploy. Without it the site shows no prices.
 
 ## Working on it
 

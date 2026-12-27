@@ -12,7 +12,7 @@ export default function NotFound() {
         <h1>این صفحه پیدا نشد</h1>
         <p className="lead">شاید نشانی تغییر کرده است.</p>
         <div className="acts">
-          <a className="btn big" href="/">صفحه‌ی اصلی</a>
+          <a className="btn" href="/">صفحه‌ی اصلی</a>
           <a className="link" href="/treatments">درمان‌ها</a>
         </div>
       </main>

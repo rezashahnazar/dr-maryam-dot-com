@@ -1,11 +1,14 @@
 import { doctor, officeIds, offices } from "@/content/practice";
 import { groups, inGroup } from "@/content/treatments";
+import { priced, readPrices } from "@/lib/prices";
 import { bookingOpen, ORIGIN } from "@/lib/site";
 
 export const dynamic = "force-static";
 
 /** The practice in plain text, for assistants that answer questions about it. */
 export function GET() {
+  const prices = readPrices();
+  const amount = (thousands: number | null) => (thousands == null ? "not offered" : (thousands * 1000).toLocaleString("en-US"));
   const text = [
     `# ${doctor.latin} (${doctor.name})`,
     "",
@@ -21,7 +24,17 @@ export function GET() {
     bookingOpen()
       ? `Request a visit at ${ORIGIN}/book (choose office and day; the office phones to set the time) or phone the office. A request is not a confirmed appointment.`
       : `Phone the office to make an appointment. Details: ${ORIGIN}/book`,
-    "Opening hours and fees are not published. Ask the office by phone.",
+    prices ? "Opening hours are not published. Ask the office by phone." : "Opening hours and fees are not published. Ask the office by phone.",
+    ...(prices
+      ? [
+          "",
+          `## Prices in tomans, as of ${prices.asOf} (${ORIGIN}/prices)`,
+          ...priced(prices).flatMap((g) => g.items.map((i) => {
+            const [karaj, tehran] = prices.figures[i.id]!;
+            return `- ${i.name}${i.note ? ` (${i.note})` : ""}: Karaj ${amount(karaj)}; Tehran ${amount(tehran)}`;
+          })),
+        ]
+      : []),
     "",
     "## Treatments",
     ...groups.flatMap((g) => inGroup(g.id).map((t) => `- [${t.english} (${t.name})](${ORIGIN}/treatments/${t.slug}): ${t.line}`)),
