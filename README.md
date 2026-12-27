@@ -18,7 +18,11 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/before-after` | Pairs of photos the doctor published. The page and its links exist only when there is at least one |
 | `/r/…` | Short links for reels. They count openings and mark a later booking with the reel |
 | `/my/…` | A patient's private page: treatments, lot numbers, next visit, aftercare, warning signs |
+| `/me` | A patient's own page: next visit, treatments, answers, club credit, their data. Opened with a code to the email on the record, or with a member card for the club alone |
+| `/c/…` | Where the code on a member card leads |
+| `/g/…`, `/n/…` | Links in campaign letters: the button, and one press to stop them |
 | `/clinic` | The clinic app, for the doctor and her assistants |
+| `/mcp` | For the staff's own AI agents, after signing in. `/mcp/site` is the public one: prices, treatments, open times, asking for a visit |
 | `/llms.txt`, `/sitemap.xml`, `/robots.txt` | For search engines and assistants |
 
 Facts about the practice are in `src/content/practice.ts`, treatment text in `src/content/treatments.ts`,
@@ -35,7 +39,9 @@ common questions in `src/content/faq.ts`.
 | Messages | Instagram, WhatsApp, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
 | Money | Payments, daily close against what was counted, month, expenses, due dates, and how the practice is doing: first visits, attendance, reviews kept, waste |
 | Stock | Batches with expiry, what is left, who received a lot. The code on a box is read with the camera |
-| Settings | Staff, prices, hours and holidays, before and after, the site's question guide, email, messengers, the office computer, the log, offline use, backup |
+| Club | Members, credit that comes back from payments, thanks, printed cards. Off until the doctor or an administrator opens it |
+| Campaigns | Letters by email to people who asked for news, signed by the doctor, with what each one really changed |
+| Settings | Staff, the club's rules, one's own AI agents, prices, hours and holidays, before and after, the site's question guide, email, messengers, the office computer, the log, offline use, backup |
 
 One entry for a treatment updates the record, the stock, the bill and the next visit in one transaction
 (`src/lib/care.ts`). Notes, treatments, stock moves, charges and payments are crossed out, never edited or
@@ -179,6 +185,32 @@ filled value keeps the color until someone changes it, and the words it came fro
 Names and long numbers are taken out before anything is sent, only providers that keep nothing are used, no patient's
 photo is ever sent, and recordings are not stored. Parts that read a record need `CLINICAL_RECORDS=on`.
 
+### Club and cards
+Rules are in **Settings → Club** (`src/lib/club.ts`): a share of what was paid comes back as credit, with a rate for each group of
+treatments, more for quiet hours and for levels, and an end date. Credit is spent soonest-ending first, and a crossed-out payment
+takes its credit back. The share for introducing a friend starts at zero. Cards are numbered in batches (`src/lib/cardno.ts`, the last
+digit is a check), made as a print file with bleed, a gloss layer and a code on each, and given to a person at the desk by reading
+the code. A card opens the club only, never anything about health.
+
+### Campaigns
+`src/lib/campaigns.ts`. Seven kinds: time to come back, after a first visit, not seen for a while, a quiet day, a note for the season,
+a new article, and introducing friends. A letter goes only to people who said yes to news and have an email, never within 21 days of the last one, between 10:00
+and 20:00. A letter to people chosen from their records may not name a treatment, and praise and pressure are refused. One in ten is held back by
+chance, so the page can show what the letters changed and not only who came. Every letter stops with one press.
+
+### Agents
+Anyone on the staff can connect an AI agent of their own from **Settings → My own assistant**: give it the address
+`https://www.dr-maryam.com/mcp`, sign in, choose which parts it may see and whether it may change things.
+
+- `src/lib/mcp.ts` speaks the Model Context Protocol: revision 2026-07-28, and the older ones through `initialize`. `src/lib/agents.ts` is the sign-in (OAuth 2.1 with PKCE, client metadata documents, and registration for clients that still use it). A key lasts an hour and turns over by itself; 60 days without use ends the connection.
+- `src/lib/tools.ts` lists what an agent can do. Each tool runs the same code as the screens, with that person's own rights and office, and is written in the log with the agent's name.
+- Whatever is marked `ask` there waits in the app until the person presses yes: cancelling, answering a message, crossing something out, giving credit, starting a campaign, publishing, prices, hours, and every entry in a medical record. A request ends after 24 hours. The rest, such as booking a visit or entering a payment, is done at once.
+- Medical records stay closed to agents until the doctor opens them in the same section.
+- `/mcp/site` needs no key and does only what the site does. `llms.txt` says where both are.
+
+The finder (⌘K) also takes one sentence, such as a name, a day and an hour, and turns it into a filled form to check (`src/lib/command.ts`). Names and
+mobiles are taken out before it reaches a model.
+
 ### How it stays instant
 - Every plain `<a>` opens without loading the page again (`src/client/fast.ts`, one listener). A screen is fetched when a hand comes near its link; the main ones are fetched ahead.
 - `GET /clinic/pulse` returns one number that moves with every change (a sequence, migration 0009). Open screens ask every few seconds and read again only when it has moved.
@@ -233,5 +265,5 @@ See `.env.example` for every setting.
 ## Rules
 
 - No price figures, patient information, secrets or licensed font files in this repository.
-- The public booking form stores name, mobile, office, day and time, and an email if given. It never asks for a reason.
+- The public booking form stores name, mobile, office, day and time, an email if given, and a yes to news if ticked. It never asks for a reason.
 - Treatment text and animations are general. The doctor approves changes to them.
