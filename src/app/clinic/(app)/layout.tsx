@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Refresh />
       {demo() && (
         <form className="demo" action={pretend}>
-          <p>نسخه‌ی نمایشی. همه‌ی بیماران، قیمت‌ها و مبلغ‌ها ساختگی‌اند و تغییرها پاک می‌شوند.</p>
+          <p>نسخه‌ی نمایشی. بیماران، قیمت‌ها و مبلغ‌ها ساختگی‌اند و هر روز از نو شروع می‌شود. اطلاعات بیمار واقعی وارد نکنید.</p>
           <span>دیدن به‌عنوان:</span>
           {([["doctor", "پزشک"], ["assistant", "دستیار کرج"], ["tehran", "دستیار تهران"], ["admin", "مدیر سیستم"]] as const).map(([k, name]) => <button key={k} name="as" value={k} type="submit" aria-pressed={k === "doctor" ? s.role === "doctor" : k === "admin" ? s.role === "admin" : s.role === "assistant" && s.offices[0] === (k === "tehran" ? "tehran" : "karaj")}>{name}</button>)}
         </form>

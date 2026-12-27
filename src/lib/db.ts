@@ -18,7 +18,11 @@ const shared = globalThis as unknown as { clinicDb?: Db };
 
 export function pool(): Db {
   if (shared.clinicDb) return shared.clinicDb;
-  if (demo()) return (shared.clinicDb = later(() => import("./demo").then((m) => m.demoDb())));
+  if (demo()) return (shared.clinicDb = later(async () => {
+    const { demoDb } = await import("./demo");
+    // On this computer one copy of the server is enough.
+    return process.env.VERCEL ? (await import("./shared")).sharedDemo(demoDb) : demoDb();
+  }));
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
   return (shared.clinicDb = new pg.Pool({ connectionString: url, max: 3, idleTimeoutMillis: 5_000 }) as unknown as Db);

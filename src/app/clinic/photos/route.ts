@@ -1,7 +1,10 @@
 import { pool } from "@/lib/db";
+import { demo } from "@/lib/mode";
 import { addPhoto, MAX_BYTES } from "@/lib/photos";
 import { Refused } from "@/lib/refused";
 import { me } from "../session";
+
+const samplePhoto = async () => (await import("node:fs")).readFileSync((await import("node:path")).join(process.cwd(), "src/assets/demo/a.jpg"));
 
 export async function POST(req: Request) {
   // Only the clinic's own pages may send a photo.
@@ -14,7 +17,9 @@ export async function POST(req: Request) {
   const width = Number(text("width")), height = Number(text("height"));
   if (![width, height].every((n) => Number.isInteger(n) && n > 50 && n < 6000)) return Response.json({ why: "عکس خوانده نشد. دوباره بگیرید." }, { status: 422 });
   try {
-    return Response.json({ id: await addPhoto(pool(), s, { patient: text("patient"), visit: text("visit") || null, angle: text("angle"), width, height, bytes: Buffer.from(await photo.arrayBuffer()) }) }, { status: 201 });
+    // The demo never keeps a picture of anyone. A sample takes its place.
+    const shot = demo() ? { width: 900, height: 1200, bytes: await samplePhoto() } : { width, height, bytes: Buffer.from(await photo.arrayBuffer()) };
+    return Response.json({ id: await addPhoto(pool(), s, { patient: text("patient"), visit: text("visit") || null, angle: text("angle"), ...shot }) }, { status: 201 });
   } catch (e) {
     if (e instanceof Refused) return Response.json({ why: e.message }, { status: 422 });
     console.error("Photo was not saved", e instanceof Error ? e.message : e);

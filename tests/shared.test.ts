@@ -1,0 +1,28 @@
+import { expect, it, vi } from "vitest";
+const store = new Map<string, string>();
+vi.mock("@vercel/blob", () => ({
+  list: async ({ prefix }: { prefix: string }) => ({ blobs: [...store.keys()].filter((k) => k.startsWith(prefix)).map((pathname) => ({ pathname })) }),
+  put: async (n: string, b: string) => { store.set(n, b); return { pathname: n }; },
+  get: async (n: string) => (store.has(n) ? { stream: new Response(store.get(n)).body } : null),
+  del: async (n: string[]) => { for (const x of n) store.delete(x); },
+}));
+import { demoDb, demoStaff } from "@/lib/demo";
+import { sharedDemo } from "@/lib/shared";
+import { move, dayVisits } from "@/lib/visits";
+import { photosOf, readPhoto } from "@/lib/photos";
+import { addNote, notesOf } from "@/lib/patients";
+import { today } from "@/lib/days";
+it("keeps two copies of the demo in step", async () => {
+  process.env.CLINIC_DEMO = "1";
+  const a = await sharedDemo(demoDb), b = await sharedDemo(demoDb), d = demoStaff.doctor;
+  const v = (await dayVisits(a, d, today())).find((x) => x.status === "confirmed")!;
+  await move(a, d, v.id, "arrived");
+  await new Promise((r) => setTimeout(r, 1300));
+  expect((await dayVisits(b, d, today())).find((x) => x.id === v.id)!.status).toBe("arrived");
+  await addNote(b, d, v.patient_id!, "note", "از نسخه‌ی دوم");
+  await new Promise((r) => setTimeout(r, 1300));
+  expect((await notesOf(a, v.patient_id!)).map((n) => n.body)).toContain("از نسخه‌ی دوم");
+  const [p] = await photosOf(a, "00000003-0000-4000-8000-000000000000");
+  expect((await readPhoto(b, d, p!.id)).bytes.length).toBeGreaterThan(50_000);
+  expect(store.size).toBeLessThan(20);
+}, 60_000);
