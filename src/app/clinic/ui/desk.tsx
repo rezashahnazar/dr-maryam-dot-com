@@ -1,5 +1,6 @@
 "use client";
 
+import { courseOf } from "@/lib/course";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import type { Filled } from "@/lib/ai";
 import { traces, type Trace } from "@/lib/spoken";
@@ -94,6 +95,8 @@ export function During({ patient, visit, on, voice, sample }: { patient: string;
 /** After: plain words for the patient, from her own note and nothing else. Shown to them only once she signs. */
 export function After({ patient, visit, on, now }: { patient: string; visit: string; on: boolean; now: string }) {
   const [body, setBody] = useState(now), [id, setId] = useState(""), [mine, setMine] = useState(true), [error, setError] = useState(""), [busy, go] = useTransition();
+  // What the patient's page will count down, so she sees it before she signs.
+  const limits = courseOf(body, new Date()).flatMap((x) => (x.limit ? [`«تا ${x.limit.until}»`] : []));
   const write = () => go(async () => { setError(""); const s = await planDraft({}, form({ patient, visit })); if (s.error || !s.text) return setError(s.error ?? "آماده نشد."); setBody(s.text); setId(s.id ?? ""); setMine(false); });
   return (
     <div className="stack">
@@ -102,6 +105,7 @@ export function After({ patient, visit, on, now }: { patient: string; visit: str
       <Act action={planSign} className="stack" stay>
         <input type="hidden" name="patient" value={patient} /><input type="hidden" name="visit" value={visit} /><input type="hidden" name="draft" value={id} />
         <label className="f" {...still(!mine)}><span>آنچه بیمار می‌خواند<AiMark quiet={mine} /></span><textarea name="body" rows={6} required maxLength={3000} value={body} onChange={(e) => { setBody(e.target.value); setMine(true); }} /></label>
+        {limits.length > 0 && <p className="soft">{limits.join(" و ")} برای بیمار شمرده می‌شود و سر وقت خط می‌خورد.</p>}
         <button className="btn" type="submit">امضا و گذاشتن در صفحه‌ی بیمار</button>
       </Act>
     </div>

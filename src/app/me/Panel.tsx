@@ -9,6 +9,7 @@ import { returnKind, returnsOf, treatmentsOf } from "@/lib/care";
 import { back, front } from "@/lib/cardface";
 import { cardNumber } from "@/lib/cardno";
 import { cardUrl, clubRules, memberOf } from "@/lib/club";
+import { courseOf } from "@/lib/course";
 import { dayDate, daysBetween, faDigits, longDay, near, shortDay, today } from "@/lib/days";
 import { pool } from "@/lib/db";
 import { stageOf } from "@/lib/guide";
@@ -23,6 +24,7 @@ import { Before } from "../my/[token]/Before";
 import { Tell } from "../my/[token]/Tell";
 import { eraseMine, giftMine, goOut, joinMine, saveMine } from "./actions";
 import { Born } from "./enter";
+import { Course } from "./course";
 import { AskMine, Book, Phones, Share, Turn } from "./ui";
 
 const money = (n: number) => n.toLocaleString("fa-IR");
@@ -70,7 +72,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
           {plan && (
             <section className="plan" id="plan">
               <h2>برنامه‌ی شما</h2>
-              {plan.body.split(/\n+/).filter(Boolean).map((x, i) => <p key={i}>{x}</p>)}
+              <Course lines={courseOf(plan.body, plan.signed_at)} signed={plan.signed_at.getTime()} at={Date.now()} />
               <small>{plan.by}، {shortDay(today(plan.signed_at))}</small>
               {kinds.length > 0 && <details className="must"><summary>با این علامت‌ها منتظر نمانید</summary>{fresh.some((t) => isFiller(t.item)) && <p>{fillerWarning}</p>}{kinds.map((k) => <p key={k}>{care[k].urgent}</p>)}</details>}
             </section>

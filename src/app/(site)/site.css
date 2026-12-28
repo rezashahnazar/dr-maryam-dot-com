@@ -245,8 +245,12 @@ body>:is(header,footer){flex:none}
 .mini .two span{flex:1;display:grid;place-items:center;min-height:40px;border-radius:var(--r2);background:var(--sand);font-size:var(--t2);font-weight:600}
 .mini .two .do{background:var(--wine);color:var(--paper)}
 .mini .plan{margin-top:6px}
-.mini .plan li{position:relative;padding-block:3px;padding-inline-start:16px}
-.mini .plan li::before{content:"";position:absolute;inset-inline-start:0;top:1em;width:5px;height:5px;border-radius:5px;background:var(--wine)}
+.mini .plan li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding-block:3px;line-height:1.7}
+.mini .plan li>:first-child{justify-self:center;margin-top:4px}
+.mini .plan small{display:block;font-size:var(--t1);line-height:1.5;color:var(--wine)}
+.mini .plan .over{color:var(--soft)}
+.mini .plan .over :is(small,.tk){color:var(--green)}
+.ring{width:15px;height:15px;border-radius:50%;background:conic-gradient(var(--wine) calc(var(--p)*1turn),var(--press) 0);-webkit-mask:radial-gradient(circle at center,#0000 4.4px,#000 5px);mask:radial-gradient(circle at center,#0000 4.4px,#000 5px)}
 .mini .mine{width:fit-content;margin:14px 0 0;margin-inline-start:auto;padding:8px 14px;border-radius:var(--r2);background:var(--sand);font-size:var(--t2)}
 .mini .made{display:flex;gap:8px;margin-top:6px;padding:10px 14px;border-radius:var(--r2);background:var(--ai-wash);font-size:var(--t2)}
 .mini .made .aim{margin-top:6px}
