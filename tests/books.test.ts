@@ -9,6 +9,7 @@ import { addDays, addPersianMonths, fromPersian, latinDigits, persianMonth, pers
 import { many, one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
 import { apply, changes, cursor, type Page, type Row } from "@/lib/hub";
+import { forgetLines } from "@/lib/line";
 import { flush } from "@/lib/mail";
 import { applyMigrations } from "@/lib/migrate";
 import { addCharge, addExpense, addObligation, addPayment, closeDay, closeOf, expensesIn, month, obligations, openDays, owedBy, settle, takings, voidLine } from "@/lib/money";
@@ -37,7 +38,7 @@ const hours = (list: { office: "karaj" | "tehran"; weekday: ReturnType<typeof we
 describe("the books", () => {
   beforeEach(async () => {
     for (const k of [...Object.keys(MAIL), "CRON_SECRET", "DATABASE_URL"]) delete process.env[k];
-    process.env.CLINICAL_RECORDS = "on"; refuse = false; sent = [];
+    process.env.CLINICAL_RECORDS = "on"; refuse = false; sent = []; forgetLines();
     vi.stubGlobal("fetch", async (_: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); sent.push({ to: b.to[0], subject: b.subject }); return refuse ? new Response("Too many requests", { status: 429 }) : Response.json({ id: `e${sent.length}` }); });
     db = await fresh();
     const add = async (name: string, mobile: string, role: Staff["role"], where: Staff["offices"]): Promise<Staff> => ({ id: (await one<{ id: string }>(db, "insert into clinic.staff (name, mobile, role, offices, password, email, email_ok, alerts) values ($1, $2, $3, $4, 'x', $2 || '@x.example', now(), $5) returning id", [name, mobile, role, where, role === "doctor" ? ["doctor"] : where]))!.id, name, role, offices: where });

@@ -16,7 +16,7 @@ import { channels } from "@/lib/inbox";
 import { clinicalOn, demo } from "@/lib/mode";
 import { currentPrices } from "@/lib/pricebook";
 import { faDate } from "@/lib/prices";
-import { mailOn, mailTrouble } from "@/lib/mail";
+import { mailOn, mailTrouble, troubleSaid } from "@/lib/mail";
 import { bookingRules, closuresFrom, hoursOf, hoursText, onlineOn } from "@/lib/schedule";
 import { ORIGIN } from "@/lib/origin";
 import { passkeysOf } from "@/lib/passkeys";
@@ -352,7 +352,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <button className="btn" type="submit">ذخیره</button>
         </Act>
         
-        {trouble && trouble.failed + trouble.waiting > 0 && <p className="bad">{trouble.failed ? `${faDigits(trouble.failed)} ایمیل نرسید. ` : ""}{trouble.waiting ? `${faDigits(trouble.waiting)} ایمیل در صف است. ` : ""}{trouble.last && <bdi dir="ltr">{trouble.last}</bdi>}</p>}
+        {trouble && trouble.failed + trouble.waiting > 0 && <p className="bad">{trouble.failed ? `${faDigits(trouble.failed)} ایمیل نرسید. ` : ""}{trouble.waiting ? `${faDigits(trouble.waiting)} ایمیل در صف است. ` : ""}{trouble.last && troubleSaid(trouble.last)}</p>}
       </Panel>
       <Panel guide="reviews" title="درخواست نظر">
         <Act action={reviewsSave} className="stack" stay>

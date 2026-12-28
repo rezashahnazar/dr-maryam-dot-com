@@ -6,12 +6,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { doctorOnly } from "./access";
 import { may, sortMessage } from "./ai";
-import { many, one, type Db, type Q } from "./db";
+import { many, one, transaction, type Db, type Q } from "./db";
 import { faDigits } from "./days";
 import { askGuide, guideOn, roomToday } from "./guide";
-import { flush, mailOn, tellDoctor } from "./mail";
+import { call, type Ways } from "./line";
+import { bounced, flush, mailOn, tellDoctor } from "./mail";
 import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, type Hook } from "./mailbox";
 import { clinicalOn, demo } from "./mode";
+import { note } from "./note";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
@@ -58,22 +60,26 @@ export async function renewInstagram(q: Q, now = new Date()) {
   if (!connected("instagram")) return;
   const k = await keptToken(q);
   if (k && now.getTime() - new Date(k.at).getTime() < 7 * 864e5) return;
-  const res = await fetch(`${new URL(graph()).origin}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(k?.token ?? process.env.INSTAGRAM_TOKEN!)}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  const body = res?.ok ? ((await res.json().catch(() => null)) as { access_token?: string } | null) : null;
-  if (!body?.access_token) return void console.error("Instagram's token was not renewed", res?.status ?? "no answer");
+  const res = await call("instagram", `${new URL(graph()).origin}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(k?.token ?? process.env.INSTAGRAM_TOKEN!)}`);
+  const body = res.ok ? ((await res.json().catch(() => null)) as { access_token?: string } | null) : null;
+  if (!body?.access_token) throw new Error("Instagram did not renew its token");
   await q.query("insert into clinic.settings (key, value) values ('instagram', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ token: body.access_token, from: sha(process.env.INSTAGRAM_TOKEN!), at: now.toISOString() } satisfies Kept)]);
 }
 
 /* sending */
-async function post(url: string, body: object, token?: string) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  const out = (await res?.json().catch(() => null)) as { ok?: boolean; error?: { message?: string }; description?: string } | null;
-  if (res?.ok && out && out.ok !== false) return null;
-  // The address holds the bot's token, so only the answer is written to the log.
-  const why = out?.error?.message ?? out?.description ?? `${res?.status ?? "no answer"}`;
-  console.error("A message was not taken", why.slice(0, 120));
-  return why;
+/** Null when it was taken, otherwise why not, in a word or two of the other side's. A message has no key against being sent twice, so it goes once. */
+async function post(service: Direct, url: string, body: object, token?: string, o: Ways = { once: true }) {
+  const res = await call(service, url, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }, o).catch((e: Error) => e);
+  const out = res instanceof Response ? ((await res.json().catch(() => null)) as { ok?: boolean; error?: { message?: string }; description?: string } | null) : null;
+  if (res instanceof Response && res.ok && out && out.ok !== false) return null;
+  // Neither the address, which holds the bot's key, nor what the other side wrote goes to the log.
+  note(`A message was not taken by ${service}`, res instanceof Response ? res.status : res);
+  return res instanceof Response ? `${res.status} ${out?.error?.message ?? out?.description ?? ""}`.trim() : "slow";
 }
+/** Why a messenger or the mail service did not take an answer, as the desk needs to know it. */
+export const refusedSaid = (why: string) => (/^(?:slow|408|429|5\d\d)/.test(why) ? "جواب نداد"
+  : /window|24.?h|outside|re-?engage/i.test(why) ? "از آخرین پیام این شخص زیاد گذشته است و پیام‌رسان دیگر اجازه نمی‌دهد" : /block|deactivat|chat not found|not a contact|opted/i.test(why) ? "این شخص پیام‌های مطب را بسته است یا دیگر آنجا نیست"
+  : /^40[13]|not connected/.test(why) ? "اتصال این پیام‌رسان قطع است. به مدیر سیستم خبر بدهید" : "پذیرفته نشد");
 /** Null when it went, otherwise the reason. */
 export async function sendTo(q: Q, c: Direct, thread: string, text: string, auto = false): Promise<string | null> {
   if (demo()) return null;
@@ -81,9 +87,9 @@ export async function sendTo(q: Q, c: Direct, thread: string, text: string, auto
   if (c === "email") return answerLetter(q, thread, text, auto);
   // Instagram takes a thousand bytes at a time, the others four thousand characters.
   for (const part of split(text, c === "instagram" ? 450 : 4000)) {
-    const why = c === "instagram" ? await post(`${graph()}/me/messages`, { recipient: { id: thread }, message: { text: part } }, await igToken(q))
-      : c === "whatsapp" ? await post(`${whatsapp()}/${process.env.WHATSAPP_PHONE_ID}/messages`, { messaging_product: "whatsapp", to: thread, type: "text", text: { body: part } }, process.env.WHATSAPP_TOKEN)
-      : await post(`${env[c]().api}/bot${env[c]().token}/sendMessage`, { chat_id: thread, text: part });
+    const why = c === "instagram" ? await post(c, `${graph()}/me/messages`, { recipient: { id: thread }, message: { text: part } }, await igToken(q))
+      : c === "whatsapp" ? await post(c, `${whatsapp()}/${process.env.WHATSAPP_PHONE_ID}/messages`, { messaging_product: "whatsapp", to: thread, type: "text", text: { body: part } }, process.env.WHATSAPP_TOKEN)
+      : await post(c, `${env[c]().api}/bot${env[c]().token}/sendMessage`, { chat_id: thread, text: part });
     if (why) return why;
   }
   return null;
@@ -109,17 +115,27 @@ export async function receive(db: Db, c: Direct, m: Incoming) {
   const words = alarmIn(m.text), second = !words && (await may(db, "triage")) ? await worry(m.text, m.who) : null;
   const alarm = Boolean(words || second), warned = words ? alarmText(words) : second && second.sure >= TELL ? worryText(second) : null, said = m.text.trim() || (m.note ? "" : "پیام بدون متن (عکس، صدا یا فیلم)");
   const patient = m.patient !== undefined ? m.patient : (await one<{ patient_id: string }>(db, "select patient_id from clinic.messages where channel = $1 and thread = $2 and patient_id is not null order by created_at desc limit 1", [c, m.thread]))?.patient_id ?? null;
-  const row = await one<{ id: string }>(db, "insert into clinic.messages (channel, who, body, need, thread, external_id, patient_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (channel, external_id) where external_id is not null do nothing returning id",
-    [c, m.who.slice(0, 80) || "ناشناس", [clinicalOn() ? said.slice(0, 1900) : c === "email" ? HIDDEN_LETTER : HIDDEN, m.note].filter(Boolean).join("\n"), alarm ? "doctor" : "assistant", m.thread, m.id, patient]);
-  if (!row) return false;
+  // The message and the word to the doctor are written together, so neither is ever there without the other.
+  const row = await transaction(db, async (q) => {
+    const r = await one<{ id: string }>(q, "insert into clinic.messages (channel, who, body, need, thread, external_id, patient_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (channel, external_id) where external_id is not null do nothing returning id",
+      [c, m.who.slice(0, 80) || "ناشناس", [clinicalOn() ? said.slice(0, 1900) : c === "email" ? HIDDEN_LETTER : HIDDEN, m.note].filter(Boolean).join("\n"), alarm ? "doctor" : "assistant", m.thread, m.id, patient]);
+    if (r && alarm) await tellDoctor(q);
+    return r;
+  });
   if (alarm) {
-    // One fixed answer an hour is enough for one person. What someone from the office wrote does not count as one.
-    const told = await one(db, "select 1 from clinic.messages where channel = $1 and thread = $2 and reply is null and delivered_at > now() - interval '1 hour' limit 1", [c, m.thread]);
-    if (warned && !told && !m.quiet && !(await sendTo(db, c, m.thread, warned, true))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
-    await tellDoctor(db);
-    await flush(db);
-  } else if (!(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
-  return true;
+    // The other side calls again when it did not hear from us. If we stopped before the warning went out, it goes now.
+    const id = row?.id ?? (await one<{ id: string }>(db, "select id from clinic.messages where channel = $1 and external_id = $2 and status = 'open' and created_at > now() - interval '1 hour'", [c, m.id]))?.id;
+    if (id && warned && !m.quiet) await warn(db, c, m.thread, id, warned);
+    if (row) await flush(db);
+  } else if (row && !(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e) => note("A message was not sorted", e));
+  return Boolean(row);
+}
+/** One fixed answer an hour is enough for one person. What someone from the office wrote does not count as one. */
+async function warn(db: Db, c: Direct, thread: string, id: string, words: string) {
+  if (await one(db, "select 1 from clinic.messages where channel = $1 and thread = $2 and reply is null and delivered_at > now() - interval '1 hour' limit 1", [c, thread])) return;
+  if (!(await one(db, "update clinic.messages set claimed_at = now() where id = $1 and delivered_at is null and (claimed_at is null or claimed_at < now() - interval '1 minute') returning id", [id]))) return;
+  const why = await sendTo(db, c, thread, words, true);
+  await db.query(why ? "update clinic.messages set claimed_at = null where id = $1" : "update clinic.messages set delivered_at = now(), claimed_at = null where id = $1", [id]);
 }
 /** Answers one person at most this often in a day. After that, someone from the office does. */
 const AUTO_A_DAY = 3;
@@ -165,7 +181,7 @@ export async function fromInstagram(db: Db, e: MetaEvent) {
 async function nameOf(db: Db, id: string) {
   const known = await one<{ who: string }>(db, "select who from clinic.messages where channel = 'instagram' and thread = $1 and who <> 'ناشناس' order by created_at desc limit 1", [id]);
   if (known) return known.who;
-  const res = await fetch(`${graph()}/${encodeURIComponent(id)}?fields=name,username`, { headers: { Authorization: `Bearer ${await igToken(db)}` }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+  const res = await call("instagram", `${graph()}/${encodeURIComponent(id)}?fields=name,username`, { headers: { Authorization: `Bearer ${await igToken(db)}` } }, { wait: 6_000, tries: 1 }).catch(() => null);
   const p = res?.ok ? ((await res.json().catch(() => null)) as { name?: string; username?: string } | null) : null;
   return p?.username ? `${p.name ? `${p.name}، ` : ""}${p.username}@` : p?.name ?? "ناشناس";
 }
@@ -202,13 +218,18 @@ export async function takeLetter(db: Db, id: string) {
 const mailHook = async (q: Q) => (await one<{ value: Hook }>(q, "select value from clinic.settings where key = 'hook.email'"))?.value;
 export const isMailbox = async (q: Q, raw: string, h: Pick<Headers, "get">) => connected("email") && isResend((await mailHook(q))?.secret ?? "", raw, h);
 export async function fromResend(db: Db, e: { type?: string; data?: { email_id?: string } }) {
-  if (e.type === "email.received" && e.data?.email_id) await takeLetter(db, e.data.email_id);
+  if (!e.data?.email_id) return;
+  if (e.type === "email.received") await takeLetter(db, e.data.email_id);
+  if (e.type === "email.bounced" || e.type === "email.complained") await bounced(db, e.data.email_id, e.type === "email.complained");
 }
-/** Once a day, letters that Resend could not hand over are looked for. */
-export async function sweepLetters(db: Db) {
+/** Looks for letters that Resend could not hand over. One that cannot be read does not hold up the others. */
+export async function lookForLetters(db: Db) {
   if (!connected("email")) return;
-  try { for (const l of (await recentLetters()).reverse()) await takeLetter(db, l.id); } catch (e) { console.error("The mailbox was not read", (e as Error).message); }
+  let failed: unknown;
+  for (const l of (await recentLetters()).reverse()) await takeLetter(db, l.id).catch((e) => { failed ??= e; });
+  if (failed) throw failed;
 }
+export const sweepLetters = (db: Db) => lookForLetters(db).catch((e) => note("The mailbox was not read", e));
 
 /* her own channels */
 export type Channels = Partial<Record<"telegram" | "bale", string>>;
@@ -231,16 +252,16 @@ export async function connect(db: Db, s: Staff, c: string) {
   if (!isDirect(c) || !connected(c)) throw new Refused("این کانال هنوز آماده‌ی وصل شدن نیست.");
   if (c === "email") {
     const hook = await openMailbox(hookUrl(c), await mailHook(db));
-    if (typeof hook === "string") throw new Refused(`وصل نشد: ${hook.slice(0, 160)}`);
+    if (typeof hook === "string") throw new Refused(`وصل نشد: ${refusedSaid(hook)}.`);
     await db.query("insert into clinic.settings (key, value) values ('hook.email', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(hook)]);
     await log(db, s.id, "inbox.connect", { detail: { channel: c } });
     return sweepLetters(db);
   }
   const why = c === "instagram"
-    ? await post(`${graph()}/me/subscribed_apps`, { subscribed_fields: "messages" }, await igToken(db))
-    : c === "whatsapp" ? await post(`${whatsapp()}/${process.env.WHATSAPP_ACCOUNT_ID}/subscribed_apps`, {}, process.env.WHATSAPP_TOKEN)
-    : await post(`${env[c]().api}/bot${env[c]().token}/setWebhook`, { url: hookUrl(c), ...(c === "telegram" ? { allowed_updates: ["message"] } : {}) });
-  if (why) throw new Refused(`وصل نشد: ${why.slice(0, 160)}`);
+    ? await post(c, `${graph()}/me/subscribed_apps`, { subscribed_fields: "messages" }, await igToken(db), {})
+    : c === "whatsapp" ? await post(c, `${whatsapp()}/${process.env.WHATSAPP_ACCOUNT_ID}/subscribed_apps`, {}, process.env.WHATSAPP_TOKEN, {})
+    : await post(c, `${env[c]().api}/bot${env[c]().token}/setWebhook`, { url: hookUrl(c), ...(c === "telegram" ? { allowed_updates: ["message"] } : {}) }, undefined, {});
+  if (why) throw new Refused(`وصل نشد: ${refusedSaid(why)}.`);
   await db.query("insert into clinic.settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value, at = now()", [`hook.${c}`, JSON.stringify({ url: hookUrl(c) })]);
   await log(db, s.id, "inbox.connect", { detail: { channel: c } });
 }
