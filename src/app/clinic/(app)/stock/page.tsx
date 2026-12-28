@@ -21,7 +21,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
       <Top guide="stock-top" title="انبار">
         <Sheet label="بسته رسید" title={`رسیدن بسته به مطب ${offices[office].name}`} className="btn">
           {list.length ? (
-            <Delivery office={office} products={list.map((p) => ({ id: p.id, name: p.name, unit: p.unit, gtins: p.gtins }))} />
+            <Delivery office={office} price={s.role !== "assistant"} products={list.map((p) => ({ id: p.id, name: p.name, unit: p.unit, gtins: p.gtins }))} />
           ) : <p className="hint">اول با «کالای تازه»، کالا را تعریف کنید.</p>}
         </Sheet>
         <Sheet label="کالای تازه" title="تعریف کالا">

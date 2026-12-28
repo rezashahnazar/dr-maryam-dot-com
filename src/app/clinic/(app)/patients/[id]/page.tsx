@@ -12,7 +12,7 @@ import { isId, pool } from "@/lib/db";
 import { byEmail, followupsOf } from "@/lib/followups";
 import { clinicalOn, demo } from "@/lib/mode";
 import { voiceOn } from "@/lib/model";
-import { ledger, methodName, methods, owedBy, type Method } from "@/lib/money";
+import { ledger, owedBy } from "@/lib/money";
 import { clubRules, memberOf, moves, spendable } from "@/lib/club";
 import { Born } from "@/app/me/enter";
 import { ClubPart } from "../../../ui/clubpart";
@@ -25,11 +25,12 @@ import { VISIT_SAID } from "@/lib/samples";
 import { logOpen } from "@/lib/staff";
 import { batches } from "@/lib/stock";
 import { statusName, visitsOf, type Visit } from "@/lib/visits";
-import { clubJoin, charge, consent, lineVoid, noteAdd, noteVoid, passEnd, passMake, patientEdit, payment, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
+import { clubJoin, consent, noteAdd, noteVoid, passEnd, passMake, patientEdit, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
 import { need } from "../../../session";
-import { Act, Sheet, Toman } from "../../../ui/client";
+import { BillPart } from "../../../ui/billpart";
+import { Act, Sheet } from "../../../ui/client";
 import { After, Before, During } from "../../../ui/desk";
-import { BookForm, Clock, Empty, Fold, Hidden, Money, Panel, Phone, Top, money } from "../../../ui/parts";
+import { BookForm, Clock, Empty, Fold, Hidden, Panel, Phone, Top, money } from "../../../ui/parts";
 import { Compare, Look, PhotoAdd, type Shot } from "../../../ui/photos";
 import { PairMaker } from "../../../ui/gallery";
 import { TreatmentForm } from "../../../ui/treatment";
@@ -87,7 +88,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
   const doctor = s.role === "doctor", record = sees.record(s), done = sees.treatments(s), now = today(), here = placeToday(s, now);
   const [visits, notes, treatments, photos, consents, warnings, returns, lines, owed, pass, checkins, intake] = await Promise.all([
     visitsOf(db, s, id), record ? notesOf(db, id) : [], done ? treatmentsOf(db, id) : [], record ? photosOf(db, id) : [], done ? consentsOf(db, id) : [], done ? warningsOf(db, id) : [],
-    returnsOf(db, id), ledger(db, id, s.offices), owedBy(db, id), done ? passOf(db, id) : undefined, done ? checkinsOf(db, id) : [], done ? intakeOf(db, id) : undefined,
+    returnsOf(db, id), ledger(db, id, s.offices, s.id), owedBy(db, id), done ? passOf(db, id) : undefined, done ? checkinsOf(db, id) : [], done ? intakeOf(db, id) : undefined,
   ]);
   const [off, loose, plan, checks] = record ? await Promise.all([switchedOff(db), looseOf(db, id), planOf(db, id), followupsOf(db, id)]) : [[], [], undefined, []];
   const ai = { brief: aiOn() && !off.includes("brief"), visit: aiOn() && !off.includes("visit"), plan: aiOn() && !off.includes("plan") }, ready = record && ai.brief ? await readyBrief(db, id) : null;
@@ -177,30 +178,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
         </div>
 
         <div className="col">
-          <Panel guide="rec-pay" title="پرداخت">
-            <Act action={payment} className="stack">
-              <Hidden patient={id} visit={live?.id ?? visit?.id} office={office} />
-              <div className="f"><span>مبلغ</span><Toman key={owed} name="toman" value={owed > 0 ? owed : null} required label="مبلغ" /></div>
-              <div className="seg">{(Object.keys(methods) as Method[]).map((m, i) => <label key={m}><input type="radio" name="method" value={m} defaultChecked={i === 0} /><span>{methods[m]}</span></label>)}</div>
-              <button className="btn wide" type="submit">ثبت پرداخت</button>
-              {s.role !== "assistant" && <details className="more"><summary>برگشت پول</summary><label className="check"><input type="checkbox" name="refund" value="1" /><span>این مبلغ به بیمار برگردانده شد</span></label></details>}
-            </Act>
-            {credit > 0 && <Act action={payment}><Hidden patient={id} visit={live?.id ?? visit?.id} office={office} method="credit" toman={String(credit)} /><button className="btn ghost wide" type="submit">{money(credit)} از اعتبارش کم شود</button></Act>}
-            <details className="more"><summary>هزینه‌ی دیگر</summary>
-              <Act action={charge} className="stack"><Hidden patient={id} visit={live?.id ?? visit?.id} office={office} /><label className="f"><span>شرح</span><input name="label" required defaultValue="ویزیت" maxLength={120} /></label><div className="f"><span>مبلغ</span><Toman name="toman" required label="مبلغ" /></div><button className="btn ghost" type="submit">اضافه شود</button></Act>
-            </details>
-            {lines.length > 0 && (
-              <ul className="lines">
-                {lines.slice(0, 4).map((l) => (
-                  <li key={l.id} className={`${l.type}${l.void_at ? " void" : ""}`}>
-                    <span>{l.type === "payment" ? `${l.toman < 0 ? "برگشت پول، " : ""}${methodName[l.label as Method]}` : l.label}<small>{shortDay(l.day)}{l.by && `، ${l.by}`}</small></span>
-                    <b>{l.type === "payment" ? money(-l.toman) : money(l.toman)}</b>
-                    {!l.void_at && !l.treatment && (s.role !== "assistant" || l.type === "charge") && <Cross action={lineVoid} fields={{ id: l.id, table: l.type === "charge" ? "charges" : "payments" }} />}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+          <BillPart s={s} p={p} visit={live?.id ?? visit?.id ?? null} live={live?.status === "arrived"} office={office} owed={owed} credit={credit} lines={lines} />
 
           <section className="panel flush folds">
             {rulesOf.on && s.role !== "admin" && (

@@ -15,6 +15,7 @@ import { hubState } from "./hub-run";
 import { clinicalOn, demo } from "./mode";
 import { mailOn, mailTrouble } from "./mail";
 import { obligations, openDays } from "./money";
+import { moneyNeeds } from "./monthpack";
 import { signs, unseen } from "./passes";
 import { closedOn, closuresFrom } from "./schedule";
 import { freedTimes } from "./sooner";
@@ -83,7 +84,7 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
   const unbooked = due.filter((r) => !r.booked);
   if (unbooked.length) add("b", unbooked.some((r) => r.due < addDays(now, -7)) ? "now" : "soon", `وقت پیگیری ${n(unbooked.length)} نفر رسیده`, unbooked.slice(0, 3).map((r) => r.name).join("، "), "/clinic/returns");
   if (left?.k) add("v", "soon", left.k === 1 ? `ویزیت ${left.name} باز مانده` : `${n(left.k)} ویزیت باز مانده`, "بیمار آمده، ولی ویزیت بسته نشده است", `/clinic/calendar?view=open`);
-  for (const d of unclosed.slice(0, 2)) add(`c${d.office}${d.day}`, "soon", `حساب ${longDay(d.day)} بسته نشده`, `مطب ${offices[d.office].name}`, `/clinic/money?office=${d.office}&day=${d.day}`);
+  for (const d of unclosed.slice(0, 2)) add(`c${d.office}${d.day}`, "soon", `حساب ${longDay(d.day)} بسته نشده`, `مطب ${offices[d.office].name}`, `/clinic/money?view=day&office=${d.office}&day=${d.day}`);
 
   // Expired stock is dangerous anywhere. A shortage matters where she is, or where she will be next.
   const next = officeOn(weekdayOf([1, 2, 3].map((k) => addDays(now, k)).find((d) => officeOn(weekdayOf(d))) ?? now));
@@ -116,8 +117,9 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
   }
   if (s.role !== "assistant") for (const o of dates) {
     if (o.due > addDays(now, 10)) break;
-    add(`d${o.id}`, o.due < now ? "now" : "soon", o.label, `${o.due < now ? "سررسید گذشته، " : "سررسید "}${near(o.due, now)}${o.office ? `، مطب ${offices[o.office].name}` : ""}`, "/clinic/money?view=dates");
+    add(`d${o.id}`, o.due < now ? "now" : "soon", o.label, `${o.due < now ? "سررسید گذشته، " : "سررسید "}${near(o.due, now)}${o.office ? `، مطب ${offices[o.office].name}` : ""}`, "/clinic/money?view=spent");
   }
+  for (const x of await moneyNeeds(q, s, now)) add(x.key, x.tone, x.title, x.detail, x.href);
   // What the doctor asked to have changed in a text.
   if (s.role === "admin") for (const d of await asked(q)) add(`note${d.topic}`, "now", `یادداشت پزشک: ${questionOf(d.topic)?.name ?? ""}`, d.note?.slice(0, 90) ?? "", `/clinic/start?q=${d.topic}`);
   const rank = { alarm: 0, now: 1, soon: 2 };

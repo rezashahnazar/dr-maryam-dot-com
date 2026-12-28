@@ -7,6 +7,7 @@ import { renewInstagram, sweepLetters } from "@/lib/inbound";
 import { campaignsMorning } from "@/lib/campaigns";
 import { morning } from "@/lib/club";
 import { digest, flush, flushAll } from "@/lib/mail";
+import { moneyMorning } from "@/lib/monthpack";
 import { forgetOnce } from "@/lib/once";
 import { askReviews } from "@/lib/reviews";
 
@@ -28,6 +29,7 @@ export async function GET(req: Request) {
   await askReviews(db);
   await morning(db);
   await campaignsMorning(db);
+  await moneyMorning(db);
   await digest(db);
   const out = await flush(db);
   after(() => flushAll(db));

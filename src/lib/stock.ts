@@ -10,16 +10,16 @@ import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
 export type Product = { id: string; name: string; unit: string; items: string[]; low: number; gtins: string[] };
-export type Batch = { id: string; product_id: string; product: string; unit: string; items: string[]; office: OfficeId; lot: string; expires: string; code: string | null; left: number };
+export type Batch = { id: string; product_id: string; product: string; unit: string; items: string[]; office: OfficeId; lot: string; expires: string; code: string | null; left: number; paid: number | null };
 export const EXPIRY_NOTICE = 45;
 
 export const products = (q: Q) => many<Product>(q, "select id, name, unit, items, low, gtins from clinic.products where active order by name");
 /** Batches with what is left of each. Empty ones are left out unless asked for. */
 export const batches = (q: Q, offices: readonly OfficeId[], all = false) =>
-  many<Batch>(q, `select b.id, b.product_id, p.name as product, p.unit, p.items, b.office, b.lot, b.expires, b.code, coalesce(sum(m.qty) filter (where m.void_at is null), 0) as left
+  many<Batch>(q, `select b.id, b.product_id, p.name as product, p.unit, p.items, b.office, b.lot, b.expires, b.code, b.paid, coalesce(sum(m.qty) filter (where m.void_at is null), 0) as left
     from clinic.batches b join clinic.products p on p.id = b.product_id left join clinic.stock_moves m on m.batch_id = b.id
     where b.office = any($1) group by b.id, p.id ${all ? "" : "having coalesce(sum(m.qty) filter (where m.void_at is null), 0) > 0"} order by p.name, b.expires`, [offices]);
-export const batchOf = async (q: Q, id: string) => (isId(id) ? (await many<Batch>(q, `select b.id, b.product_id, p.name as product, p.unit, p.items, b.office, b.lot, b.expires, b.code,
+export const batchOf = async (q: Q, id: string) => (isId(id) ? (await many<Batch>(q, `select b.id, b.product_id, p.name as product, p.unit, p.items, b.office, b.lot, b.expires, b.code, b.paid,
   (select coalesce(sum(qty), 0) from clinic.stock_moves m where m.batch_id = b.id and m.void_at is null) as left from clinic.batches b join clinic.products p on p.id = b.product_id where b.id = $1`, [id]))[0] : undefined);
 
 export type Trouble = { kind: "expired" | "expiring" | "low" | "out"; office: OfficeId; product: string; unit: string; left: number; batch?: string; expires?: string };

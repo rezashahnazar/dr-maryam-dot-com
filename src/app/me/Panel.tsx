@@ -16,6 +16,7 @@ import { clinicalOn, demo } from "@/lib/mode";
 import { ORIGIN } from "@/lib/origin";
 import { careFor, intakeQuestions, isFiller, signs, wantsIntake } from "@/lib/passes";
 import { qrOf } from "@/lib/qr";
+import { receiptsFor } from "@/lib/receipts";
 import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
 import { Before } from "../my/[token]/Before";
@@ -33,6 +34,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
   const db = pool(), full = m.scope === "full", health = full && clinicalOn();
   const [rules, club, open, stage] = await Promise.all([clubRules(db), memberOf(db, m.id), bookingOpen(), stageOf(db)]);
   const [next, due, plan, all, ask, paid] = await Promise.all([full ? comingOf(db, m.id) : [], health ? returnsOf(db, m.id) : [], health ? planOf(db, m.id) : undefined, health ? treatmentsOf(db, m.id) : [], health && wantsIntake(db, m.id), full ? receiptsOf(db, m.id) : []]);
+  const slips = full && !token ? (await receiptsFor(db, m.id, officeIds, 12)).filter((r) => !r.void) : [];
   const done = all.filter((t) => !t.void_at), first = next[0], back1 = due.find((r) => !r.booked && r.kind !== "call"), times = open && !(first && next.length > 2) ? await offers(db) : null;
   const fresh = done.filter((t) => daysBetween(t.day, today()) <= 14), kinds = [...new Set(fresh.map((t) => careFor(t.item)).filter((x) => x !== null))], card = club?.cards[0];
   const hidden = <input type="hidden" name="token" value={token ?? ""} />, phones = officeIds.map((o) => ({ name: offices[o].name, tel: offices[o].tel, phone: offices[o].phone }));
@@ -109,7 +111,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
                 ))}</ol>
               </details>
             )}
-            {paid.length > 0 && <details><summary><Row name="پرداخت‌ها" /></summary><dl>{paid.map((r) => <Line key={`${r.day}${r.office}`} name={dayDate(r.day)} value={<>{money(r.paid)}{r.credit > 0 && <small>{money(r.credit)} با اعتبار</small>}{r.billed > r.paid + r.credit && <small className="owes">{money(r.billed - r.paid - r.credit)} مانده</small>}</>} />)}</dl></details>}
+            {paid.length > 0 && <details><summary><Row name="پرداخت‌ها" /></summary><dl>{paid.map((r) => <Line key={`${r.day}${r.office}`} name={dayDate(r.day)} value={<>{money(r.paid)}{r.credit > 0 && <small>{money(r.credit)} با اعتبار</small>}{r.billed > r.paid + r.credit && <small className="owes">{money(r.billed - r.paid - r.credit)} مانده</small>}</>} />)}</dl>{slips.length > 0 && <ul className="slips">{slips.map((r) => <li key={r.id}><a href={`/me/receipt/${r.id}`} target="_blank" rel="noopener">رسید {r.no}</a><a href={`/me/receipt/${r.id}?names=1`} target="_blank" rel="noopener">با نام خدمات</a></li>)}</ul>}</details>}
             {club && <details><summary><Row name="دعوت دوستان" /></summary><div className="stack"><p className="soft">{rules.friend.giver ? `اولین ویزیت هر دوست، ${money(rules.friend.giver)} تومان اعتبار برای شما.` : "با این لینک، مطب می‌داند چه کسی معرف بوده است."}</p><Share url={`${ORIGIN}/f/${club.invite}`} words="مطب دکتر مریم حاجی‌بابایی" /></div></details>}
             {club && <details><summary><Row name="کارت هدیه دارم" /></summary><Act action={giftMine} className="set">{hidden}<input name="card" required inputMode="numeric" dir="ltr" placeholder="شماره‌ی کارت" aria-label="شماره‌ی کارت هدیه" autoComplete="off" /><button className="btn" type="submit">اضافه شود</button></Act></details>}
             {full && (

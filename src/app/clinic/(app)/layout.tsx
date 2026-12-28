@@ -14,6 +14,7 @@ import { GuideButton, GuideRoot } from "../ui/guide";
 import { Jump } from "../ui/jump";
 import { Live } from "../ui/live";
 import { Nav } from "../ui/nav";
+import { PayHost } from "../ui/pay";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await need();
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <GuideRoot guides={guides} first={first} state={demo() ? {} : shown} remember={!demo()} welcome={!demo()} asks={Boolean(up.next)} name={s.name} role={s.role}>
       <Suspense><Live /></Suspense>
+      <PayHost />
       {demo() && (
         <form className="demo" action={pretend}>
           <p>نسخه‌ی نمایشی. بیماران، قیمت‌ها و مبلغ‌ها ساختگی‌اند و هر روز از نو شروع می‌شود. اطلاعات بیمار واقعی وارد نکنید.</p>
