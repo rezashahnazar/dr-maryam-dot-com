@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { hasDb, pool } from "@/lib/db";
 import { followupAnswered, followupHolder } from "@/lib/followups";
 import { clinicalOn } from "@/lib/mode";
-import { flush, tellDoctor } from "@/lib/mail";
+import { deliver } from "@/lib/notify";
 import { mine } from "@/app/me/session";
 import { checkIn, intakeQuestions, saveIntake } from "@/lib/passes";
 import { Refused } from "@/lib/refused";
@@ -25,8 +25,9 @@ export async function tell(_: Told, f: FormData): Promise<Told> {
     if (!(await allow(pool(), `tell:${visitorKey(await headers())}`, 12, 60))) return marked.length ? { how: "warning", urgent: true } : { error: "پیام‌های زیادی فرستاده شد. با مطب تماس بگیرید." };
     const told = await checkIn(pool(), who.id, text("feeling"), marked, text("body"));
     if (letter) await followupAnswered(pool(), letter);
-    if (told.how === "warning") after(async () => { await tellDoctor(pool()); await flush(pool()); });
-    return { ...told, saved: true };
+    // Whoever has to know was written down together with the report.
+    if (told.how !== "fine") after(() => deliver(pool()));
+    return { how: told.how, urgent: told.urgent, saved: true };
   } catch (e) {
     console.error("Check-in failed", e instanceof Error ? e.message : e);
     return marked.length ? { how: "warning", urgent: true } : { error: "فرستاده نشد. با مطب تماس بگیرید." };

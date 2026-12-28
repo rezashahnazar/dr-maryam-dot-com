@@ -8,6 +8,7 @@ import { request } from "node:https";
 import { isIP } from "node:net";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { clinicalOn } from "./mode";
+import { notify } from "./notify";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { wrongWith } from "./schema-check";
@@ -209,6 +210,7 @@ async function putAsk(db: Db, a: Agent, t: Tool, input: unknown) {
   if (same && JSON.stringify(same.lines) !== JSON.stringify(lines)) { await db.query("update clinic.agent_asks set state = 'ended', closed_at = now() where id = $1", [same.id]); same = undefined; }
   if (!same && (await one<{ n: number }>(db, "select count(*)::int as n from clinic.agent_asks where agent_id = $1 and state = 'waiting'", [a.id]))!.n >= 30) throw new Refused("Thirty requests are already waiting for a person. Ask them to look first.");
   const id = same?.id ?? (await one<{ id: string }>(db, "insert into clinic.agent_asks (agent_id, staff_id, tool, input, lines) values ($1, $2, $3, $4, $5) returning id", [a.id, a.s.id, t.name, JSON.stringify(input), JSON.stringify(lines)]))!.id;
+  if (!same) await notify(db, "agent.ask", { staff: a.s.id, about: `ask:${id}`, facts: { what: t.title } });
   return { status: "waiting_for_approval", request_id: id, not_done_yet: true, what_to_say: `«${t.title}» منتظر تأیید ${a.s.name} در برنامه‌ی مطب است.`, approve_at: `${ORIGIN}/clinic/settings?view=agents`, then: "Tell the person you work for that it waits for their yes in the clinic app. Use check_request later to see whether it was done." };
 }
 export type Ask = { id: string; tool: string; lines: [string, string][]; at: Date; agent: string };

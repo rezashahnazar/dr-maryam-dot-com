@@ -104,8 +104,11 @@ describe("the club", () => {
     const m = (await memberOf(db, p))!;
     await join(db, desk, b, { news: false, friend: m.invite }); expect(await ready(b)).toBe(100_000);
     await done(b); await done(b); expect(await ready(p)).toBe(450_000);
+    // A letter is written only where letters can go. Before, one was kept for a mail service that was not there.
+    Object.assign(process.env, { RESEND_API_KEY: "k", MAIL_FROM: "clinic@example.com" });
     const day = "2026-10-15"; expect(await morning(db, day)).toMatchObject({ birthdays: 1 }); expect(await morning(db, day)).toMatchObject({ birthdays: 0 });
     expect((await many<{ subject: string }>(db, "select subject from clinic.outbox where kind = 'club'")).map((x) => x.subject)).toEqual(["تولدتان مبارک"]);
+    delete process.env.RESEND_API_KEY; delete process.env.MAIL_FROM;
   });
 
   it("a friend's invitation travels with the booking", async () => {

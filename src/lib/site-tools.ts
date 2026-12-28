@@ -58,7 +58,7 @@ export async function useSiteTool(db: Db, name: string, input: unknown, visitor:
     if (!read.ok) return { ok: false, why: { office: "The office is not right.", day: "That day is not on offer. See open_times.", clock: "That time is not on offer. See open_times.", name: "Give the full name, first and last.", mobile: "The mobile is not right; it looks like 09121234567.", email: "The email is not right." }[read.why] };
     const made = await createRequest(db, read.value, "web");
     if (!made.ok) return { ok: false, why: made.why === "taken" ? "Someone has just taken that time. See open_times." : "This number already has three open requests. Phone the office." };
-    if (!made.repeat) later(() => tellOffice(db, read.value.office, read.value.day, read.value.lang));
+    if (!made.repeat) later(() => tellOffice(db, read.value.office, read.value.day, read.value.lang, made.id));
     const o = offices[read.value.office as OfficeId];
     return { ok: true, value: { status: "requested_not_confirmed", code: made.code, day: read.value.day, day_fa: longDay(read.value.day), time: read.value.clock ?? null, office: o.name, next: `The office will phone ${read.value.mobile} to confirm. Office phone: ${o.tel}.` } };
   } catch (e) {

@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { pool } from "@/lib/db";
 import { apply, type Row } from "@/lib/hub";
-import { flush } from "@/lib/mail";
+import { deliver } from "@/lib/notify";
 import { dropRemoved } from "@/lib/photos";
 import { forHub } from "../caller";
 
@@ -13,6 +13,7 @@ export const POST = (req: Request) => forHub(req, async (hub) => {
   const out = await apply(pool(), b.rows, { from: hub.id, unseen: b.seen, veiled: false, skew: 0 });
   if (out.touched.some((t) => PUBLIC.includes(t))) revalidatePath("/", "layout");
   if (out.touched.includes("photos")) await dropRemoved(pool());
-  if (out.visits.length) after(() => flush(pool()).then(() => {}, () => {}));
+  // Hours of work may arrive at once. Each patient hears only how things stand now, and nothing that has passed.
+  if (out.done) after(() => deliver(pool()).then(() => {}, () => {}));
   return Response.json(out);
 });

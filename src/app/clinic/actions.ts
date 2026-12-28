@@ -29,7 +29,8 @@ import { saveReviews } from "@/lib/reviews";
 import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
-import { alertsTo, flush, flushAll, mailOn, sendNow } from "@/lib/mail";
+import { mailOn, sendNow } from "@/lib/mail";
+import { deliver, deliverAll, notify } from "@/lib/notify";
 import { withdraw } from "@/lib/gallery";
 import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
@@ -69,7 +70,7 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
       const out = await once(pool(), s.id, f.get("once"), () => work(s, f));
       revalidatePath("/clinic", "layout");
       // Letters this change made go out after the answer, so nobody waits for them.
-      if (mailOn()) after(() => flushAll(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
+      after(() => deliverAll(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
       return out;
     } catch (e) {
       if (e instanceof Refused) return { error: e.message, n: ++turn };
@@ -349,11 +350,11 @@ export const alertsSave = act(async (s, f) => {
   const next = Object.fromEntries(f.getAll("person").filter((x): x is string => typeof x === "string").map((id) => [id, f.getAll(`to.${id}`).filter((x): x is string => typeof x === "string")]));
   await setAlerts(pool(), s, next);
   if (text(f, "test") && mailOn()) {
-    const to = new Set((await Promise.all((["doctor", ...officeIds] as const).map((k) => alertsTo(pool(), k)))).flat());
-    if (!to.size) throw new Refused("ذخیره شد، ولی کسی انتخاب نشده که ایمیل آزمایشی بگیرد.");
-    for (const t of to) await pool().query("insert into clinic.outbox (kind, email, subject, body) values ('office', $1, 'ایمیل آزمایشی برنامه‌ی مطب', 'اگر این را می‌خوانید، خبرهای مطب به این نشانی می‌رسد.')", [t]);
-    const r = await flush(pool());
-    if (r.failed) throw new Refused("ذخیره شد، ولی ایمیل آزمایشی فرستاده نشد. دلیلش پایین همین صفحه هست.");
+    const to = Object.entries(next).filter(([, k]) => k.length).map(([id]) => id);
+    let went = 0;
+    for (const id of to) went += (await notify(pool(), "test", { staff: id, only: ["email"] })).went;
+    if (!went) throw new Refused("ذخیره شد، ولی کسی انتخاب نشده که ایمیل آزمایشی بگیرد.");
+    if ((await deliver(pool())).failed) throw new Refused("ذخیره شد، ولی ایمیل آزمایشی فرستاده نشد. دلیلش پایین همین صفحه هست.");
     return said("ذخیره شد و ایمیل آزمایشی فرستاده شد.");
   }
   return said("ذخیره شد.");

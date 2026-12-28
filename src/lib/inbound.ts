@@ -9,9 +9,10 @@ import { may, sortMessage } from "./ai";
 import { many, one, type Db, type Q } from "./db";
 import { faDigits } from "./days";
 import { askGuide, guideOn, roomToday } from "./guide";
-import { flush, mailOn, tellDoctor } from "./mail";
+import { mailOn, tellDoctor, tellMessage } from "./mail";
 import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, type Hook } from "./mailbox";
 import { clinicalOn, demo } from "./mode";
+import { deliver, mailEvent } from "./notify";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
@@ -116,9 +117,13 @@ export async function receive(db: Db, c: Direct, m: Incoming) {
     // One fixed answer an hour is enough for one person. What someone from the office wrote does not count as one.
     const told = await one(db, "select 1 from clinic.messages where channel = $1 and thread = $2 and reply is null and delivered_at > now() - interval '1 hour' limit 1", [c, m.thread]);
     if (warned && !told && !m.quiet && !(await sendTo(db, c, m.thread, warned, true))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
-    await tellDoctor(db);
-    await flush(db);
-  } else if (!(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
+    await tellDoctor(db, { about: `message:${row.id}`, href: "/clinic/messages" });
+  } else if (!(await guided(db, c, m, row.id))) {
+    await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
+    // After sorting, because that may hand it up to the doctor.
+    await tellMessage(db, row.id);
+  }
+  await deliver(db);
   return true;
 }
 /** Answers one person at most this often in a day. After that, someone from the office does. */
@@ -203,6 +208,7 @@ const mailHook = async (q: Q) => (await one<{ value: Hook }>(q, "select value fr
 export const isMailbox = async (q: Q, raw: string, h: Pick<Headers, "get">) => connected("email") && isResend((await mailHook(q))?.secret ?? "", raw, h);
 export async function fromResend(db: Db, e: { type?: string; data?: { email_id?: string } }) {
   if (e.type === "email.received" && e.data?.email_id) await takeLetter(db, e.data.email_id);
+  else await mailEvent(db, e);
 }
 /** Once a day, letters that Resend could not hand over are looked for. */
 export async function sweepLetters(db: Db) {

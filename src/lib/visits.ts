@@ -195,8 +195,8 @@ export async function giveUp(db: Db, id: string, now = new Date()) {
     if (!v || !["new", "confirmed"].includes(v.status) || v.day < today(now)) return false;
     await c.query("update clinic.visits set status = 'cancelled', updated_at = now() where id = $1", [id]);
     await c.query("insert into clinic.visit_events (visit_id, status) values ($1, 'cancelled')", [id]);
-    await letters(c, id);
-    await tellCancelled(c, v.office, v.day, v.clock);
+    await letters(c, id, now, true);
+    await tellCancelled(c, v.office, v.day, v.clock, id);
     await timeFreed(c, v, now);
     return true;
   });

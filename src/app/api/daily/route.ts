@@ -6,7 +6,8 @@ import { sendFollowups } from "@/lib/followups";
 import { renewInstagram, sweepLetters } from "@/lib/inbound";
 import { campaignsMorning } from "@/lib/campaigns";
 import { morning } from "@/lib/club";
-import { digest, flush, flushAll } from "@/lib/mail";
+import { digest } from "@/lib/mail";
+import { deliver, deliverAll, forgetNotices } from "@/lib/notify";
 import { forgetOnce } from "@/lib/once";
 import { askReviews } from "@/lib/reviews";
 
@@ -29,11 +30,12 @@ export async function GET(req: Request) {
   await morning(db);
   await campaignsMorning(db);
   await digest(db);
-  const out = await flush(db);
-  after(() => flushAll(db));
+  const out = await deliver(db);
+  after(() => deliverAll(db));
   await db.query("delete from clinic.attempts where at < now() - interval '1 day'");
   await db.query("delete from clinic.challenges where until < now()");
   await db.query("delete from clinic.outbox where created_at < now() - interval '120 days' and status <> 'waiting'");
+  await forgetNotices(db);
   await forgetOnce(db);
   // Reading records ahead takes longer than the answer has to.
   after(() => readAhead(db).then(() => {}, (e: Error) => console.error("Records were not read ahead", e.message)));

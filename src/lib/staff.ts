@@ -39,6 +39,7 @@ export const checkPassword = (password: string) => {
 /** Everything that lets this person in from somewhere else. */
 export async function shutOut(q: Q, id: string) {
   for (const t of ["sessions", "passkeys", "devices", "codes", "agent_codes"]) await q.query(`delete from clinic.${t} where staff_id = $1`, [id]);
+  await q.query("update clinic.pushes set ended_at = now(), why = 'off' where staff_id = $1 and ended_at is null", [id]);
   await q.query("update clinic.agents set ended_at = now(), access_hash = null, refresh_hash = null where staff_id = $1 and ended_at is null", [id]);
 }
 

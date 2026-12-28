@@ -8,14 +8,15 @@ import { mayWorkAt } from "./access";
 import { today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { normalMobile, readEmail, tidyName, validName } from "./input";
-import { letters, mailOn, moment, soonerLetter, tellOffice } from "./mail";
+import { letters, mailOn, moment, soonerLetter, tellOffice, tellTaken } from "./mail";
+import { settle } from "./notify";
 import { Refused } from "./refused";
 import { bookingRules, isFree } from "./schedule";
 import type { Staff } from "./staff";
 import { createRequest, type Status } from "./visits";
 
-export type Wait = { id: string; office: OfficeId; name: string; mobile: string; email: string | null; patient_id: string | null; created_at: Date; day: string | null; clock: string | null; /** Of the visit they already have. */ lang: Lang | null };
-const cols = "w.id, w.office, w.name, w.mobile, w.email, w.patient_id, w.created_at, v.day, v.clock, v.lang";
+export type Wait = { id: string; office: OfficeId; name: string; mobile: string; email: string | null; patient_id: string | null; visit_id: string | null; created_at: Date; day: string | null; clock: string | null; /** Of the visit they already have. */ lang: Lang | null };
+const cols = "w.id, w.office, w.name, w.mobile, w.email, w.patient_id, w.visit_id, w.created_at, v.day, v.clock, v.lang";
 // Someone whose own visit has come, or was cancelled, is no longer waiting.
 const live = "w.status = 'open' and (w.visit_id is null or (v.status in ('new', 'confirmed') and v.day >= $1))";
 export const waitlist = (q: Q, s: Staff, now = today()) => many<Wait>(q, `select ${cols} from clinic.waitlist w left join clinic.visits v on v.id = w.visit_id where ${live} and w.office = any($2) order by w.created_at limit 200`, [now, s.offices]);
@@ -42,11 +43,11 @@ export async function timeFreed(q: Q, f: { office: OfficeId; day: string; clock:
   const who = (await many<Wait>(q, `select ${cols} from clinic.waitlist w left join clinic.visits v on v.id = w.visit_id where ${live} and w.office = $2 and (v.day is null or v.day > $3 or (v.day = $3 and v.clock > $4)) order by w.created_at limit ${AT_ONCE}`, [today(now), f.office, f.day, f.clock]));
   if (!who.length || !(await isFree(q, f.office, f.day, f.clock, now))) return;
   const { id } = (await one<{ id: string }>(q, "insert into clinic.freed (office, day, clock) values ($1, $2, $3) returning id", [f.office, f.day, f.clock]))!;
-  if (mailOn()) for (const w of who) if (w.email) await soonerLetter(q, { email: w.email, name: w.name, lang: w.lang, has: Boolean(w.day) }, { office: f.office, day: f.day, clock: f.clock }, `/sooner/${w.id}?time=${id}`);
+  for (const w of who) await soonerLetter(q, { email: w.email, name: w.name, lang: w.lang, has: Boolean(w.day), patient: w.patient_id, visit: w.visit_id }, { office: f.office, day: f.day, clock: f.clock }, `/sooner/${w.id}?time=${id}`);
 }
 /** Times that opened and are still free, with how many people are waiting to hear by phone. */
 export async function freedTimes(q: Q, mine: readonly OfficeId[], now = new Date()) {
-  const rows = await many<Freed & { phone: number; first: string | null }>(q, `select f.id, f.office, f.day, f.clock, count(w.id)::int as phone, min(w.name) as first from clinic.freed f join clinic.waitlist w on w.office = f.office and w.status = 'open' and (w.email is null or not $3) left join clinic.visits v on v.id = w.visit_id
+  const rows = await many<Freed & { phone: number; first: string | null }>(q, `select f.id, f.office, f.day, f.clock, count(w.id)::int as phone, min(w.name) as first from clinic.freed f join clinic.waitlist w on w.office = f.office and w.status = 'open' and not exists (select 1 from clinic.notices t join clinic.notice_sends x on x.notice_id = t.id where t.about = 'freed:' || f.id and t.key like '%/sooner/' || w.id || '?%' and x.medium <> 'app' and x.state not in ('skipped', 'dropped', 'failed')) and (w.email is null or not $3) left join clinic.visits v on v.id = w.visit_id
     where f.taken_at is null and f.day >= $1 and f.office = any($2) and (w.visit_id is null or (v.status in ('new', 'confirmed') and v.day >= f.day)) group by f.id order by f.day, f.clock limit 6`, [today(now), mine, mailOn()]);
   const out: typeof rows = [];
   for (const r of rows) if (moment(r.day, r.clock) > now && (await isFree(q, r.office, r.day, r.clock, now))) out.push(r);
@@ -78,9 +79,11 @@ export async function take(db: Db, waitId: string, time: string, now = new Date(
     // A visit already confirmed stays confirmed: the office gave this time to whoever takes it first.
     await c.query("update clinic.visits set day = $2, clock = $3, updated_at = now() where id = $1", [v.id, f.day, f.clock]);
     await c.query("insert into clinic.visit_events (visit_id, status, clock) values ($1, $2, $3)", [v.id, v.status, f.clock]);
-    await letters(c, v.id, now);
+    await letters(c, v.id, now, true);
     await timeFreed(c, { office: f.office, day: v.day, clock: v.clock }, now);
-    await tellOffice(c, f.office, f.day);
+    await settle(c, `visit:${v.id}`, "moved", ["visit.asked"]);
+    // One that was settled has only moved. One that waited for a call still does.
+    if (v.status === "confirmed") await tellTaken(c, f.office, f.day, f.clock, v.id); else await tellOffice(c, f.office, f.day, "fa", v.id);
     return { visit: v.id };
   }).catch((e: { constraint?: string }) => { if (e.constraint === "visits_one_open") return null; throw e; });
   if (!got) return null;
@@ -91,6 +94,6 @@ export async function take(db: Db, waitId: string, time: string, now = new Date(
     await db.query("update clinic.freed set taken_by = null, taken_at = null where id = $1", [time]);
     return null;
   }
-  await tellOffice(db, got.f.office, got.f.day);
+  await tellOffice(db, got.f.office, got.f.day, "fa", made.id);
   return made.id;
 }

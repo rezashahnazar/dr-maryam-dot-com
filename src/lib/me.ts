@@ -8,7 +8,7 @@ import type { OfficeId } from "@/content/practice";
 import { cardBy } from "./club";
 import { latinDigits, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
-import { sendNow } from "./mail";
+import { sendNow, tellMessage } from "./mail";
 import { doctor } from "@/content/practice";
 import { Refused } from "./refused";
 import { allow, secret, sha } from "./staff";
@@ -92,5 +92,6 @@ export const receiptsOf = (q: Q, patient: string) => many<Receipt>(q, `select da
 /** They want their record gone, or put right. Someone at the clinic answers; a medical record is not erased by a button. */
 export async function askErase(db: Db, m: Mine) {
   if (await one(db, "select 1 from clinic.messages where patient_id = $1 and channel = 'page' and status = 'open' and body like 'درخواست حذف%'", [m.id])) return;
-  await db.query("insert into clinic.messages (office, channel, who, body, need, patient_id) values ($1, 'page', $2, 'درخواست حذف اطلاعات از صفحه‌ی خودش. با او تماس بگیرید و نتیجه را بگویید.', 'doctor', $3)", [m.office, m.name, m.id]);
+  const row = await one<{ id: string }>(db, "insert into clinic.messages (office, channel, who, body, need, patient_id) values ($1, 'page', $2, 'درخواست حذف اطلاعات از صفحه‌ی خودش. با او تماس بگیرید و نتیجه را بگویید.', 'doctor', $3) returning id", [m.office, m.name, m.id]);
+  await tellMessage(db, row!.id);
 }

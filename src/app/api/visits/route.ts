@@ -3,7 +3,8 @@ import { at, isLang } from "@/content/lang";
 import { pool } from "@/lib/db";
 import { allow, visitorKey } from "@/lib/staff";
 import { readRequest } from "@/lib/input";
-import { flush, tellOffice } from "@/lib/mail";
+import { tellOffice } from "@/lib/mail";
+import { deliver } from "@/lib/notify";
 import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
 import { wait } from "@/lib/sooner";
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
     const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend });
     if (!made.ok) return reply(409, { why: made.why });
     if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id });
-    if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day, read.value.lang); await flush(p); });
+    if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day, read.value.lang, made.id); await deliver(p); });
     return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}) });
   } catch (e) {
     console.error("Booking failed", e instanceof Error ? e.message : e);

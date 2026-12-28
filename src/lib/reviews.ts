@@ -35,8 +35,7 @@ export async function askReviews(db: Db, day = today()) {
   let n = 0;
   for (const p of due) await transaction(db, async (c) => {
     if (!(await one(c, "update clinic.patients set review_asked_at = now() where id = $1 and (review_asked_at is null or review_asked_at < now() - interval '1 year') returning id", [p.id]))) return;
-    await reviewLetter(c, p, officeIn(p.lang, p.office).phone, r[p.office]!);
-    n++;
+    if (await reviewLetter(c, p, officeIn(p.lang, p.office).phone, r[p.office]!)) n++;
   });
   return n;
 }
