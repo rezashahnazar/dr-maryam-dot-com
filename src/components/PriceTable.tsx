@@ -20,7 +20,7 @@ export function PriceTable({ items, prices, label }: { items: readonly PriceItem
             </th>
             {officeIds.map((id, i) => {
               const n = prices.figures[item.id]![i];
-              return <td key={id} className="n">{n == null ? <span aria-label="ندارد">—</span> : toman(n)}</td>;
+              return <td key={id} className="n">{n == null ? <span aria-label="ندارد">ندارد</span> : toman(n)}</td>;
             })}
           </tr>
         ))}

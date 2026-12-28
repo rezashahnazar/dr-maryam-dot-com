@@ -60,7 +60,7 @@ export default async function TreatmentPage({ params }: Props) {
             <section className="warn" aria-label="هشدار">
               {t.scene === "filler" && <p><strong>{fillerWarning}</strong></p>}
               <p>{care[t.care].urgent}</p>
-              <p>روش درمان و نتیجه در هر فرد فرق می‌کند و بعد از معاینه تعیین می‌شود.</p>
+              <p>روش درمان بعد از معاینه تعیین می‌شود و نتیجه در هر فرد فرق می‌کند.</p>
             </section>
             {prices && rows.length > 0 && (
               <section>

@@ -100,7 +100,7 @@ export async function readAsk(q: Q, p: Record<string, string | undefined>, read 
   const client = p.client_id ? await clientOf(q, p.client_id, read) : null;
   if (!client) return { error: "این برنامه شناخته نشد." };
   const redirect = p.redirect_uri ?? (client.redirects.length === 1 ? client.redirects[0]! : "");
-  if (!matchRedirect(client.redirects, redirect)) return { error: "نشانی برگشت این برنامه با چیزی که معرفی کرده یکی نیست." };
+  if (!matchRedirect(client.redirects, redirect)) return { error: "نشانی این برنامه تأیید نشد." };
   const state = p.state?.slice(0, 1000) ?? null, no = (error: string): Bad => ({ error, back: backTo(redirect, { error, state }) });
   if (p.response_type !== "code") return no("unsupported_response_type");
   if (p.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(p.code_challenge ?? "")) return no("invalid_request");
@@ -206,6 +206,7 @@ export const runTool = (db: Db, s: Staff, t: Tool, input: unknown) => t.run({ db
 async function putAsk(db: Db, a: Agent, t: Tool, input: unknown) {
   const lines = (await t.say?.({ db, s: a.s }, input as never)) ?? [];
   const same = await one<{ id: string }>(db, "select id from clinic.agent_asks where agent_id = $1 and tool = $2 and input = $3::jsonb and state = 'waiting' and at > now() - make_interval(hours => $4)", [a.id, t.name, JSON.stringify(input), ASK_HOURS]);
+  if (same) await db.query("update clinic.agent_asks set lines = $2 where id = $1", [same.id, JSON.stringify(lines)]);
   if (!same && (await one<{ n: number }>(db, "select count(*)::int as n from clinic.agent_asks where agent_id = $1 and state = 'waiting'", [a.id]))!.n >= 30) throw new Refused("Thirty requests are already waiting for a person. Ask them to look first.");
   const id = same?.id ?? (await one<{ id: string }>(db, "insert into clinic.agent_asks (agent_id, staff_id, tool, input, lines) values ($1, $2, $3, $4, $5) returning id", [a.id, a.s.id, t.name, JSON.stringify(input), JSON.stringify(lines)]))!.id;
   return { status: "waiting_for_approval", request_id: id, not_done_yet: true, what_to_say: `«${t.title}» منتظر تأیید ${a.s.name} در برنامه‌ی مطب است.`, approve_at: `${ORIGIN}/clinic/settings?view=agents`, then: "Tell the person you work for that it waits for their yes in the clinic app. Use check_request later to see whether it was done." };
@@ -219,12 +220,13 @@ async function askState(q: Q, a: Agent, id: string): Promise<Done> {
 }
 /** A person's yes or no. The yes runs it as that person, exactly as it was shown to them. */
 export async function answerAsk(db: Db, s: Staff, id: string, yes: boolean): Promise<{ title: string; refresh: boolean }> {
-  const r = isId(id) ? await one<{ tool: string; input: unknown; agent: string }>(db, "update clinic.agent_asks k set state = $3, closed_at = now() from clinic.agents a where k.id = $1 and k.staff_id = $2 and k.state = 'waiting' and k.at > now() - make_interval(hours => $4) and a.id = k.agent_id returning k.tool, k.input, a.name as agent", [id, s.id, yes ? "done" : "refused", ASK_HOURS]) : undefined;
+  const r = isId(id) ? await one<{ tool: string; input: unknown; lines: unknown; agent: string }>(db, "update clinic.agent_asks k set state = $3, closed_at = now() from clinic.agents a where k.id = $1 and k.staff_id = $2 and k.state = 'waiting' and k.at > now() - make_interval(hours => $4) and a.id = k.agent_id returning k.tool, k.input, k.lines, a.name as agent", [id, s.id, yes ? "done" : "refused", ASK_HOURS]) : undefined;
   if (!r) throw new Refused("این درخواست دیگر منتظر نیست.");
   const t = toolOf(r.tool);
   if (!t) throw new Refused("این کار دیگر در برنامه نیست.");
   if (!yes) return { title: t.title, refresh: false };
   try {
+    if (JSON.stringify((await t.say?.({ db, s }, r.input as never)) ?? []) !== JSON.stringify(r.lines)) throw new Refused("از وقتی این را دیدید عوض شده است. دستیار باید دوباره بخواهد.");
     const out = (await through.run({ agent: r.agent }, async () => { const x = await runTool(db, s, t, r.input); await did(db, s, t, r.input); return x; })) as { refresh?: boolean } | undefined;
     const { refresh = false, ...rest } = out ?? {};
     await db.query("update clinic.agent_asks set answer = $2 where id = $1", [id, JSON.stringify(rest)]);

@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function Authorize({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const p = Object.fromEntries(Object.entries(await searchParams).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))) as Record<string, string>, { again, ...ask } = p, query = new URLSearchParams(ask).toString();
   const frame = (x: React.ReactNode) => <div className="cl">{x}</div>;
-  if (!hasDb() || isHub()) return frame(<Door title="این‌جا وصل نمی‌شود"><p>از سایت مطب وصل کنید.</p></Door>);
+  if (!hasDb() || isHub()) return frame(<Door title="از اینجا وصل نمی‌شود"><p>از سایت مطب وصل کنید.</p></Door>);
   const s = await me();
   if (!s) { if (!again) return frame(<Door title="یک لحظه"><Again href={`/oauth/authorize?${query}&again=1`} /><a className="btn" href={`/oauth/authorize?${query}&again=1`}>ادامه</a></Door>); redirect(`/oauth/signin?to=${encodeURIComponent(query)}`); }
   const a = await readAsk(pool(), ask);

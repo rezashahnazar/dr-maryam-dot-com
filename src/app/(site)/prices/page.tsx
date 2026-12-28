@@ -32,7 +32,7 @@ export default async function PricesPage() {
       <main className="page">
         <h1>قیمت‌ها</h1>
         <p className="lead">
-          قیمت‌ها به تومان و به تاریخ <time dateTime={prices.asOf}>{faDate(prices.asOf)}</time> است. روش درمان و نتیجه در هر فرد فرق می‌کند و بعد از معاینه تعیین می‌شود.
+          قیمت‌ها به تومان و به تاریخ <time dateTime={prices.asOf}>{faDate(prices.asOf)}</time> است. روش درمان بعد از معاینه تعیین می‌شود و نتیجه در هر فرد فرق می‌کند.
         </p>
         <nav className="jump" aria-label="دسته‌ها">
           {groups.map((g) => <a key={g.id} href={`#${g.id}`}>{g.name}</a>)}

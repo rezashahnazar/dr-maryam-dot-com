@@ -45,7 +45,7 @@ export function Hero() {
                 {office ? (
                   <a href={`/book?office=${office}`} data-book={office}>{label}<b>{offices[office].name}</b></a>
                 ) : (
-                  <span>{label}<b aria-label="مطب ندارد">—</b></span>
+                  <span>{label}<b aria-label="مطب ندارد">تعطیل</b></span>
                 )}
               </li>
             );

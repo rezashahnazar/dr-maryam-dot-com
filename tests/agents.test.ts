@@ -85,7 +85,7 @@ describe("agents", () => {
   it("books, looks and pays through the same rules as the buttons", async () => {
     const { a } = await connect(desk), day = nextOpen("karaj", addDays(today(), 1));
     expect(await why(useTool(db, a, "book_visit", { name: "کس تازه" }))).toContain("required");
-    expect(await why(useTool(db, a, "book_visit", { patient_id: sara, office: "tehran", day, time: "16:00" }))).toContain("با شما نیست");
+    expect(await why(useTool(db, a, "book_visit", { patient_id: sara, office: "tehran", day, time: "16:00" }))).toContain("دسترسی ندارید");
     expect(await why(useTool(db, a, "book_visit", { patient_id: sara, office: "karaj", day, time: "25:00" }))).toContain("24-hour");
     const made = await value(useTool(db, a, "book_visit", { patient_id: sara, office: "karaj", day, time: "۱۶:۳۰" })); expect(made.booked).toMatchObject({ day, time: "16:30", status: "confirmed", name: "سارا رستگار" });
     expect(await why(useTool(db, a, "book_visit", { patient_id: sara, office: "karaj", day, time: "17:00" }))).toContain("نوبت باز");

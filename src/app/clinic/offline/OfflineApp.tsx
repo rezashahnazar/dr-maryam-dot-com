@@ -69,8 +69,8 @@ export function OfflineApp() {
       const fresh = await fetch("/clinic/offline/data");
       if (fresh.ok) { const s = (await fresh.json()) as Snapshot, next = { ...kept, copy: await seal(kept.pair, s), at: Date.now() }; await device.set(next); setKept(next); setCopy(s); }
       await read(key);
-      setNote(results.some((r) => !r.ok) ? "بعضی موردها ثبت نشد. دلیلش کنار هر کدام هست." : "همه چیز ارسال شد.");
-    } catch { setNote("ارسال نشد. موردها روی همین دستگاه مانده‌اند."); } finally { setBusy(false); }
+      setNote(results.some((r) => !r.ok) ? "بعضی موارد ثبت نشد. دلیل، کنار هر کدام نوشته شده است." : "همه چیز ارسال شد.");
+    } catch { setNote("ارسال نشد. همه چیز روی همین دستگاه مانده است. دوباره امتحان کنید."); } finally { setBusy(false); }
   }, [kept, key, read]);
 
   /* the list as it stands after this device's own entries */
@@ -86,7 +86,7 @@ export function OfflineApp() {
   }, [copy, entries]);
 
   if (kept === undefined) return null;
-  if (!kept) return <Frame online={online}><h1>این دستگاه آماده‌ی کار بدون اینترنت نیست</h1><p>وقتی اینترنت وصل است، در تنظیمات، بخش «این دستگاه» را روشن کنید.</p><a className="btn" href="/clinic/settings?view=device">تنظیمات</a></Frame>;
+  if (!kept) return <Frame online={online}><h1>این دستگاه آماده‌ی کار بدون اینترنت نیست</h1><p>وقتی اینترنت وصل است، در «تنظیمات، حساب و دستگاه من» کار بدون اینترنت را روشن کنید.</p><a className="btn" href="/clinic/settings?view=device">تنظیمات</a></Frame>;
   if (!key) return (
     <Frame online={online}>
       <h1>{kept.name}</h1><p>برای کار بدون اینترنت، رمز این دستگاه را وارد کنید.</p>
@@ -123,7 +123,7 @@ function OffRow({ v, many, notes, add }: { v: SavedVisit & { mine?: boolean }; m
   const submit = (work: (f: FormData) => Op | null) => async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = e.currentTarget, op = work(new FormData(f)); if (op) { await add(op); f.reset(); } };
   return (
     <li className={`visit ${v.status}`}>
-      <bdi dir="ltr" className="clock">{v.clock ? faDigits(v.clock) : "—"}</bdi>
+      <bdi dir="ltr" className="clock">{v.clock ? faDigits(v.clock) : ""}</bdi>
       <div className="who"><b>{v.name}</b><small><span className="state">{word[v.status]}{v.mine && "، روی همین دستگاه"}</span><a href={`tel:${v.mobile}`}><bdi dir="ltr">{faDigits(v.mobile)}</bdi></a>{many && <span>{offices[v.office].name}</span>}</small>
         {v.status === "arrived" && (
           <details className="more wide"><summary>پرداخت{notes && " و یادداشت"}</summary>

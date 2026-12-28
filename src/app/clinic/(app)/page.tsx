@@ -39,12 +39,12 @@ function Tiles({ b, list }: { b: Board; list: Visit[] }) {
   const Tile = ({ href, name, children, hot, note }: { href: string; name: string; children: React.ReactNode; hot?: boolean; note?: string }) => <a href={href} title={note}><small>{name}</small><b className={hot ? "hot" : ""}>{children}</b></a>;
   return (
     <nav className="strip" data-guide="today-tiles" aria-label="امروز در یک نگاه">
-      <Tile href={next ? `#v-${next.id}` : "/clinic/calendar"} name="نفر بعدی" note={next?.name}>{next?.clock ? <bdi dir="ltr">{faDigits(next.clock)}</bdi> : "—"}</Tile>
+      <Tile href={next ? `#v-${next.id}` : "/clinic/calendar"} name="نفر بعدی" note={next?.name}>{next?.clock ? <bdi dir="ltr">{faDigits(next.clock)}</bdi> : "ندارد"}</Tile>
       <Tile href="/clinic/calendar" name="انجام‌شده">{faDigits(done)}<i>از {faDigits(real.length)}</i></Tile>
       <Tile href="/clinic/money" name="دریافتی">{money(b.taken)}</Tile>
       <Tile href="/clinic/calendar" name="منتظر تماس" hot={b.asks > 0}>{faDigits(b.asks)}</Tile>
-      <Tile href="/clinic/messages" name="پیام باز" hot={b.msgs > 0}>{faDigits(b.msgs)}</Tile>
-      <Tile href={b.free ? `/clinic/calendar?day=${b.free.day}` : "/clinic/calendar"} name="پر بودن هفته" note={b.free ? `${dayName(b.free.day)} ${faDigits(b.free.hours)} ساعت خالی است` : undefined}>{b.full === null ? "—" : `${faDigits(b.full)}٪`}</Tile>
+      <Tile href="/clinic/messages" name="پیام بی‌پاسخ" hot={b.msgs > 0}>{faDigits(b.msgs)}</Tile>
+      <Tile href={b.free ? `/clinic/calendar?day=${b.free.day}` : "/clinic/calendar"} name="پر بودن هفته" note={b.free ? `${dayName(b.free.day)} ${faDigits(b.free.hours)} ساعت خالی است` : undefined}>{b.full === null ? "نامشخص" : `${faDigits(b.full)}٪`}</Tile>
     </nav>
   );
 }
@@ -71,13 +71,13 @@ export default async function Today() {
           <Ribbon list={list} now={here ? clockNow() : null} />
           {list.length ? <ul>{list.map((v) => <VisitRow key={v.id} v={v} mine={mine} clash={clash.has(v.id)} record={record} known={known.get(v.id)} />)}</ul> : <Empty>نوبتی ثبت نشده است.</Empty>}
         </Panel>
-        <Panel guide="today-needs" title="نیاز به توجه" className="flush">
+        <Panel guide="today-needs" title="کارهای مانده" className="flush">
           {needs.length ? (
             <ul className="needs">
               {needs.slice(0, SHOWN).map((x) => <li key={x.key} className={x.ai ? `${x.tone} from-ai` : x.tone}><a href={x.href}>{x.ai && <AiMark />}<b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}
             </ul>
           ) : <Empty>چیزی منتظر شما نیست.</Empty>}
-          {needs.length > SHOWN && <details className="more over"><summary>{faDigits(needs.length - SHOWN)} مورد کم‌اهمیت‌تر</summary><ul className="needs">{needs.slice(SHOWN).map((x) => <li key={x.key} className={x.ai ? `${x.tone} from-ai` : x.tone}><a href={x.href}>{x.ai && <AiMark />}<b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}</ul></details>}
+          {needs.length > SHOWN && <details className="more over"><summary>{faDigits(needs.length - SHOWN)} مورد دیگر</summary><ul className="needs">{needs.slice(SHOWN).map((x) => <li key={x.key} className={x.ai ? `${x.tone} from-ai` : x.tone}><a href={x.href}>{x.ai && <AiMark />}<b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}</ul></details>}
         </Panel>
       </div>
     </>

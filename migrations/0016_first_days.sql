@@ -17,4 +17,11 @@ create trigger stamp_new_facts after insert on clinic.settings for each row when
 create trigger stamp_facts after update on clinic.settings for each row when (new.key = 'facts' and new.value is distinct from old.value) execute function clinic.stamp('key');
 
 -- An invitation now lasts a week. The ones already on their way get the same.
-update clinic.invites set until = now() + interval '7 days';
+update clinic.invites set until = now() + interval '7 days' where until > now();
+
+-- A due date set for the 31st goes back to the 31st after a shorter month.
+alter table clinic.obligations add column on_day smallint check (on_day between 1 and 31);
+
+-- A working day that was cleared stays as an empty row, so both copies know.
+alter table clinic.hours drop constraint hours_check;
+alter table clinic.hours add constraint hours_check check (opens <= closes);

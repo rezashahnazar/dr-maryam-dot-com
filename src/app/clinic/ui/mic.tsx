@@ -28,7 +28,7 @@ export function Mic({ onText, sample }: { onText: (text: string) => void; sample
         } catch { setError("صدا فرستاده نشد. می‌توانید بنویسید."); } finally { setBusy(false); }
       };
       rec.current = r; r.start(); setAt(0);
-    } catch { setError("میکروفون باز نشد. اجازه‌ی مرورگر را ببینید."); }
+    } catch { setError("میکروفون باز نشد. در تنظیمات مرورگر، اجازه‌ی میکروفون را به این سایت بدهید."); }
   };
   return (
     <span className="mic">

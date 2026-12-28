@@ -77,8 +77,9 @@ export async function addLink(db: Db, s: Staff, l: { slug: string; title: string
   if (!row) throw new Refused("این نشانی قبلاً ساخته شده است.");
   await log(db, s.id, "link.add", { detail: { slug } });
 }
-export async function setLink(db: Db, id: string, active: boolean) {
-  if (isId(id)) await db.query("update clinic.links set active = $2 where id = $1", [id, active]);
+export async function setLink(db: Db, s: Staff, id: string, active: boolean) {
+  const l = isId(id) && (await one<{ slug: string }>(db, "update clinic.links set active = $2 where id = $1 returning slug", [id, active]));
+  if (l) await log(db, s.id, active ? "link.on" : "link.off", { detail: { slug: l.slug } });
 }
 /** Where a short link leads. Counts the opening, and nothing about who opened it. */
 export async function openLink(q: Q, slug: string) {

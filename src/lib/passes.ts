@@ -66,7 +66,7 @@ export const intakeQuestions = {
   thinner: "داروی رقیق‌کننده‌ی خون یا آسپرین مصرف می‌کنید؟",
   allergy: "به دارو، بی‌حسی یا چیز دیگری حساسیت دارید؟",
   before: "قبلاً فیلر، بوتاکس یا تزریق دیگری داشته‌اید؟",
-  infection: "الان در صورت عفونت یا تبخال فعال دارید؟",
+  infection: "الان روی صورتتان عفونت یا تبخال فعال دارید؟",
   illness: "بیماری یا داروی همیشگی دارید؟",
 } as const;
 export type Intake = { yes: string[]; note: string | null };
@@ -76,6 +76,6 @@ export const wantsIntake = async (q: Q, patient: string) =>
   Boolean(await one(q, "select 1 from clinic.visits where patient_id = $1 and status in ('new', 'confirmed') and day >= (now() at time zone 'Asia/Tehran')::date and not exists (select 1 from clinic.intakes where patient_id = $1 and at > now() - interval '30 days') limit 1", [patient]));
 export async function saveIntake(db: Db, patient: string, answers: Record<string, string>, note: string) {
   const keys = Object.keys(intakeQuestions);
-  if (keys.some((k) => answers[k] !== "yes" && answers[k] !== "no")) throw new Refused("به همه‌ی سؤال‌ها جواب بدهید.");
+  if (keys.some((k) => answers[k] !== "yes" && answers[k] !== "no")) throw new Refused("به همه‌ی پرسش‌ها جواب بدهید.");
   await db.query("insert into clinic.intakes (patient_id, answers) values ($1, $2)", [patient, JSON.stringify({ yes: keys.filter((k) => answers[k] === "yes"), note: note.trim().slice(0, 600) || null } satisfies Intake)]);
 }

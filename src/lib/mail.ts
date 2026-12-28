@@ -39,13 +39,13 @@ export async function letters(q: Q, id: string, now = new Date()) {
     await put("confirm", told?.n ? `زمان نوبت شما تغییر کرد: ${slot(v)}` : `نوبت شما: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما در مطب ${doctor.name} برای ${slot(v)} ثبت شد.\n\n${place(v.office)}\n\n${change(v)}${v.known ? `\n\nنوبت‌ها و برنامه‌ی شما: ${ORIGIN}/me` : ""}`);
     const at = moment(addDays(v.day, -1), REMIND_AT);
     if (at.getTime() - now.getTime() > 2 * 36e5) await put("remind", `یادآوری نوبت: ${slot(v)}`, `سلام ${v.name}،\n\nفردا، ${slot(v)}، در مطب ${doctor.name} منتظر شما هستیم.\n\n${place(v.office)}\n\n${change(v)}`, at);
-  } else if (v.status === "cancelled" && told?.n) await put("cancel", `نوبت شما لغو شد: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot(v)} لغو شد.\nبرای گرفتن وقت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`);
+  } else if (v.status === "cancelled" && told?.n) await put("cancel", `نوبت شما لغو شد: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot(v)} لغو شد.\nبرای گرفتن نوبت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`);
 }
 
 /** Asks how someone is. It names no treatment, and says at once what should not wait for an answer. */
 export async function followupLetter(q: Q, f: { id: string; name: string; email: string }) {
   await q.query("insert into clinic.outbox (kind, email, subject, body) values ('followup', $1, $2, $3)", [f.email, `حالتان چطور است؟ مطب ${doctor.name}`,
-    `سلام ${f.name}،\n\nمی‌خواهیم بدانیم بعد از آخرین مراجعه حالتان چطور است.\n\nاز اینجا بگویید:\n${ORIGIN}/how/${f.id}\n\nاگر یکی از این‌ها را دارید، منتظر جواب نمانید و همین حالا تماس بگیرید: ${Object.values(signs).join("، ")}.\nکرج: ${offices.karaj.phone}\nتهران: ${offices.tehran.phone}\nاورژانس: ۱۱۵`]);
+    `سلام ${f.name}،\n\nمی‌خواهیم بدانیم بعد از آخرین مراجعه حالتان چطور است.\n\nبه ما بگویید:\n${ORIGIN}/how/${f.id}\n\nاگر یکی از این‌ها را دارید، منتظر جواب نمانید و همین حالا تماس بگیرید: ${Object.values(signs).join("، ")}.\nکرج: ${offices.karaj.phone}\nتهران: ${offices.tehran.phone}\nاورژانس: ۱۱۵`]);
 }
 
 export async function reviewLetter(q: Q, p: { name: string; email: string }, phone: string, link: string) {
@@ -73,7 +73,7 @@ export async function digest(q: Q, day = today()) {
   const rows = await many<{ office: OfficeId; today: number; fresh: number; back: number }>(q, `select o.office, (select count(*) from clinic.visits v where v.office = o.office and v.day = $1 and v.status = 'confirmed')::int as today,
       (select count(*) from clinic.visits v where v.office = o.office and v.status = 'new' and v.day >= $1)::int as fresh,
       (select count(*) from clinic.returns r where r.office = o.office and r.status = 'open' and r.due <= $1)::int as back from (values ('karaj'), ('tehran')) o(office)`, [day]);
-  const line = (r: (typeof rows)[number]) => `مطب ${offices[r.office].name}: ${faDigits(r.today)} نوبت امروز، ${faDigits(r.fresh)} درخواست منتظر تماس، ${faDigits(r.back)} نفر که باید برگردند.`;
+  const line = (r: (typeof rows)[number]) => `مطب ${offices[r.office].name}: ${faDigits(r.today)} نوبت امروز، ${faDigits(r.fresh)} درخواست منتظر تماس، ${faDigits(r.back)} نفر که وقت پیگیری‌شان رسیده.`;
   const busy = rows.filter((r) => r.today + r.fresh + r.back > 0);
   // One letter each, with the offices that person hears about.
   for (const p of await many<{ email: string; alerts: Alert[] }>(q, "select email, alerts from clinic.staff where active and password is not null and email_ok is not null and alerts <> '{}' order by created_at")) {
@@ -124,7 +124,7 @@ export async function flush(db: Db, now = new Date()) {
   for (let i = 0; i < 40; i++) {
     const more = await transaction(db, async (c) => {
       // Resend takes letters for up to thirty days ahead. Later ones wait here for the daily run.
-      const l = await one<Letter>(c, "select id, kind, visit_id, email, subject, body, send_at, tries, provider_id from clinic.outbox where status = 'waiting' and send_at < $1::timestamptz + interval '29 days' and (tries = 0 or created_at < now() - make_interval(mins => tries * 5)) order by send_at limit 1 for update skip locked", [now]);
+      const l = await one<Letter>(c, "select id, kind, visit_id, email, subject, body, send_at, tries, provider_id from clinic.outbox where status = 'waiting' and send_at < $1::timestamptz + interval '29 days' and (tries = 0 or coalesce(handed_at, created_at) < now() - make_interval(mins => tries * 5)) order by send_at limit 1 for update skip locked", [now]);
       if (!l) return false;
       const v = l.kind === "confirm" && l.visit_id ? await visitFor(c, l.visit_id) : undefined;
       const res = await resend("/emails", { method: "POST", headers: { "Idempotency-Key": l.id }, body: JSON.stringify({
@@ -137,7 +137,7 @@ export async function flush(db: Db, now = new Date()) {
       if (body?.id) { await c.query("update clinic.outbox set status = 'handed', provider_id = $2, handed_at = now(), problem = null where id = $1", [l.id, body.id]); out.sent++; }
       else {
         const why = res instanceof Response ? `${res.status} ${(await res.text().catch(() => "")).slice(0, 160)}` : res.message;
-        await c.query("update clinic.outbox set tries = tries + 1, problem = $2, status = case when tries >= 4 then 'failed' else 'waiting' end where id = $1", [l.id, why]);
+        await c.query("update clinic.outbox set tries = tries + 1, handed_at = now(), problem = $2, status = case when tries >= 4 then 'failed' else 'waiting' end where id = $1", [l.id, why]);
         console.error("A letter was not taken", why.slice(0, 80));
         out.failed++;
       }

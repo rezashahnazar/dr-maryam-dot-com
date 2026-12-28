@@ -36,7 +36,7 @@ export function Row({ status, kind, id, children }: { status: string; kind: stri
 const GONE = "gone";
 export function Word({ of }: { of: Record<string, string> }) { const m = useContext(Moving); const w = of[m?.now ?? ""]; return w ? <span className="state">{w}</span> : null; }
 
-const lost = "اینترنت جواب نداد. نوشته‌ها سر جایش است؛ دوباره بزنید.", old = "نسخه‌ی تازه‌ای از برنامه آمده است. صفحه را یک بار تازه کنید.";
+const lost = "اینترنت جواب نداد. نوشته‌هایتان پاک نشده است؛ دوباره امتحان کنید.", old = "نسخه‌ی تازه‌ای از برنامه آمده است. صفحه را یک بار تازه کنید.";
 const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Asks the clinic, and once more if the way there broke. The key makes sure one press is done only once, however often it is asked. */
 async function ask(action: Action, before: State, f: FormData): Promise<State> {

@@ -1,8 +1,8 @@
 /** Signs that do not wait. Fixed words, chosen by the doctor, never by a model. */
 export const signs = {
-  sight: "تاری یا کم‌شدن دید",
+  sight: "تاری یا کم شدن دید",
   pain: "درد شدید یا رو به افزایش",
-  colour: "سفید، کبود یا مرمری‌شدن پوست",
+  colour: "سفید، کبود یا مرمری شدن پوست",
   breath: "تنگی نفس یا تورم صورت",
   spread: "تب، یا قرمزی و گرمی رو به گسترش",
 } as const;

@@ -11,7 +11,7 @@ export default function Broken({ reset }: { error: Error; reset: () => void }) {
     <section className="panel broken" role="alert">
       <h1>این بخش باز نشد</h1>
       <p className="hint">چیزی از اطلاعات مطب کم نشده است. دوباره امتحان کنید.</p>
-      <div className="acts"><button type="button" className="btn" onClick={again}>دوباره</button><a className="btn ghost" href="/clinic/offline">کار بدون اینترنت</a></div>
+      <div className="acts"><button type="button" className="btn" onClick={again}>امتحان دوباره</button><a className="btn ghost" href="/clinic/offline">کار بدون اینترنت</a></div>
     </section>
   );
 }

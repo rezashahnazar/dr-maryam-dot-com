@@ -36,7 +36,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           </Act>
         </Sheet>
       </Top>
-      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "باز"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"]]} />
+      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"]]} />
       {view === "links" ? <Links /> : (
         <>
           {asked.length > 0 && (
@@ -52,12 +52,12 @@ export default async function Messages({ searchParams }: { searchParams: Promise
                     <p>{m.body}{letter(m)}</p>
                     {m.hint?.line && <p className="hint-line"><AiMark /><b>{topics[m.hint.topic]}</b>{m.hint.line}</p>}
                     {view === "open" && m.delivered_at && <p className="reply">جواب ثابت هشدار همان لحظه فرستاده شد.</p>}
-                    {view === "done" ? m.reply && <p className={m.auto ? "reply ai" : "reply"}>{m.auto && <AiMark />}{m.reply}{m.auto ? <small>راهنمای سایت خودش جواب داد</small> : m.closer && <small>{m.closer}</small>}</p> : (
+                    {view === "done" ? m.reply && <p className={m.auto ? "reply ai" : "reply"}>{m.auto && <AiMark />}{m.reply}{m.auto ? <small>پاسخ خودکار از روی نوشته‌های سایت</small> : m.closer && <small>{m.closer}</small>}</p> : (
                       <div className="do">
                         {(s.role === "doctor" || m.need === "assistant") && (
                           <Sheet label={m.hint?.reply ? <><AiMark quiet />دیدن پاسخ آماده</> : "پاسخ"} title={`پاسخ به ${m.who}`} className={m.hint?.reply ? "btn small ai soft" : "btn small"}>
                             <blockquote>{[...m.earlier, m].map((e) => <p key={e.id}>{e.body}</p>)}</blockquote>
-                            <Act action={messageDone} className="stack" now="gone"><Hidden id={m.id} /><Answer label={goes(m) ? "پاسخ" : "پاسخی که دادید"} value={m.hint?.reply ?? ""} draft={m.hint?.reply ? m.hint.id : ""} source={m.body} ask={sorts} copy={!goes(m)} />{goes(m) ? <p className="hint">پاسخ همین حالا در {channels[m.channel]} به {m.who} می‌رسد. اگر خالی بماند، پیام بدون پاسخ بسته می‌شود.</p> : <p className="hint">پاسخ را خودتان در {channels[m.channel]} بفرستید. اینجا فقط ثبت می‌شود.</p>}<button className="btn wide" type="submit">{goes(m) ? "بفرست" : "پاسخ داده شد"}</button></Act>
+                            <Act action={messageDone} className="stack" now="gone"><Hidden id={m.id} /><Answer label={goes(m) ? "پاسخ" : "پاسخی که دادید"} value={m.hint?.reply ?? ""} draft={m.hint?.reply ? m.hint.id : ""} source={m.body} who={m.who} ask={sorts} copy={!goes(m)} />{goes(m) ? <p className="hint">پاسخ همین حالا در {channels[m.channel]} به {m.who} می‌رسد. اگر خالی بماند، پیام بدون پاسخ بسته می‌شود.</p> : <p className="hint">پاسخ را خودتان در {channels[m.channel]} بفرستید. اینجا فقط ثبت می‌شود.</p>}<button className="btn wide" type="submit">{goes(m) ? "فرستادن" : "پاسخ داده شد"}</button></Act>
                           </Sheet>
                         )}
                         <Act action={messageHand} now="other"><Hidden id={m.id} need={m.need === "doctor" ? "assistant" : "doctor"} /><button className="text" type="submit">{m.need === "doctor" ? "سپردن به دستیار" : "سپردن به پزشک"}</button></Act>
@@ -94,7 +94,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           <Act action={linkNew} className="stack">
             <label className="f"><span>عنوان ریل</span><input name="title" required maxLength={80} autoComplete="off" /></label>
             <label className="f"><span>نشانی کوتاه، انگلیسی</span><input name="slug" dir="ltr" required placeholder="lip-filler" maxLength={40} autoComplete="off" /></label>
-            <div className="cols"><label className="f"><span>کجا</span><select name="channel">{(["instagram", "telegram", "bale", "whatsapp"] as const).map((c) => <option key={c} value={c}>{channels[c]}</option>)}</select></label><label className="f"><span>باز شود روی</span><select name="target"><option value="/">صفحه‌ی اصلی</option><option value="/book">رزرو نوبت</option><option value="/prices">قیمت‌ها</option>{treatments.map((t) => <option key={t.slug} value={`/treatments/${t.slug}`}>{t.name}</option>)}</select></label></div>
+            <div className="cols"><label className="f"><span>در کدام شبکه</span><select name="channel">{(["instagram", "telegram", "bale", "whatsapp"] as const).map((c) => <option key={c} value={c}>{channels[c]}</option>)}</select></label><label className="f"><span>صفحه‌ی مقصد</span><select name="target"><option value="/">صفحه‌ی اصلی</option><option value="/book">رزرو نوبت</option><option value="/prices">قیمت‌ها</option>{treatments.map((t) => <option key={t.slug} value={`/treatments/${t.slug}`}>{t.name}</option>)}</select></label></div>
             <button className="btn wide" type="submit">ساختن لینک</button>
           </Act>
         </Panel>

@@ -27,16 +27,16 @@ export const groups: readonly { id: GroupId; name: string }[] = [
 
 export const treatments: readonly Treatment[] = [
   { slug: "botox", scene: "botox", group: "injectables", care: "injection", name: "بوتاکس", english: "Botulinum toxin",
-    line: "برای نرم‌کردن خطوط پیشانی، اخم و دور چشم، و برای تعریق زیر بغل.",
+    line: "برای نرم کردن خطوط پیشانی، اخم و دور چشم، و برای تعریق زیر بغل.",
     steps: ["پیام عصب، عضله را منقبض می‌کند و پوست خط می‌افتد", "تزریق در عضله، همان‌جا که خط ساخته می‌شود", "پیام کمتر می‌رسد؛ عضله آرام و خط نرم‌تر می‌شود"] },
   { slug: "filler", scene: "filler", group: "injectables", care: "injection", name: "فیلر", english: "Dermal filler",
-    line: "برای فرم و حجم لب و صورت، به اندازه‌ی تناسب چهره‌ی شما.",
-    steps: ["با کم‌شدن حجم، سطح پوست فرو می‌رود", "ژل با کانولا در عمق قرار می‌گیرد", "حجم برمی‌گردد و سطح پر می‌شود"] },
+    line: "برای فرم و حجم لب و صورت، متناسب با چهره‌ی شما.",
+    steps: ["با کم شدن حجم، سطح پوست فرو می‌رود", "ژل با کانولا در عمق قرار می‌گیرد", "حجم برمی‌گردد و سطح پر می‌شود"] },
   { slug: "skin-booster", scene: "booster", group: "injectables", care: "injection", name: "اسکین بوستر و مزوژل", english: "Skin boosters",
-    line: "برای آبرسانی و بهترشدن کیفیت پوست.",
+    line: "برای آبرسانی و بهتر شدن کیفیت پوست.",
     steps: ["پوست کم‌آب، سطحی ناهموارتر دارد", "قطره‌های ریز، پخش در درم", "آب بیشتر در بافت و سطحی یکدست‌تر"] },
   { slug: "collagen-stimulator", scene: "plla", group: "injectables", care: "injection", name: "تحریک کلاژن", english: "Collagen stimulator (PLLA)",
-    line: "تزریق PLLA برای سفت‌شدن تدریجی پوست در چند ماه.",
+    line: "تزریق PLLA برای سفت شدن تدریجی پوست در چند ماه.",
     steps: ["با افزایش سن، کلاژن کم و پوست شل‌تر می‌شود", "ذرات PLLA در عمق پوست قرار می‌گیرند", "طی چند ماه، کلاژن تازه دور آن‌ها ساخته می‌شود"] },
   { slug: "mesotherapy", scene: "meso", group: "injectables", care: "injection", name: "مزوتراپی", english: "Mesotherapy",
     line: "تزریق ترکیب‌های انتخاب‌شده در لایه‌ی سطحی پوست و پوست سر.",
@@ -68,11 +68,11 @@ export const treatments: readonly Treatment[] = [
     line: "تشخیص نوع لک و برنامه‌ی درمان و مراقبت.",
     steps: ["رنگدانه در یک ناحیه بیشتر ساخته شده", "درمان، ساخت رنگدانه را کم می‌کند", "لک کم‌رنگ‌تر می‌شود؛ محافظت از آفتاب ادامه دارد"] },
   { slug: "hair-loss", scene: "hairloss", group: "skin", care: "skin", name: "ریزش مو", english: "Hair loss",
-    line: "پیداکردن علت، و درمان متناسب با آن.",
-    steps: ["ریشه کوچک‌تر و مو نازک‌تر شده", "درمان، علت و ریشه را هدف می‌گیرد", "ریشه قوی‌تر و مو ضخیم‌تر می‌شود"] },
+    line: "پیدا کردن علت، و درمان متناسب با آن.",
+    steps: ["ریشه کوچک‌تر و مو نازک‌تر شده", "درمان، علت و ریشه را هدف می‌گیرد", "هدف، ریشه‌ی قوی‌تر و موی ضخیم‌تر است"] },
   { slug: "hair-filler", scene: "hairfiller", group: "skin", care: "injection", name: "هیرفیلر", english: "Hair filler",
     line: "تزریق در پوست سر، کنار درمان اصلی ریزش مو.",
-    steps: ["پوست سر و ریشه‌های ضعیف‌شده", "تزریق کم‌عمق در پوست سر", "کنار درمان اصلی ریزش مو به‌کار می‌رود"] },
+    steps: ["پوست سر و ریشه‌های ضعیف‌شده", "تزریق کم‌عمق در پوست سر", "کنار درمان اصلی ریزش مو به کار می‌رود"] },
 ];
 
 /** What to tell the doctor before, and what should not wait afterwards. Standard safety points, not a consent form. */
@@ -82,7 +82,7 @@ export const care: Record<CareId, { before: readonly string[]; urgent: string }>
     urgent: "اگر بعد از تزریق درد شدید یا رو به افزایش، تنگی نفس، تب، یا قرمزی و گرمی رو به گسترش داشتید، منتظر نمانید و با مطب یا اورژانس تماس بگیرید.",
   },
   procedure: {
-    before: ["داروی رقیق‌کننده‌ی خون یا مشکل انعقاد", "مصرف ایزوترتینوئین، الان یا در ماه‌های اخیر", "سابقه‌ی گوشت اضافه (کلوئید)", "بارداری یا شیردهی", "آفتاب‌سوختگی یا برنزه‌کردن اخیر"],
+    before: ["داروی رقیق‌کننده‌ی خون یا مشکل انعقاد", "مصرف ایزوترتینوئین، الان یا در ماه‌های اخیر", "سابقه‌ی گوشت اضافه (کلوئید)", "بارداری یا شیردهی", "آفتاب‌سوختگی یا برنزه کردن اخیر"],
     urgent: "اگر خونریزی بند نیامد، ترشح چرکی، تب، یا قرمزی و گرمی رو به گسترش دیدید، منتظر نمانید و با مطب یا اورژانس تماس بگیرید.",
   },
   skin: {
@@ -92,7 +92,7 @@ export const care: Record<CareId, { before: readonly string[]; urgent: string }>
 };
 
 /** Fillers carry a specific, rare and urgent risk that every patient should know by its signs. */
-export const fillerWarning = "بعد از تزریق فیلر، تاری یا کاهش دید، درد شدید، یا سفید، کبود یا مرمری‌شدن پوست اورژانسی است: همان لحظه با مطب و اورژانس تماس بگیرید.";
+export const fillerWarning = "بعد از تزریق فیلر، تاری یا کاهش دید، درد شدید، یا سفید، کبود یا مرمری شدن پوست اورژانسی است: همان لحظه با مطب و اورژانس تماس بگیرید.";
 
 export const bySlug = (slug: string) => treatments.find((t) => t.slug === slug);
 export const byScene = (scene: string) => treatments.find((t) => t.scene === scene);

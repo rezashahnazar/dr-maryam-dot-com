@@ -5,9 +5,9 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { creditKinds, OTHER, rateGroups, START, designs, type ClubRules, type CreditKind, type Level } from "@/content/club";
 import { doctor as she, isOfficeId, week } from "@/content/practice";
-import { mayOpen } from "./access";
+import { mayOpen, mayWorkAt } from "./access";
 import { check, codeIn, readNumber } from "./cardno";
-import { addDays, addPersianMonths, faDigits, latinDigits, longDay, persianParts, today, weekdayOf } from "./days";
+import { addDays, addPersianMonths, faDigits, latinDigits, longDay, persianMonth, persianParts, today, weekdayOf } from "./days";
 import { isId, many, one, transaction, type Client, type Db, type Q } from "./db";
 import { setNews } from "./news";
 import { ORIGIN } from "./origin";
@@ -90,7 +90,8 @@ export async function join(db: Db, s: Staff | null, patient: string, x: Joining,
   const born = readBorn(x.born ?? "");
   return transaction(db, async (c) => {
     const friend = x.friend?.trim() ? await friendBy(c, x.friend) : (await one<{ friend: string | null }>(c, "select friend from clinic.visits where patient_id = $1 and friend is not null order by created_at limit 1", [patient]))?.friend ?? null;
-    if (x.friend?.trim() && !friend) throw new Refused("معرف پیدا نشد. شماره‌ی کارت یا موبایل او را بنویسید.");
+    // Only the desk is told that a number is not known here: for anyone else that would answer who is a patient.
+    if (s && x.friend?.trim() && !friend) throw new Refused("معرف پیدا نشد. شماره‌ی کارت یا موبایل او را بنویسید.");
     if (friend === patient) throw new Refused("کسی نمی‌تواند خودش را معرفی کند.");
     const fresh = await one(c, `insert into clinic.members (patient_id, invite, friend_of, born_month, born_day, joined_by) values ($1, $2, $3, $4, $5, $6)
       on conflict (patient_id) do update set left_at = null, born_month = coalesce(excluded.born_month, clinic.members.born_month), born_day = coalesce(excluded.born_day, clinic.members.born_day), updated_at = now() where clinic.members.left_at is not null returning 1`, [patient, letters(6), friend, born?.[0] ?? null, born?.[1] ?? null, s?.id ?? null]);
@@ -99,7 +100,7 @@ export async function join(db: Db, s: Staff | null, patient: string, x: Joining,
     if (!(await one(c, "select 1 from clinic.cards where patient_id = $1 and kind = 'digital' and state = 'active'", [patient]))) await c.query("insert into clinic.cards (kind, code, number, state, patient_id, given_at, given_by) values ('digital', $1, $2, 'active', $3, now(), $4)", [letters(12), await newNumber(c), patient, s?.id ?? null]);
     await give(c, r, { patient, kind: "welcome", toman: r.welcome, tag: "welcome", staff: s?.id }, day);
     // Someone a member sent has their own thanks waiting, if they are new here.
-    if (friend) await give(c, r, { patient, kind: "friend", toman: r.friend.guest, tag: "guest", staff: s?.id }, day);
+    if (friend && !(await one(c, "select 1 from clinic.visits where patient_id = $1 and status = 'done'", [patient]))) await give(c, r, { patient, kind: "friend", toman: r.friend.guest, tag: "guest", staff: s?.id }, day);
     await log(c, s?.id ?? null, "club.join", { patient });
   });
 }
@@ -132,6 +133,7 @@ export async function leave(db: Db, s: Staff, patient: string) {
   await transaction(db, async (c) => {
     await c.query("update clinic.members set left_at = now(), updated_at = now() where patient_id = $1 and left_at is null", [patient]);
     await c.query("update clinic.cards set state = 'ended', ended_at = now(), updated_at = now() where patient_id = $1 and state = 'active'", [patient]);
+    await c.query("delete from clinic.patient_sessions where patient_id = $1 and scope = 'club'", [patient]);
     await log(c, s.id, "club.leave", { patient });
   });
 }
@@ -173,23 +175,34 @@ export async function earn(c: Q, p: Paid, staff: string | null) {
   return give(c, r, { patient: p.patient, kind: "visit", toman: Math.max(0, n), payment: p.id, staff }, p.day);
 }
 /** The largest part of what is owed that this member may pay with credit now. */
-export async function spendable(q: Q, patient: string, owed: number, day = today()) {
+export async function spendable(q: Q, patient: string, owed: number, day = today(), except: string | null = null) {
   const r = await clubRules(q);
   if (!r.on || owed <= 0) return 0;
   const m = await memberOf(q, patient, r, day);
-  return m ? Math.max(0, down(Math.min(m.ready, (owed * r.share) / 100))) : 0;
+  if (!m) return 0;
+  const { gifts, room } = await roomFor(q, r, patient, owed, day, except);
+  return Math.max(0, down(Math.min(m.ready, owed, gifts + room)));
+}
+/** What a gift card holds was paid for, so it may pay all of a bill. Everything else stays inside the share, however many times it is pressed. */
+async function roomFor(q: Q, r: ClubRules, patient: string, owed: number, day: string, except: string | null) {
+  const [open, used] = await Promise.all([lots(q, patient, day), one<{ n: number; lent: number }>(q, `select coalesce(sum(m.toman), 0)::bigint as n, coalesce(sum((select sum(u.toman) from clinic.credit_uses u join clinic.credits x on x.id = u.credit_id where u.payment_id = m.id and u.void_at is null and x.kind <> 'card')), 0)::bigint as lent
+    from clinic.payments m where m.patient_id = $1 and m.day = $2 and m.method = 'credit' and m.void_at is null and m.id is distinct from $3::uuid`, [patient, day, except])]);
+  return { gifts: open.filter((x) => x.kind === "card" && x.opens <= day).reduce((n, x) => n + x.rest, 0), room: Math.max(0, ((owed + used!.n) * r.share) / 100 - used!.lent) };
 }
 export async function spend(c: Q, p: Paid, owed: number) {
   if (!(await isMember(c, p.patient, true))) throw new Refused("عضو باشگاه نیست.");
-  const most = await spendable(c, p.patient, owed, p.day);
+  const most = await spendable(c, p.patient, owed, p.day, p.id);
   if (p.toman <= 0 || p.toman > most) throw new Refused(most ? `حداکثر ${most.toLocaleString("fa-IR")} تومان از این حساب با اعتبار پرداخت می‌شود.` : "اعتباری برای این پرداخت نیست.");
-  await use(c, p.patient, p.id, p.toman, p.day);
+  const { room } = await roomFor(c, await clubRules(c), p.patient, owed, p.day, p.id);
+  await use(c, p.patient, p.id, p.toman, p.day, room);
 }
-async function use(c: Q, patient: string, payment: string, toman: number, day: string, any = false) {
-  let left = toman;
+/** Soonest ending first. `room` is how much of it may come from credit that nobody paid for. */
+async function use(c: Q, patient: string, payment: string, toman: number, day: string, room: number) {
+  let left = toman, lent = 0;
   for (const x of await lots(c, patient, day)) {
-    if (!any && x.opens > day) continue;
-    const n = Math.min(left, x.rest);
+    if (x.opens > day) continue;
+    const n = Math.min(left, x.rest, x.kind === "card" ? Infinity : Math.max(0, room - lent));
+    if (x.kind !== "card") lent += n;
     if (n > 0) await c.query("insert into clinic.credit_uses (credit_id, payment_id, toman) values ($1, $2, $3)", [x.id, payment, n]);
     if (!(left -= n)) break;
   }
@@ -197,10 +210,13 @@ async function use(c: Q, patient: string, payment: string, toman: number, day: s
 }
 /** Money went back to the patient, so the credit it had earned goes back too, as far as it is still there. */
 export async function takeBack(c: Q, p: Paid) {
-  const r = await clubRules(c);
   if (!(await isMember(c, p.patient, true))) return 0;
-  const n = down((Math.abs(p.toman) * (await rateOf(c, r, p))) / 100);
-  return n ? use(c, p.patient, p.id, n, p.day, true) : 0;
+  const from = await many<{ toman: number; credit: string | null; earned: number; rest: number }>(c, `select m.toman, x.id as credit, coalesce(x.toman, 0)::bigint as earned, coalesce(x.toman - (select coalesce(sum(u.toman), 0) from clinic.credit_uses u where u.credit_id = x.id and u.void_at is null), 0)::bigint as rest
+    from clinic.payments m left join clinic.credits x on x.payment_id = m.id and x.void_at is null where m.patient_id = $1 and m.toman > 0 and m.method <> 'credit' and m.void_at is null and ($2::uuid is null or m.visit_id = $2) order by m.at desc`, [p.patient, p.visit]);
+  const paid = from.reduce((n, x) => n + x.toman, 0), earned = from.reduce((n, x) => n + x.earned, 0), want = paid ? down((earned * Math.min(paid, Math.abs(p.toman))) / paid) : 0;
+  let left = want;
+  for (const x of from) { const n = Math.min(left, x.rest); if (x.credit && n > 0) { await c.query("insert into clinic.credit_uses (credit_id, payment_id, toman) values ($1, $2, $3)", [x.credit, p.id, n]); left -= n; } }
+  return want - left;
 }
 /** A payment was crossed out: what it earned is crossed out, and what it spent comes back. */
 export async function undo(c: Q, payment: string, staff: string, why: string) {
@@ -217,7 +233,7 @@ export async function afterVisit(c: Q, v: { id: string; patient: string; day: st
     if (due) await give(c, r, { patient: v.patient, kind: "return", toman: r.back, tag: `return:${due.id}`, staff }, v.day);
   }
   const sent = v.friend ?? (await one<{ f: string | null }>(c, "select friend_of as f from clinic.members where patient_id = $1", [v.patient]))?.f ?? null;
-  if (sent && r.friend.giver && (await isMember(c, sent)) && !(await one(c, "select 1 from clinic.visits where patient_id = $1 and status = 'done' and id <> $2", [v.patient, v.id]))) await give(c, r, { patient: sent, kind: "friend", toman: r.friend.giver, tag: `friend:${v.patient}`, staff }, v.day);
+  if (sent && sent !== v.patient && r.friend.giver && (await isMember(c, sent)) && !(await one(c, "select 1 from clinic.visits where patient_id = $1 and status = 'done' and id <> $2", [v.patient, v.id]))) await give(c, r, { patient: sent, kind: "friend", toman: r.friend.giver, tag: `friend:${v.patient}`, staff }, v.day);
 }
 
 /* cards */
@@ -263,18 +279,21 @@ export async function loseCard(db: Db, s: Staff, id: string) {
   if (!card?.patient_id) throw new Refused("کارت پیدا نشد.");
   await mayOpen(db, s, card.patient_id);
   await db.query("update clinic.cards set state = 'lost', ended_at = now(), updated_at = now() where id = $1", [id]);
+  await db.query("delete from clinic.patient_sessions where patient_id = $1 and scope = 'club'", [card.patient_id]);
   await log(db, s.id, "club.lost", { patient: card.patient_id });
 }
 /** A gift card is sold: it is billed and paid by whoever buys it, and carries that amount until someone uses it. */
 export async function sellGift(db: Db, s: Staff, x: { raw: string; buyer: string; toman: number | null; method: string; office: string }) {
   await mayOpen(db, s, x.buyer);
+  mayWorkAt(s, x.office);
   if (!x.toman || x.toman < 100_000 || x.toman > 200_000_000) throw new Refused("مبلغ کارت هدیه را وارد کنید.");
   if (!["pos", "card", "cash"].includes(x.method)) throw new Refused("روش پرداخت را انتخاب کنید.");
   await transaction(db, async (c) => {
+    if (s.role === "assistant" && (await one(c, "select 1 from clinic.closes where office = $1 and day = $2", [x.office, today()]))) throw new Refused("حساب امروز بسته شده است.");
     const card = await cardBy(c, x.raw);
     if (!card || card.kind !== "gift" || card.state !== "blank") throw new Refused("این کارت هدیه‌ی تازه نیست.");
     await c.query("insert into clinic.charges (patient_id, office, day, label, toman, staff_id) values ($1, $2, $3, 'کارت هدیه', $4, $5)", [x.buyer, x.office, today(), x.toman, s.id]);
-    await c.query("insert into clinic.payments (patient_id, office, day, method, toman, staff_id) values ($1, $2, $3, $4, $5, $6)", [x.buyer, x.office, today(), x.method, x.toman, s.id]);
+    await c.query("insert into clinic.payments (patient_id, office, day, method, toman, staff_id, note) values ($1, $2, $3, $4, $5, $6, $7)", [x.buyer, x.office, today(), x.method, x.toman, s.id, `card:${card.id}`]);
     if (!(await one(c, "update clinic.cards set state = 'active', toman = $2, given_at = now(), given_by = $3, updated_at = now() where id = $1 and state = 'blank' returning 1", [card.id, x.toman, s.id]))) throw new Refused("این کارت همین حالا فروخته شد.");
     await log(c, s.id, "club.giftcard", { patient: x.buyer, detail: { toman: x.toman, number: card.number } });
   });
@@ -300,12 +319,12 @@ export async function morning(db: Db, day = today()) {
   if (!r.on) return { birthdays: 0, ending: 0 };
   const [year, month, d] = persianParts(day), hello = (name: string) => `سلام ${name}،\n\n`, bye = `\n\nصفحه‌ی شما: ${ORIGIN}/me\nمطب ${she.name}`;
   let birthdays = 0, ending = 0;
-  if (r.birthday) for (const p of await many<{ id: string; name: string; email: string | null; news: boolean; news_key: string }>(db, "select p.id, p.name, p.email, p.news, p.news_key from clinic.members m join clinic.patients p on p.id = m.patient_id where m.left_at is null and m.born_month = $1 and m.born_day = $2", [month, d]))
-    if (await give(db, r, { patient: p.id, kind: "birthday", toman: r.birthday, tag: `birthday:${year}`, ends: addDays(day, 60) }, day)) { birthdays++; if (p.email && p.news) await letter(db, { email: p.email, news_key: p.news_key }, "تولدتان مبارک", `${hello(p.name)}تولدتان مبارک. ${r.birthday.toLocaleString("fa-IR")} تومان اعتبار تا ${longDay(addDays(day, 60))} در باشگاه شماست.${bye}`); }
+  if (r.birthday) for (const p of await many<{ id: string; name: string; email: string | null; news: boolean; news_key: string }>(db, "select p.id, p.name, p.email, p.news, p.news_key from clinic.members m join clinic.patients p on p.id = m.patient_id where m.left_at is null and m.born_month = $1 and (m.born_day = $2 or ($3 and m.born_day > $2))", [month, d, persianMonth(day)[1] === day]))
+    if (await give(db, r, { patient: p.id, kind: "birthday", toman: r.birthday, tag: `birthday:${year}`, ends: addDays(day, 60) }, day)) { birthdays++; if (p.email && p.news) await letter(db, { email: p.email, news_key: p.news_key }, "تولدتان مبارک", `${hello(p.name)}تولدتان مبارک. ${r.birthday.toLocaleString("fa-IR")} تومان اعتبار هدیه‌ی شماست و تا ${longDay(addDays(day, 60))} مهلت دارد.${bye}`); }
   // One note a month before credit ends, never a second.
   for (const p of await many<{ id: string; name: string; email: string; news_key: string; toman: number; ends: string }>(db, `select p.id, p.name, p.email, p.news_key, sum(x.rest)::bigint as toman, min(x.ends) as ends from clinic.members m join clinic.patients p on p.id = m.patient_id
     join lateral (select c.ends, c.toman - coalesce((select sum(u.toman) from clinic.credit_uses u where u.credit_id = c.id and u.void_at is null), 0) as rest from clinic.credits c where c.patient_id = p.id and c.void_at is null and c.ends = $1::date + 30) x on x.rest > 0
-    where m.left_at is null and p.news and p.email is not null group by 1, 2, 3, 4`, [day])) { ending++; await letter(db, p, "اعتبار شما رو به پایان است", `${hello(p.name)}${p.toman.toLocaleString("fa-IR")} تومان از اعتبار شما تا ${longDay(p.ends)} مهلت دارد.${bye}`); }
+    where m.left_at is null and p.news and p.email is not null and not exists (select 1 from clinic.outbox o where o.kind = 'club' and o.email = p.email and o.subject = 'اعتبار شما رو به پایان است' and o.created_at > now() - interval '20 hours') group by 1, 2, 3, 4`, [day])) { ending++; await letter(db, p, "اعتبار شما رو به پایان است", `${hello(p.name)}${p.toman.toLocaleString("fa-IR")} تومان از اعتبار شما تا ${longDay(p.ends)} مهلت دارد.${bye}`); }
   return { birthdays, ending };
 }
 

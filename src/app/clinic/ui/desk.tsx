@@ -27,7 +27,7 @@ export function Before({ patient, ready, loose, auto, on }: { patient: string; r
       {error && <p className="hint">{error}</p>}
       {loose.length > 0 && (
         <div className="loose">
-          <h3>باز مانده از دفعه‌های قبل</h3>
+          <h3>مانده از دفعه‌های قبل</h3>
           <ul>{loose.map((l) => (
             <Row key={l.id} kind="" status=""><p>«{l.quote}»</p><small>{l.when}. {l.why}</small>
               <div className="do"><Act action={looseClose} now="gone"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="done" value="yes" /><button className="btn ghost small" type="submit">انجام شد</button></Act><Act action={looseClose} now="gone"><input type="hidden" name="id" value={l.id} /><button className="text" type="submit">لازم نیست</button></Act></div>
@@ -72,7 +72,7 @@ export function During({ patient, visit, on, voice, sample }: { patient: string;
             {voice && <Mic sample={sample} onText={(t) => { const all = said.trim() ? `${said.trim()}\n${t}` : t; setSaid(all); fill(all); }} />}
             <Heard said={said} onChange={setSaid} marks={marks} on={over} placeholder={voice ? "بگویید یا بنویسید امروز چه شد" : "بنویسید امروز چه شد، هرطور که راحت‌اید"} />
           </div>
-          <div className="acts"><button type="button" className="btn small ai" disabled={busy || said.trim().length < 8} onClick={() => fill(said)}><AiMark busy={busy} quiet />{busy ? "در حال مرتب‌کردن…" : "پرونده را پر کن"}</button><small className="soft">نام بیمار را نگویید.</small></div>
+          <div className="acts"><button type="button" className="btn small ai" disabled={busy || said.trim().length < 8} onClick={() => fill(said)}><AiMark busy={busy} quiet />{busy ? "در حال مرتب کردن…" : "پر کردن پرونده"}</button><small className="soft">نام بیمار را نگویید.</small></div>
           {error && <p className="err" role="alert">{error}</p>}
           {got && (
             <div className="filled" role="status">

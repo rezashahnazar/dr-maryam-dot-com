@@ -5,7 +5,7 @@
  * the later change stands and a person is shown both.
  */
 import { randomBytes } from "node:crypto";
-import { mayWorkAt } from "./access";
+import { doctorOnly, mayWorkAt } from "./access";
 import { isId, many, one, transaction, type Client, type Db, type Q } from "./db";
 import { letters } from "./mail";
 import { clinicalOn } from "./mode";
@@ -74,7 +74,7 @@ export async function changes(q: Q, after: string, notFrom: string, clinical: bo
       for (const g of got) {
         const r = clinical || !t.veil ? g.r : { ...g.r, ...t.veil };
         const bytes = Buffer.byteLength(JSON.stringify(r)) + 160;
-        if (rows.length && size + bytes > PAGE_BYTES) return { rows, next: { i, k } };
+        if (rows.length && (size + bytes > PAGE_BYTES || rows.length >= 4000)) return { rows, next: { i, k } };
         rows.push({ t: t.name, k: g.k, at: g.at.toISOString(), r });
         size += bytes;
         k = g.k;
@@ -121,6 +121,8 @@ export async function apply(db: Db, rows: readonly Row[], side: Side): Promise<A
       const at = new Date(new Date(row.at).getTime() + side.skew), veil = new Set(side.veiled && t.veil ? Object.keys(t.veil) : []);
       if (Number.isNaN(at.getTime())) continue;
       const here = await one<{ r: Record<string, unknown>; at: Date; origin: string; fresh: boolean }>(c, `select to_jsonb(x)${t.name === "photos" ? " - 'bytes' - 'path'" : ""} as r, s.at, s.origin, s.tx >= $3::xid8 as fresh from clinic.${t.name} x join clinic.stamps s on s.tbl = $1 and s.key = $2::text where ${t.key[0] === "id" ? "x.id = $2::text::uuid" : `${keyOf(t)} = $2::text`}`, [t.name, row.k, side.unseen]);
+      // Who someone is here, and what lets them in, is decided on the internet copy and never by an office computer.
+      if (t.name === "staff" && !isHub() && side.from !== "cloud") { if (!here) continue; for (const k of ["role", "password", "email", "email_ok", "invite_hash", "invite_until"]) veil.add(k); if (here.r.active === false) veil.add("active"); }
       if (here && equal(here.r, row.r, veil)) continue;
       if (here && keptTables.has(t.name) && here.r.void_at && !row.r.void_at) continue;
       const both = here && here.fresh && here.origin !== side.from && !keptTables.has(t.name) && t.name !== "link_days";
@@ -186,7 +188,7 @@ export type HubRow = { id: string; office: "karaj" | "tehran"; created_at: Date;
 export const hubs = (q: Q) => many<HubRow>(q, "select id, office, created_at, seen_at, ended_at from clinic.hubs where ended_at is null order by created_at");
 /** Makes the key an office computer calls with. It is shown once, and opens the whole record, so it is the doctor's to give. */
 export async function makeHub(db: Db, s: Staff, office: string) {
-  if (s.role !== "doctor" && s.role !== "admin") throw new Refused("این کار با پزشک است.");
+  doctorOnly(s);
   mayWorkAt(s, office);
   const key = randomBytes(32).toString("base64url");
   await db.query("insert into clinic.hubs (office, key_hash, created_by) values ($1, $2, $3)", [office, sha(key), s.id]);
@@ -211,6 +213,7 @@ export const version = async (q: Q) => (await one<{ name: string }>(q, "select m
 
 export type Conflict = { id: string; tbl: string; key: string; stood: Record<string, unknown> | null; gave_way: Record<string, unknown> | null; why: string; at: Date };
 export const conflicts = (q: Q) => many<Conflict>(q, "select id, tbl, key, stood, gave_way, why, at from clinic.conflicts where seen_at is null order by at desc limit 60");
-export async function conflictSeen(db: Db, conflict: string) {
+export async function conflictSeen(db: Db, s: Staff, conflict: string) {
+  if (s.role === "assistant") throw new Refused("این کار با پزشک یا مدیر است.");
   if (isId(conflict)) await db.query("update clinic.conflicts set seen_at = now() where id = $1", [conflict]);
 }

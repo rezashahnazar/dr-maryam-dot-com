@@ -1,6 +1,6 @@
 import type { OfficeId } from "@/content/practice";
 import { mayOpen, mayWorkAt } from "./access";
-import { addDays, addPersianMonths, persianMonth, today, weekdayOf } from "./days";
+import { addDays, addPersianMonths, persianMonth, persianParts, today, weekdayOf } from "./days";
 import { offices as officeFacts } from "@/content/practice";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { earn, spend, takeBack, undo } from "./club";
@@ -50,6 +50,8 @@ export async function addPayment(db: Db, s: Staff, f: For, method: string, toman
   if (n < 0 && s.role === "assistant") throw new Refused("برگرداندن پول را پزشک ثبت می‌کند.");
   if (await one(db, "select 1 from clinic.closes where office = $1 and day = $2", [f.office, day]) && s.role === "assistant") throw new Refused("حساب این روز بسته شده است.");
   return transaction(db, async (c) => {
+    // Two windows paying from the same credit wait here, before either reads what is owed.
+    if (method === "credit") await c.query("select 1 from clinic.members where patient_id = $1 for update", [f.patient]);
     const owed = method === "credit" ? await owedBy(c, f.patient) : 0, visit = isId(f.visit) ? f.visit : null;
     const row = await one<{ id: string }>(c, "insert into clinic.payments (id, patient_id, visit_id, office, day, method, toman, staff_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing returning id", [f.id ?? null, f.patient, visit, f.office, day, method, n, s.id]);
     if (!row) return { earned: 0 };
@@ -65,10 +67,11 @@ export async function voidLine(db: Db, s: Staff, table: "charges" | "payments" |
   if (s.role === "assistant" && table !== "charges") throw new Refused("خط زدن پرداخت با پزشک است.");
   if (why.trim().length < 3) throw new Refused("دلیل را بنویسید.");
   await transaction(db, async (c) => {
-    const row = (await crossOut(c, table, s, id, why)) as { office?: string | null; treatment_id?: string | null };
+    const row = (await crossOut(c, table, s, id, why)) as { office?: string | null; treatment_id?: string | null; note?: string | null };
     if (row.office) mayWorkAt(s, row.office);
+    if (table === "payments" && row.note?.startsWith("card:") && !(await one(c, "update clinic.cards set state = 'ended', ended_at = now(), updated_at = now() where id = $1 and state = 'active' returning 1", [row.note.slice(5)]))) throw new Refused("این کارت هدیه استفاده شده است و فروشش خط نمی‌خورد.");
     if (table === "payments") await undo(c, id, s.id, why.trim());
-    if (row.treatment_id && s.role !== "doctor") throw new Refused("این هزینه از یک درمان آمده است و با پزشک است.");
+    if (row.treatment_id && s.role !== "doctor") throw new Refused("این هزینه به یک درمان وصل است و فقط پزشک می‌تواند آن را خط بزند.");
   });
 }
 
@@ -86,7 +89,7 @@ export const closeOf = (q: Q, office: OfficeId, day: string) =>
 export async function closeDay(db: Db, s: Staff, office: string, day: string, counted: Takings, note: string) {
   mayWorkAt(s, office);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today()) throw new Refused("روز درست نیست.");
-  if (Object.values(counted).some((n) => !Number.isSafeInteger(n) || n < 0 || n > LIMIT)) throw new Refused("مبلغ‌ها را وارد کنید. اگر چیزی نبوده، صفر بنویسید.");
+  if (Object.values(counted).some((n) => !Number.isSafeInteger(n) || Math.abs(n) > LIMIT)) throw new Refused("مبلغ‌ها را وارد کنید. اگر چیزی نبوده، صفر بنویسید.");
   await transaction(db, async (c) => {
     if (s.role === "assistant" && (await closeOf(c, office as OfficeId, day))) throw new Refused("حساب این روز قبلاً بسته شده است.");
     const expected = await takings(c, office as OfficeId, day);
@@ -117,17 +120,17 @@ export const obligations = (q: Q, offices: readonly OfficeId[], shared: boolean)
 export async function addObligation(db: Db, s: Staff, o: { office: string | null; label: string; due: string | null; every: string; toman: number | null }) {
   if (s.role === "assistant") throw new Refused("این کار با پزشک است.");
   if (o.label.trim().length < 2 || !o.due || !(o.every in periods)) throw new Refused("شرح و تاریخ را وارد کنید، مثل ۱۴۰۵/۱۱/۰۱.");
-  await db.query("insert into clinic.obligations (office, label, due, every, toman) values ($1, $2, $3, $4, $5)", [o.office, o.label.trim().slice(0, 120), o.due, o.every, o.toman]);
+  await db.query("insert into clinic.obligations (office, label, due, every, toman, on_day) values ($1, $2, $3, $4, $5, $6)", [o.office, o.label.trim().slice(0, 120), o.due, o.every, o.toman, persianParts(o.due)[2]]);
 }
 /** Done: the payment becomes an expense, and the next date is set from the due date, not from today. */
 export async function settle(db: Db, s: Staff, id: string, toman: number | null, kind: string) {
   if (s.role === "assistant") throw new Refused("این کار با پزشک است.");
   await transaction(db, async (c) => {
-    const o = isId(id) ? await one<Obligation>(c, "select id, office, label, due, every, toman from clinic.obligations where id = $1 and active for update", [id]) : undefined;
+    const o = isId(id) ? await one<Obligation & { on_day: number | null }>(c, "select id, office, label, due, every, toman, on_day from clinic.obligations where id = $1 and active for update", [id]) : undefined;
     if (!o) throw new Refused("پیدا نشد.");
     if (toman) await c.query("insert into clinic.expenses (office, day, kind, label, toman, obligation_id, staff_id) values ($1, $2, $3, $4, $5, $6, $7)", [o.office, today(), kind in expenseKinds ? kind : "other", o.label, amount(toman), o.id, s.id]);
     const step = { once: 0, month: 1, quarter: 3, year: 12 }[o.every];
-    if (step) await c.query("update clinic.obligations set due = $2 where id = $1", [id, addPersianMonths(o.due, step)]);
+    if (step) await c.query("update clinic.obligations set due = $2 where id = $1", [id, addPersianMonths(o.due, step, o.on_day)]);
     else await c.query("update clinic.obligations set active = false where id = $1", [id]);
     await log(c, s.id, "obligation.done", { detail: { label: o.label } });
   });

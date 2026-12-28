@@ -39,7 +39,7 @@ import { addClosure, endClosure, saveHours, setOnline } from "@/lib/schedule";
 import { demo } from "@/lib/mode";
 import { addCharge, addExpense, addObligation, addPayment, closeDay, dropObligation, settle, voidLine } from "@/lib/money";
 import { endPass, makePass, markSeen } from "@/lib/passes";
-import { addNote, addPatient, editPatient, readDetails, setConsent, voidNote } from "@/lib/patients";
+import { addNote, addPatient, editPatient, patientOf, readDetails, setConsent, voidNote } from "@/lib/patients";
 import { removePhoto } from "@/lib/photos";
 import { savePrices } from "@/lib/pricebook";
 import { priceGroups } from "@/content/price-list";
@@ -109,9 +109,10 @@ export const book = act(async (s, f) => {
   if (!isClock(clock)) throw new Refused("ساعت را وارد کنید.");
   const patient = nul(text(f, "patient")), email = text(f, "email").trim() ? readEmail(text(f, "email")) : null;
   if (text(f, "email").trim() && !email) throw new Refused("نشانی ایمیل درست نیست.");
+  if (patient && (await patientOf(db, patient))?.mobile !== mobile) throw new Refused("پرونده پیدا نشد.");
   const made = await createRequest(db, { office: slot[1], day: slot[2]!, name, mobile, email }, text(f, "walkin") ? "walkin" : "phone", new Date(), { patient, staff: s.id });
-  if (!made.ok) throw new Refused("نوبت ثبت نشد.");
-  if (made.repeat) throw new Refused("برای این نفر، همین روز نوبت باز هست.");
+  if (!made.ok) throw new Refused("نوبت ثبت نشد. دوباره امتحان کنید.");
+  if (made.repeat) throw new Refused("این بیمار برای همین روز یک نوبت باز دارد. همان را تغییر دهید.");
   await move(db, s, made.id, "confirmed", clock);
   if (text(f, "return")) await closeReturn(db, s, text(f, "return"), "done");
   if (text(f, "walkin")) {
@@ -155,9 +156,9 @@ export const treat = act(async (s, f) => {
     patient: text(f, "patient"), visit: nul(text(f, "visit")), office: text(f, "office"), item: text(f, "item"), batch: nul(text(f, "batch")), amount: readAmount(text(f, "amount")), unit: nul(text(f, "unit")),
     areas: list<Area>("areas"), photo: list<Point>("points").length ? nul(text(f, "photo")) : null, points: list<Point>("points"), note: text(f, "note", 2000), toman: readToman(price), review: count(text(f, "review")), repeat: count(text(f, "repeat")), checks: readDays(latinDigits(text(f, "checks"))),
   });
-  return said("درمان ثبت شد. انبار، حساب و تاریخ برگشت هم به‌روز شد.");
+  return said("درمان ثبت شد. انبار، حساب و تاریخ پیگیری هم به‌روز شد.");
 });
-export const treatVoid = act(async (s, f) => (await voidTreatment(pool(), s, text(f, "id"), text(f, "why")), said("درمان خط خورد و اثرهایش برگشت.")));
+export const treatVoid = act(async (s, f) => (await voidTreatment(pool(), s, text(f, "id"), text(f, "why")), said("درمان خط خورد. انبار، حساب و تاریخ پیگیری هم اصلاح شد.")));
 
 /* coming back */
 export const returnAdd = act(async (s, f) => {
@@ -168,7 +169,7 @@ export const returnAdd = act(async (s, f) => {
 export const returnClose = act(async (s, f) => {
   const how = text(f, "how");
   await closeReturn(pool(), s, text(f, "id"), how === "later" ? { later: addDays(today(), 7) } : how === "dropped" ? "dropped" : "done");
-  return said(how === "later" ? "یک هفته عقب رفت." : "بسته شد.");
+  return said(how === "later" ? "یک هفته عقب افتاد." : "بسته شد.");
 });
 
 /* the patient's own page */
@@ -195,7 +196,7 @@ export const lineVoid = act(async (s, f) => {
   return said("خط خورد.");
 });
 export const dayClose = act(async (s, f) => {
-  const n = (k: string) => { const raw = latinDigits(text(f, k)).replace(/[\s,،٬]/g, ""); return /^\d+$/.test(raw) ? Number(raw) : NaN; };
+  const n = (k: string) => { const raw = latinDigits(text(f, k)).replace(/[\s,،٬\u200e\u200f]/g, "").replace("−", "-"); return /^-?\d+$/.test(raw) ? Number(raw) : NaN; };
   await closeDay(pool(), s, text(f, "office"), text(f, "day"), { pos: n("pos"), card: n("card"), cash: n("cash") }, text(f, "note"));
   return said("حساب روز بسته شد.");
 });
@@ -236,14 +237,14 @@ export const messageDone = act(async (s, f) => {
   return said(sent ? "پاسخ فرستاده شد." : "بسته شد.");
 });
 export const linkNew = act(async (s, f) => (await addLink(pool(), s, { slug: text(f, "slug"), title: text(f, "title"), channel: text(f, "channel"), target: text(f, "target") }), said("لینک ساخته شد.")));
-export const linkSet = act(async (_s, f) => (await setLink(pool(), text(f, "id"), text(f, "on") === "yes"), said("ذخیره شد.")));
+export const linkSet = act(async (s, f) => (await setLink(pool(), s, text(f, "id"), text(f, "on") === "yes"), said("ذخیره شد.")));
 export const draftFor = act(async (s, f) => {
   await pace(s);
-  return said("", await draftReply(pool(), s, text(f, "text", 2000)));
+  return said("", await draftReply(pool(), s, text(f, "text", 2000), nul(text(f, "who", 80)) ?? undefined));
 });
 
 /* what a model prepares: every one of these gives a draft, and only a person's own button saves it */
-const pace = async (s: Staff) => { if (!(await allow(pool(), `ai:${s.id}`, 60, 60))) throw new Refused("پیش‌نویس‌های زیادی خواسته شده. کمی بعد دوباره امتحان کنید."); };
+const pace = async (s: Staff) => { if (!(await allow(pool(), `ai:${s.id}`, 60, 60))) throw new Refused("در یک ساعت پیش‌نویس‌های زیادی خواسته‌اید. کمی بعد دوباره امتحان کنید."); };
 export const briefFor = act(async (s, f) => { await pace(s); const b = await brief(pool(), s, text(f, "patient")); return said("", { id: b.id, data: b.lines.map((l) => ({ text: l.text, when: shortDay(l.day) })) }); });
 export const visitFill = act(async (s, f) => { await pace(s); return said("", { data: await fillVisit(pool(), s, text(f, "patient"), text(f, "said", 6000)) }); });
 export const planDraft = act(async (s, f) => { await pace(s); return said("", await draftPlan(pool(), s, text(f, "patient"), text(f, "visit"))); });
@@ -290,7 +291,7 @@ export const inviteMore = act(async (s, f) => { inSite(); return inviteBy(s, awa
 export const inviteEnd = act(async (s, f) => (await endInvite(pool(), s, text(f, "id")), said("دعوت لغو شد. لینکش دیگر باز نمی‌شود.")));
 export const staffAgain = act(async (s, f) => {
   const who = await reinvite(pool(), s, text(f, "id")), link = await byLink(who.token);
-  return handed(link, Boolean(mailOn() && who.email && (await sendNow(who.email, "گذاشتن رمز تازه", `سلام ${who.name}،\n\nگذاشتن رمز تازه و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند.`))));
+  return handed(link, Boolean(mailOn() && who.email && (await sendNow(who.email, "ساختن رمز تازه", `سلام ${who.name}،\n\nساختن رمز تازه و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند.`))));
 });
 export const staffOffices = act(async (s, f) => (await setOffices(pool(), s, text(f, "id"), where(f)), refreshSite(), said("ذخیره شد.")));
 export const onlineSet = act(async (s, f) => { const on = text(f, "on") === "yes"; await setOnline(pool(), s, on); refreshSite(); return said(on ? "رزرو آنلاین باز شد." : "رزرو آنلاین بسته شد. در سایت فقط شماره‌ی مطب‌ها دیده می‌شود."); });
@@ -366,9 +367,9 @@ export const guideAsk = act(async (s, f) => {
 });
 export const guideMark = act(async (s, f) => (await mark(pool(), s, text(f, "id"), text(f, "good") === "yes"), said("ثبت شد.")));
 export const aiExam = act(async (s) => {
-  if (!(await allow(pool(), "exam", 6, 60))) throw new Refused("این آزمون را ساعتی چند بار بیشتر نمی‌شود گرفت.");
+  if (!(await allow(pool(), "exam", 6, 60))) throw new Refused("این آزمون را در یک ساعت فقط چند بار می‌شود گرفت. کمی بعد دوباره امتحان کنید.");
   const r = await examine(pool(), s);
-  return said(r.passed ? "مدل قبول شد." : "مدل قبول نشد. موردها را ببینید.");
+  return said(r.passed ? "مدل قبول شد." : "مدل قبول نشد. پاسخ‌های نادرست را پایین همین صفحه ببینید.");
 });
 export const keyDrop = act(async (s, f) => (await dropKey(pool(), s, text(f, "id")), said("برداشته شد.")));
 export const reviewsSave = act(async (s, f) => (await saveReviews(pool(), s, { days: count(text(f, "days")), karaj: text(f, "karaj", 500), tehran: text(f, "tehran", 500) }), said("ذخیره شد.")));
@@ -385,7 +386,7 @@ export const hubSync = act(async () => {
   if (st.problem) throw new Refused(st.problem);
   return said("هماهنگ شد.");
 });
-export const conflictOk = act(async (_s, f) => (await conflictSeen(pool(), text(f, "id")), said("ثبت شد.")));
+export const conflictOk = act(async (s, f) => (await conflictSeen(pool(), s, text(f, "id")), said("ثبت شد.")));
 
 /** What someone has been shown. Nothing on the page depends on it, so nothing is read again. */
 export async function guideNote(n: Note) {
@@ -416,9 +417,9 @@ export const campaignSave = act(async (s, f) => {
   if (text(f, "draft")) await kept(db, s, text(f, "draft"), true).catch(() => {});
   if (text(f, "to") !== "on") return said("ذخیره شد.");
   const n = await startCampaign(db, s, id);
-  return said(n ? `برای ${n.toLocaleString("fa-IR")} نفر فرستاده می‌شود.` : "روشن شد. هر صبح نگاه می‌کند.");
+  return said(n ? `برای ${n.toLocaleString("fa-IR")} نفر فرستاده می‌شود.` : "روشن شد. برنامه هر صبح بیماران تازه‌ی این گروه را پیدا می‌کند.");
 });
-export const campaignStop = act(async (s, f) => (await stopCampaign(pool(), s, text(f, "id")), said("بسته شد. چیزی که هنوز نرفته، فرستاده نمی‌شود.")));
+export const campaignStop = act(async (s, f) => (await stopCampaign(pool(), s, text(f, "id")), said("بسته شد. ایمیل‌هایی که هنوز نرفته، فرستاده نمی‌شود.")));
 export const campaignDrop = act(async (s, f) => (await dropCampaign(pool(), s, text(f, "id")), said("پاک شد.", { go: "/clinic/campaigns" })));
 export const campaignDraft = act(async (s, f) => {
   await pace(s);
@@ -474,4 +475,4 @@ export const factsSave = act(async (s, f) => {
   const next = after_(await stepsFor(pool(), s), "facts");
   return said("ذخیره شد و در سایت آمد.", { go: next ? `/clinic/start?q=${next.id}` : "/clinic/start?done=begin" });
 });
-export const noteHandled = act(async (s, f) => (await handled(pool(), s, text(f, "topic")), said("ثبت شد. پزشک دوباره نگاهش می‌کند.")));
+export const noteHandled = act(async (s, f) => (await handled(pool(), s, text(f, "topic")), said("ثبت شد. پزشک دوباره آن را می‌بیند.")));

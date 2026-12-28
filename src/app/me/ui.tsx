@@ -44,7 +44,7 @@ export function AskMine({ token, examples }: { token?: string; examples: string[
   const send = (q: string) => { if (q.trim().length < 3) return; setWords(q); setReply(null); start(async () => { const r = await askMine(q, token ?? "").catch(() => ({ error: "پاسخی نرسید. دوباره بپرسید." })); setReply(r); }); };
   return (
     <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); send(words); }}>
-      <div className="askbox"><input value={words} onChange={(e) => setWords(e.target.value)} maxLength={400} placeholder="سؤالتان را بنویسید" aria-label="سؤال" autoComplete="off" enterKeyHint="send" /><button className="btn" type="submit" disabled={busy || words.trim().length < 3}>بپرس</button></div>
+      <div className="askbox"><input value={words} onChange={(e) => setWords(e.target.value)} maxLength={400} placeholder="سؤالتان را بنویسید" aria-label="سؤال" autoComplete="off" enterKeyHint="send" /><button className="btn" type="submit" disabled={busy || words.trim().length < 3}>بپرسید</button></div>
       {!reply && !busy && <ul className="tries">{examples.map((x) => <li key={x}><button type="button" onClick={() => send(x)}>{x}</button></li>)}</ul>}
       <div aria-live="polite">
         {busy && <p className="told"><AiMark quiet busy />در حال خواندن نوشته‌های پزشک</p>}

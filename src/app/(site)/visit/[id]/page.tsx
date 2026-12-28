@@ -32,7 +32,7 @@ export default async function MyVisit({ params }: { params: Promise<{ id: string
                 <a className="btn" href={o.map} target="_blank" rel="noopener">مسیریابی</a>
                 <details className="leave"><summary className="link">نمی‌توانم بیایم</summary><form action={leave}><input type="hidden" name="id" value={v.id} /><p>این وقت به کس دیگری داده می‌شود.</p><button className="btn" type="submit">نوبت لغو شود</button></form></details>
               </div>
-            ) : <div className="acts"><a className="btn" href={`/book?office=${v.office}`}>گرفتن وقت دیگر</a></div>}
+            ) : <div className="acts"><a className="btn" href={`/book?office=${v.office}`}>گرفتن نوبت دیگر</a></div>}
           </>
         )}
       </main>

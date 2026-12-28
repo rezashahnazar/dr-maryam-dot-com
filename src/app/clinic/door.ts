@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { askEmail, askReset, codesOn, newPassword, passCode, sendAgain, sendCode, trusted } from "@/lib/codes";
+import { askEmail, askReset, codesOn, knownDevice, newPassword, passCode, sendAgain, sendCode, trusted } from "@/lib/codes";
 import { hasDb, pool } from "@/lib/db";
 import { normalMobile, readEmail, tidyName, validName } from "@/lib/input";
 import { demo } from "@/lib/mode";
@@ -34,7 +34,7 @@ export async function login(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const db = pool(), raw = text(f, "who").trim(), name = readEmail(raw) ?? normalMobile(raw);
     await slow("login", 10);
-    if (name && !(await allow(db, `login:${name}`, 10, 15))) throw new Refused(MANY);
+    if (name && !(await knownDevice(db, name, await deviceToken())) && !(await allow(db, `login:${name}`, 10, 15))) throw new Refused(MANY);
     const who = await knownBy(db, name, text(f, "password"));
     if (!who) throw new Refused("ایمیل یا رمز درست نیست.");
     if (codesOn() && who.verified && who.email && !(await trusted(db, who.id, await deviceToken()))) {
@@ -130,7 +130,7 @@ export async function forgot(_: State, f: FormData): Promise<State> {
     const db = pool(), email = readEmail(text(f, "email")), t = secret();
     if (!email) throw new Refused("نشانی ایمیل درست نیست.");
     await slow("forgot", 8, 60);
-    if (!(await allow(db, `forgot:${email}`, 4, 60))) throw new Refused("کد زیاد خواسته شد. یک ساعت بعد دوباره امتحان کنید.");
+    if (!(await allow(db, `forgot:${email}`, 4, 60)) || !(await allow(db, `forgot-day:${email}`, 8, 1440))) throw new Refused("کد زیاد خواسته شد. بعداً دوباره امتحان کنید.");
     await setStep("reset", t);
     // Done after the answer, so the time it takes says nothing either.
     after(() => askReset(db, email, t).catch((e: Error) => console.error("A code was not sent", e.message)));

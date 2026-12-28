@@ -19,7 +19,7 @@ import { toolsFor, type Tool } from "./tools";
 import { takenBy, visitOf, visitsOf } from "./visits";
 
 const DOES = ["book_visit", "change_visit", "visit_step", "cancel_visit", "add_return", "add_payment", "add_charge", "add_expense", "add_message", "add_patient", "add_day_off", "join_club", "give_credit"] as const;
-const OPENS: Record<string, [string, string]> = { today: ["/clinic", "امروز"], calendar: ["/clinic/calendar", "تقویم"], messages: ["/clinic/messages", "پیام‌ها"], returns: ["/clinic/returns", "برگشت‌ها"], money: ["/clinic/money", "حساب"], stock: ["/clinic/stock", "انبار"], club: ["/clinic/club", "باشگاه"], campaigns: ["/clinic/campaigns", "کمپین‌ها"], prices: ["/clinic/settings?view=prices", "قیمت‌ها"], hours: ["/clinic/settings?view=hours", "ساعت کار"] };
+const OPENS: Record<string, [string, string]> = { today: ["/clinic", "امروز"], calendar: ["/clinic/calendar", "تقویم"], messages: ["/clinic/messages", "پیام‌ها"], returns: ["/clinic/returns", "پیگیری‌ها"], money: ["/clinic/money", "حساب"], stock: ["/clinic/stock", "انبار"], club: ["/clinic/club", "باشگاه"], campaigns: ["/clinic/campaigns", "کمپین‌ها"], prices: ["/clinic/settings?view=prices", "قیمت‌ها"], hours: ["/clinic/settings?view=hours", "ساعت کار"] };
 export const commandTools = (s: Staff) => toolsFor(s, ["desk", "messages", "money", "club", "settings"], true).filter((t) => (DOES as readonly string[]).includes(t.name));
 
 /* what may leave as it is */

@@ -148,7 +148,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
       {intake && (
         <details className="panel more wide" open={intake.answers.yes.length > 0 || undefined}>
           <summary>پاسخ‌های پیش از ویزیت، {near(today(intake.at))}</summary>
-          {intake.answers.yes.length ? <ul className="yes">{intake.answers.yes.map((k) => <li key={k}>{intakeQuestions[k as keyof typeof intakeQuestions] ?? k} <b>بله</b></li>)}</ul> : <p className="hint">به همه‌ی سؤال‌ها «خیر» گفته است.</p>}
+          {intake.answers.yes.length ? <ul className="yes">{intake.answers.yes.map((k) => <li key={k}>{intakeQuestions[k as keyof typeof intakeQuestions] ?? k} <b>بله</b></li>)}</ul> : <p className="hint">به همه‌ی پرسش‌ها «خیر» گفته است.</p>}
           {intake.answers.note && <p>{intake.answers.note}</p>}
         </details>
       )}
@@ -214,7 +214,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
                 )}
               </Fold>
             )}
-            <Fold guide="rec-returns" title="برگشت‌ها" side={returns[0] ? near(returns[0].due) : "ندارد"}>
+            <Fold guide="rec-returns" title="پیگیری‌ها" side={returns[0] ? near(returns[0].due) : "ندارد"}>
               {returns.length > 0 && <ul className="plain">{returns.map((r) => <li key={r.id}><span>{r.item ? `${returnKind[r.kind]} ${itemName(r.item)}` : r.note || "تماس"}<small>{shortDay(r.due)}{r.booked && "، نوبت دارد"}</small></span><Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">لازم نیست</button></Act></li>)}</ul>}
               <details className="more"><summary>پیگیری تازه</summary>
                 <Act action={returnAdd} className="stack"><Hidden patient={id} office={office} /><div className="cols"><label className="f"><span>چند روز دیگر</span><input name="days" inputMode="numeric" required placeholder="۳۰" /></label><label className="f"><span>برای چه</span><input name="note" maxLength={300} autoComplete="off" /></label></div><button className="btn ghost" type="submit">ثبت</button></Act>

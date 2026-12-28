@@ -89,7 +89,7 @@ export async function readPhoto(db: Db, s: Staff, id: string) {
   const f = isId(id) ? await one<{ patient_id: string; path: string | null; bytes: Uint8Array | null; fresh: boolean }>(db, "select patient_id, path, bytes, at > now() - interval '12 hours' as fresh from clinic.photos where id = $1 and removed_at is null", [id]) : undefined;
   if (!f) throw new Refused("عکس پیدا نشد.");
   await mayOpen(db, s, f.patient_id);
-  if (s.role !== "doctor" && !(s.role === "assistant" && f.fresh)) throw new Refused("این عکس را پزشک می‌بیند.");
+  if (s.role !== "doctor" && !(s.role === "assistant" && f.fresh)) throw new Refused("این عکس را فقط پزشک می‌بیند.");
   const sealed = await sealedOf(f);
   if (!sealed) throw new Refused("این عکس هنوز از مطب نرسیده است.");
   return { patient: f.patient_id, bytes: unseal(await keyOf(db, f.patient_id), id, sealed) };

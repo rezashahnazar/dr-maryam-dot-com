@@ -61,9 +61,9 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
       <section className="panel quest" data-guide="start-ask">
         <span className="q-big-tick">{tick}</span>
         <h2>{stage ? stages[stage].done : "چیزی منتظر شما نیست"}</h2>
-        {more ? <p>{more.stage === "patients" ? "پیش از آنکه بیماران از سایت و صفحه‌ی خودشان استفاده کنند، چند چیز هست که باید شما ببینید. عجله‌ای نیست؛ روی صفحه‌ی امروز یادآوری می‌کنیم." : `هنوز ${faDigits(more.of - more.done)} پرسش از بخش اول مانده است.`}</p>
+        {more ? <p>{more.stage === "patients" ? "پیش از آنکه بیماران از سایت و صفحه‌ی خودشان استفاده کنند، چند چیز هست که باید شما ببینید. عجله‌ای نیست؛ در صفحه‌ی «امروز» یادآوری می‌کنیم." : `هنوز ${faDigits(more.of - more.done)} پرسش از بخش اول مانده است.`}</p>
           : later.length > 0 && <p>{faDigits(later.length)} پرسش دیگر هست که هیچ عجله‌ای ندارد. هر وقت خواستید از «راهنما» به اینجا برگردید.</p>}
-        <div className="do"><a className="btn" href="/clinic">برویم سر کار</a>{(more ?? later[0]) && <a className="btn ghost" href={`/clinic/start?q=${more ? more.next.id : later[0]!.id}`}>ادامه‌ی پرسش‌ها</a>}</div>
+        <div className="do"><a className="btn" href="/clinic">رفتن به «امروز»</a>{(more ?? later[0]) && <a className="btn ghost" href={`/clinic/start?q=${more ? more.next.id : later[0]!.id}`}>ادامه‌ی پرسش‌ها</a>}</div>
       </section>
     );
   }
@@ -80,8 +80,8 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
         <Body x={x} mine={mine} />
         {!mine && x.state === "open" && <p className="hint">این را پزشک تأیید می‌کند.</p>}
         <footer>
-          {x.state === "done" ? <p>ثبت شده است. هر وقت بخواهید می‌توانید عوضش کنید.</p> : x.state === "open" && <p>تا وقتی جواب ندهید: {x.until}</p>}
-          <a className="text" href={next ? `/clinic/start?q=${next.id}` : "/clinic"}>{next ? (x.state === "open" ? "بعداً، برو به بعدی" : "بعدی") : "برگشت به امروز"}</a>
+          {x.state === "done" ? <p>ثبت شده است. هر وقت بخواهید می‌توانید عوضش کنید.</p> : x.state === "open" && <p>تا جواب نداده‌اید: {x.until}</p>}
+          <a className="text" href={next ? `/clinic/start?q=${next.id}` : "/clinic"}>{next ? (x.state === "open" ? "بعداً جواب می‌دهم" : "پرسش بعدی") : "بازگشت به «امروز»"}</a>
         </footer>
       </section>
     );
@@ -90,7 +90,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
   async function Body({ x, mine }: { x: Step; mine: boolean }) {
     const say = (choice: string, label: string, cls = "btn") => mine && <Act action={decideIt} stay><Hidden topic={x.id} choice={choice} /><button className={cls} type="submit">{label}</button></Act>;
     /** What she wants changed goes to whoever looks after the texts, in her own words. */
-    const change = (label = "چیزی باید عوض شود", hint = "مثلاً: این را اضافه کنید، این جمله عوض شود") => mine && (
+    const change = (label = "نه، چیزی باید عوض شود", hint = "مثلاً: این را اضافه کنید، این جمله عوض شود") => mine && (
       <details className="more"><summary>{label}</summary><Act action={decideIt} className="stack" stay><Hidden topic={x.id} choice="note" /><textarea name="note" required maxLength={2000} placeholder={hint} aria-label={label} /><button className="btn ghost" type="submit">فرستادن</button></Act></details>
     );
     if (x.id === "team") {
@@ -105,10 +105,10 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
           <Act action={staffInvite} className="stack" stay>
             <Hidden role="assistant" />
             <label className="f"><span>ایمیل دستیار{here && " بعدی"}</span><input name="email" type="email" dir="ltr" required={codesOn()} autoComplete="off" /></label>
-            <div className="f where"><span>کدام مطب؟ هر دو هم می‌شود</span><div className="seg">{officeIds.map((o) => <label key={o}><input type="checkbox" name="offices" value={o} /><span>{offices[o].name}</span></label>)}</div></div>
+            <div className="f where"><span>کدام مطب؟ یک یا هر دو</span><div className="seg">{officeIds.map((o) => <label key={o}><input type="checkbox" name="offices" value={o} /><span>{offices[o].name}</span></label>)}</div></div>
             <button className={here ? "btn ghost" : "btn"} type="submit">فرستادن دعوت</button>
           </Act>
-          <p className="hint">خودش از ایمیل وارد می‌شود و نام و رمزش را می‌گذارد. بعداً هم از «تنظیمات، کارکنان» می‌توانید اضافه یا کم کنید.</p>
+          <p className="hint">دستیار از لینک داخل ایمیل وارد می‌شود و نام و رمزش را خودش می‌نویسد. بعداً هم می‌توانید در «تنظیمات، کارکنان» کسی را اضافه کنید یا حسابش را ببندید.</p>
           <div className="do">{here ? say("yes", "همین‌ها کافی است") : say("no", "فعلاً تنها کار می‌کنم", "btn ghost")}</div>
         </>
       );
@@ -118,7 +118,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
       return <><ul className="q-facts-list">{officeIds.map((o) => <li key={o}><b>{offices[o].name}</b><small>{offices[o].daysText}</small><span>{hoursText(o, hours) ?? "هنوز نوشته نشده"}</span></li>)}</ul><div className="do">{officeIds.every((o) => hoursText(o, hours)) ? <>{say("yes", "درست است")}<a className="btn ghost" href="/clinic/settings?view=hours&back=start">تغییر ساعت‌ها</a></> : <a className="btn" href="/clinic/settings?view=hours&back=start">نوشتن ساعت‌ها</a>}</div></>;
     }
     if (x.id === "prices") {
-      const p = await currentPrices(), toman = (n: number | null | undefined) => (n ? faDigits((n * 1000).toLocaleString("en-US").replace(/,/g, "٬")) : "—");
+      const p = await currentPrices(), toman = (n: number | null | undefined) => (n ? faDigits((n * 1000).toLocaleString("en-US").replace(/,/g, "٬")) : "ندارد");
       if (!p) return <div className="do"><a className="btn" href="/clinic/settings?view=prices&back=start">نوشتن قیمت‌ها</a></div>;
       return (
         <>
@@ -133,7 +133,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
       const f = await factsOf(db);
       return (
         <Act action={factsSave} className="stack" stay>
-          <div className="cols">{officeIds.map((o) => <label key={o} className="f"><span>واحد مطب {offices[o].name}</span><input name={o} inputMode="numeric" maxLength={5} defaultValue={faDigits(f.unit[o] ?? "")} /></label>)}</div>
+          <div className="cols">{officeIds.map((o) => <label key={o} className="f"><span>شماره‌ی واحد مطب {offices[o].name}</span><input name={o} inputMode="numeric" maxLength={5} defaultValue={faDigits(f.unit[o] ?? "")} /></label>)}</div>
           <label className="f"><span>هزینه‌ی ویزیت</span><Toman name="visit" value={f.visit} /></label>
           <label className="f"><span>شماره‌ی نظام پزشکی</span><input name="council" inputMode="numeric" maxLength={8} defaultValue={faDigits(f.council ?? "")} /></label>
           <label className="check"><input type="checkbox" name="english" value="1" defaultChecked={f.english} /><span>مطب به بیمار انگلیسی‌زبان هم جواب می‌دهد</span></label>
@@ -160,25 +160,25 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
     }
     if (x.id === "online") {
       const [on, staffed, hours] = await Promise.all([onlineOn(db), everyOfficeStaffed(db, codesOn()), hoursOf(db)]), timed = officeIds.every((o) => offices[o].days.every((d) => hours[o][d]));
-      const list: [string, boolean, string][] = [["کسی درخواست‌ها را می‌بیند", staffed, "/clinic/start?q=team"], ["ساعت هر دو مطب نوشته شده", timed, "/clinic/settings?view=hours&back=start"]];
+      const list: [string, boolean, string][] = [["در هر مطب کسی درخواست‌ها را می‌بیند", staffed, "/clinic/start?q=team"], ["ساعت هر دو مطب نوشته شده", timed, "/clinic/settings?view=hours&back=start"]];
       return <><ul className="q-facts-list">{list.map(([name, ok, href]) => <li key={name}><b>{name}</b><span className={ok ? "ok" : ""}>{ok ? "آماده" : <a className="text" href={href}>تکمیل</a>}</span></li>)}</ul>{on ? <div className="do">{say("no", "بستن رزرو آنلاین", "btn ghost")}</div> : <div className="do">{staffed && say("yes", "باز شود")}{say("no", "فعلاً بسته بماند", "btn ghost")}</div>}</>;
     }
     if (x.id === "club") {
       const r = await clubRules(db), rates = Object.values(r.rates).filter((n) => n > 0), some = (n: number, name: string) => (n > 0 ? [[name, <>{money(n)} تومان</>] as const] : []);
-      const lines: (readonly [string, React.ReactNode])[] = [["برگشت از هر پرداخت", rates.length ? `${faDigits(Math.min(...rates))} تا ${faDigits(Math.max(...rates))} درصد` : "ندارد"], ["سهم اعتبار در پرداخت بعدی", `تا ${faDigits(r.share)} درصد`], ["مهلت استفاده", `${faDigits(r.months)} ماه`], ...some(r.welcome, "هدیه‌ی عضویت"), ...some(r.birthday, "هدیه‌ی تولد"), ...some(r.back, "برگشت به‌موقع")];
+      const lines: (readonly [string, React.ReactNode])[] = [["اعتبار از هر پرداخت", rates.length ? `${faDigits(Math.min(...rates))} تا ${faDigits(Math.max(...rates))} درصد` : "ندارد"], ["سهم اعتبار در پرداخت بعدی", `تا ${faDigits(r.share)} درصد`], ["مهلت استفاده", `${faDigits(r.months)} ماه`], ...some(r.welcome, "هدیه‌ی عضویت"), ...some(r.birthday, "هدیه‌ی تولد"), ...some(r.back, "مراجعه‌ی به‌موقع")];
       return <><ul className="q-facts-list">{lines.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ul><div className="do">{r.on ? say("no", "بستن باشگاه", "btn ghost") : <>{say("yes", "باز شود")}{say("no", "فعلاً نه", "btn ghost")}</>}<a className="text" href="/clinic/club?view=rules">دیدن و تغییر قانون‌ها</a></div></>;
     }
     if (x.id === "answers") {
       const e = await lastExam(db);
       return (
         <>
-          <ol className="q-told-list"><li>اول مدل هوش مصنوعی آزمون می‌دهد{e?.passed ? "، که قبول شده است" : ""}.</li><li>بعد خودتان در مطب از آن سؤال می‌پرسید و جواب‌ها را درست یا نادرست می‌زنید.</li><li>وقتی بیشتر جواب‌ها درست بود، می‌توانید آن را برای بیماران باز کنید.</li></ol>
-          <div className="do">{mine && (e?.passed ? <a className="btn" href="/clinic/settings?view=guide&back=start">امتحان کردن در مطب</a> : <Act action={aiExam} stay><button className="btn ai" type="submit"><AiMark quiet />گرفتن آزمون، یک دو دقیقه</button></Act>)}{say("no", "فعلاً نه", "btn ghost")}</div>
+          <ol className="q-told-list"><li>اول مدل هوش مصنوعی آزمون می‌دهد{e?.passed ? "، که قبول شده است" : ""}.</li><li>بعد خودتان در مطب از آن سؤال می‌پرسید و زیر هر جواب، «درست بود» یا «درست نبود» را می‌زنید.</li><li>وقتی بیشتر جواب‌ها درست بود، می‌توانید آن را برای بیماران باز کنید.</li></ol>
+          <div className="do">{mine && (e?.passed ? <a className="btn" href="/clinic/settings?view=guide&back=start">امتحان کردن در مطب</a> : <Act action={aiExam} stay><button className="btn ai" type="submit"><AiMark quiet />گرفتن آزمون، یکی دو دقیقه</button></Act>)}{say("no", "فعلاً نه", "btn ghost")}</div>
         </>
       );
     }
     if (x.id === "screen") return <><div className="do">{say("no", "خودم در ویزیت می‌پرسم")}</div>{change("پرسش‌نامه‌ی کوتاه می‌خواهم", "نام یا متن پرسش‌نامه‌ای که می‌پسندید")}</>;
-    if (x.id === "texts") return <><ul className="q-links"><li><a href="/" target="_blank">صفحه‌ی اول</a></li>{treatments.map((t) => <li key={t.slug}><a href={`/treatments/${t.slug}`} target="_blank">{t.name}</a></li>)}</ul><div className="do">{say("yes", "خواندم، خوب است")}</div>{change("جایی باید عوض شود", "نام صفحه و جمله‌ای که باید عوض شود")}</>;
+    if (x.id === "texts") return <><ul className="q-links"><li><a href="/" target="_blank">صفحه‌ی اول</a></li>{treatments.map((t) => <li key={t.slug}><a href={`/treatments/${t.slug}`} target="_blank">{t.name}</a></li>)}</ul><div className="do">{say("yes", "خواندم، خوب است")}</div>{change("نه، جایی باید عوض شود", "نام صفحه و جمله‌ای که باید عوض شود")}</>;
     return null;
   }
 }

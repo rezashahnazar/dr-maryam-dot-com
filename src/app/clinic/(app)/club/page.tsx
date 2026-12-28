@@ -45,10 +45,10 @@ export default async function Club({ searchParams }: { searchParams: Promise<Rec
         {n && (
           <dl className="strip" data-guide="club-numbers">
             <div><dt>عضو</dt><dd>{faDigits(n.members)}</dd></div>
-            <div title="اعتباری که دست اعضاست و هنوز خرج نشده"><dt>اعتبار باز</dt><dd>{money(n.owed)}</dd></div>
+            <div title="اعتباری که دست اعضاست و هنوز خرج نشده"><dt>اعتبار خرج‌نشده</dt><dd>{money(n.owed)}</dd></div>
             <div title="تا ۴۵ روز دیگر"><dt>رو به پایان</dt><dd>{money(n.ending)}</dd></div>
             <div title="در سه ماه گذشته"><dt>خرج‌شده</dt><dd>{money(n.used)}</dd></div>
-            <div title={rest === null ? undefined : `بقیه ${faDigits(rest)}٪`}><dt>به‌موقع برگشتند</dt><dd>{ours === null ? "—" : <>{faDigits(ours)}٪{rest !== null && <i>بقیه {faDigits(rest)}٪</i>}</>}</dd></div>
+            <div title={rest === null ? undefined : `بقیه ${faDigits(rest)}٪`}><dt>به‌موقع برگشتند</dt><dd>{ours === null ? "نامشخص" : <>{faDigits(ours)}٪{rest !== null && <i>بقیه {faDigits(rest)}٪</i>}</>}</dd></div>
           </dl>
         )}
         <Members first={list} />
@@ -59,7 +59,7 @@ export default async function Club({ searchParams }: { searchParams: Promise<Rec
     const all = await cardBatches(db), sample = qrOf("https://www.dr-maryam.com/c/sample000000");
     return (
       <>
-        <Panel guide="club-card" title="باز کردن کارت"><OpenCard /></Panel>
+        <Panel guide="club-card" title="خواندن کارت"><OpenCard /></Panel>
         <Panel guide="club-batches" title="سفارش‌ها" className="flush">
           {all.length ? <ul className="batches">{all.map((b) => (
             <li key={b.id}><Face shapes={front(b.design, b.kind === "gift")} label="روی کارت" /><Face shapes={back(b.design, "00000000", sample, b.kind === "gift")} label="پشت کارت" />

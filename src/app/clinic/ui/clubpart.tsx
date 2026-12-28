@@ -15,7 +15,7 @@ export function ClubPart({ id, m, boss, history }: { id: string; m: Member; boss
       <ul className="plain facts">
         <li><span>سطح</span><b>{m.level.name}</b></li>
         {m.ending && <li><span>رو به پایان</span><b className="owes">{money(m.ending.toman)} تا {dayDate(m.ending.day)}</b></li>}
-        {m.coming > 0 && <li><span>در راه</span><b>{money(m.coming)}</b></li>}
+        {m.coming > 0 && <li><span>هنوز فعال نشده</span><b>{money(m.coming)}</b></li>}
         {number && <li><span>{plastic ? "کارت" : "کارت روی گوشی"}</span><b><bdi dir="ltr">{cardNumber(number)}</bdi></b></li>}
       </ul>
       <div className="do start">

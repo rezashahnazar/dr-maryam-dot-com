@@ -17,7 +17,7 @@ export async function saveFacts(db: Db, s: Staff, x: { karaj: string; tehran: st
   const plain = (v: string) => latinDigits(v).trim(), unit = (v: string) => { const n = plain(v); if (n && !/^\d{1,5}$/.test(n)) throw new Refused("واحد را فقط با عدد بنویسید."); return n || undefined; };
   const council = plain(x.council), visit = plain(x.visit).replace(/[,،٬\s]/g, "");
   if (council && !/^\d{3,8}$/.test(council)) throw new Refused("شماره‌ی نظام پزشکی را فقط با عدد بنویسید.");
-  if (visit && (!/^\d{4,8}$/.test(visit) || Number(visit) < 10_000)) throw new Refused("هزینه‌ی ویزیت را به تومان بنویسید.");
+  if (visit && (!/^\d{4,8}$/.test(visit) || Number(visit) < 10_000)) throw new Refused("هزینه‌ی ویزیت را کامل و به تومان بنویسید.");
   const v: Facts = { unit: { karaj: unit(x.karaj), tehran: unit(x.tehran) }, visit: visit ? Number(visit) : null, council: council || null, english: x.english };
   await db.query("insert into clinic.settings (key, value) values ('facts', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(v)]);
   await log(db, s.id, "facts.save");

@@ -42,7 +42,8 @@ export function nowOf(steps: readonly Step[]): { stage: Stage; next: Step; of: n
     const part = steps.filter((x) => x.stage === stage), next = part.find(waits);
     if (next) return { stage, next, of: part.length, done: part.filter((x) => !waits(x)).length };
   }
-  return null;
+  const back = steps.find((x) => x.state === "again");
+  return back ? { stage: "anytime", next: back, of: 1, done: 0 } : null;
 }
 /** The question after this one that still waits: the rest of its own part first, then from the top. */
 export function after(steps: readonly Step[], id: string): Step | undefined {

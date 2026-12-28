@@ -74,7 +74,7 @@ export const week: readonly { day: Weekday; full: string; short: string }[] = [
   { day: "Mon", full: "دوشنبه", short: "د" },
   { day: "Tue", full: "سه‌شنبه", short: "س" },
   { day: "Wed", full: "چهارشنبه", short: "چ" },
-  { day: "Thu", full: "پنج‌شنبه", short: "پ" },
+  { day: "Thu", full: "پنجشنبه", short: "پ" },
   { day: "Fri", full: "جمعه", short: "ج" },
 ];
 

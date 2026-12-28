@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     table("نوبت‌ها", ["روز", "ساعت", "مطب", "وضعیت"], visits.map((v) => [longDay(v.day), v.clock ? faDigits(v.clock) : "", offices[v.office].name, state[v.status] ?? ""])),
     table("درمان‌ها", ["روز", "درمان", "مقدار", "محل", "محصول", "سری ساخت"], all.filter((t) => !t.void_at).map((t) => [dayDate(t.day), t.name, t.amount ? `${faDigits(t.amount)} ${t.unit}` : "", t.areas.map((a) => a.area).join("، "), t.product ?? "", t.lot ?? ""])),
     plan ? `<h2>برنامه</h2><p>${esc(plan.body).replace(/\n/g, "<br>")}</p>` : "",
-    before ? table("پاسخ‌های پیش از ویزیت", ["سؤال", "پاسخ"], [...Object.entries(intakeQuestions).map(([k, q]) => [q, before.answers.yes.includes(k) ? "بله" : "خیر"]), ...(before.answers.note ? [["توضیح", before.answers.note]] : [])]) : "",
+    before ? table("پاسخ‌های پیش از ویزیت", ["پرسش", "پاسخ"], [...Object.entries(intakeQuestions).map(([k, q]) => [q, before.answers.yes.includes(k) ? "بله" : "خیر"]), ...(before.answers.note ? [["توضیح", before.answers.note]] : [])]) : "",
     table("پرداخت‌ها", ["روز", "مطب", "صورت‌حساب", "پرداخت", "با اعتبار"], paid.map((r) => [dayDate(r.day), offices[r.office].name, money(r.billed), money(r.paid), r.credit ? money(r.credit) : ""])),
     table("اعتبار باشگاه", ["روز", "شرح", "مبلغ"], credit.filter((x) => !x.void).map((x) => [dayDate(today(x.at)), x.label, money(x.toman)])),
   ].join("");

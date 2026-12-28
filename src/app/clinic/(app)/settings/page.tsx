@@ -39,14 +39,14 @@ import { Trial } from "../../ui/trial";
 export const maxDuration = 300;
 
 const did: Record<string, string> = {
-  "patient.open": "پرونده را باز کرد", "patient.reason": "دلیل باز کردن پرونده", "patient.add": "پرونده ساخت", "patient.edit": "مشخصات را تغییر داد", "treatment.add": "درمان ثبت کرد", "treatments.void": "درمان را خط زد", "notes.void": "یادداشت را خط زد",
+  "patient.open": "پرونده را باز کرد", "patient.reason": "دلیل باز کردن پرونده را نوشت", "patient.add": "پرونده ساخت", "patient.edit": "مشخصات را تغییر داد", "treatment.add": "درمان ثبت کرد", "treatments.void": "درمان را خط زد", "notes.void": "یادداشت را خط زد",
   "photo.add": "عکس اضافه کرد", "photo.remove": "عکس را پاک کرد", "consent.given": "رضایت ثبت کرد", "consent.withdrawn": "پس گرفتن رضایت را ثبت کرد", "payment.add": "پرداخت ثبت کرد", "payments.void": "پرداخت را خط زد", "charges.void": "هزینه را خط زد", "expenses.void": "هزینه‌ی مطب را خط زد",
   "stock.in": "بسته به انبار اضافه کرد", "stock.waste": "دور ریختن ثبت کرد", "stock.count": "موجودی را اصلاح کرد", "product.add": "کالا تعریف کرد", "day.close": "حساب روز را بست", "prices.save": "قیمت‌ها را ذخیره کرد", "staff.email": "ایمیلش را تأیید کرد", "staff.offices": "مطب‌های دستیار را تغییر داد", "online.on": "رزرو آنلاین را باز کرد", "online.off": "رزرو آنلاین را بست", "staff.reset": "رمزش را با کد عوض کرد", "staff.invite": "دعوت فرستاد", "staff.join": "حسابش را فعال کرد", "staff.first": "حساب اول را ساخت", "staff.on": "حساب را باز کرد", "staff.off": "حساب را بست",
   "plan.sign": "برنامه‌ی بیمار را امضا کرد", "ai.switch": "کارهای هوش مصنوعی را تغییر داد", "ai.exam": "از مدل آزمون گرفت", "passkey.add": "ورود با چهره یا اثر انگشت را روشن کرد", "passkey.drop": "یک دستگاه را از ورود با چهره برداشت", "reviews.save": "درخواست نظر را تغییر داد", "piece.post": "نوشته‌ای به کانال فرستاد",
   "piece.publish": "نوشته‌ای در سایت منتشر کرد", "piece.withdraw": "نوشته‌ای را از سایت برداشت", "followup.heard": "احوال بیمار را پرسید",
-  "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "راهنمای سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
+  "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "پاسخ به سؤال‌های سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
   "agent.did": "از دستیار هوشمند خواست", "agent.on": "دستیار هوشمند وصل کرد", "agent.off": "دستیار هوشمند را قطع کرد", "agent.record.on": "پرونده‌ی پزشکی را برای دستیار هوشمند باز کرد", "agent.record.off": "پرونده‌ی پزشکی را برای دستیار هوشمند بست", "campaign.new": "پیش‌نویس کمپین ساخت", "campaign.start": "کمپینی را امضا و روشن کرد", "campaign.stop": "کمپینی را بست", "club.join": "عضو باشگاه کرد", "club.leave": "عضویت را پایان داد", "club.card": "کارت باشگاه داد", "club.cards": "کارت سفارش داد", "club.lost": "کارت گم‌شده را بست", "club.gift": "اعتبار هدیه داد", "club.giftcard": "کارت هدیه فروخت", "club.giftused": "کارت هدیه را به اعتبار بیمار اضافه کرد", "club.rules": "قانون‌های باشگاه را تغییر داد",
-  "hours.save": "ساعت کار را تغییر داد", "closure.add": "تعطیلی ثبت کرد",
+  decide: "به پرسشی جواب داد", "decide.handled": "نکته‌ی پزشک را انجام داد", "facts.save": "مشخصات مطب را ذخیره کرد", "club.print": "فایل چاپ کارت گرفت", "link.on": "لینکی را روشن کرد", "link.off": "لینکی را خاموش کرد", "hours.save": "ساعت کار را تغییر داد", "closure.add": "تعطیلی ثبت کرد",
   signin: "وارد شد", backup: "نسخه‌ی پشتیبان گرفت", "pass.make": "لینک صفحه‌ی بیمار ساخت", "pass.end": "صفحه‌ی بیمار را بست", "link.add": "لینک ساخت", "obligation.done": "سررسید را انجام داد", "return.done": "پیگیری را بست", "return.dropped": "پیگیری را کنار گذاشت", "return.later": "پیگیری را عقب انداخت", "checkin.seen": "به خبر بیمار رسیدگی کرد",
 };
 
@@ -57,7 +57,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const links = menu.map((g) => <div key={g.group}><small>{g.group}</small>{g.items.map((x) => <a key={x.id} href={`/clinic/settings?view=${x.id}`} aria-current={x.id === view ? "page" : undefined}>{x.name}</a>)}</div>);
   return (
     <>
-      <Top title="تنظیمات">{q.back === "start" && <a className="btn ghost" href="/clinic/start">برگشت به پرسش‌ها</a>}</Top>
+      <Top title="تنظیمات">{q.back === "start" && <a className="btn ghost" href="/clinic/start">بازگشت به پرسش‌ها</a>}</Top>
       <div className="settings">
         <nav className="menu wide-only" aria-label="تنظیمات">{links}</nav>
         <details className="menu narrow-only"><summary>{title}</summary>{links}</details>
@@ -106,7 +106,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   }
   async function StaffView() {
     const [all, open] = await Promise.all([members(db), invites(db)]), names = (list: readonly OfficeId[]) => list.map((o) => offices[o].name).join(" و ");
-    const Pick = ({ now = [] }: { now?: readonly OfficeId[] }) => <div className="f where"><span>کدام مطب؟ هر دو هم می‌شود</span><div className="seg">{officeIds.map((o) => <label key={o}><input type="checkbox" name="offices" value={o} defaultChecked={now.includes(o)} /><span>{offices[o].name}</span></label>)}</div></div>;
+    const Pick = ({ now = [] }: { now?: readonly OfficeId[] }) => <div className="f where"><span>کدام مطب؟ یک یا هر دو</span><div className="seg">{officeIds.map((o) => <label key={o}><input type="checkbox" name="offices" value={o} defaultChecked={now.includes(o)} /><span>{offices[o].name}</span></label>)}</div></div>;
     return (
       <div className="two">
         <Panel guide="staff-list" title="کارکنان" className="flush">
@@ -187,7 +187,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 {offices[o].days.map((d) => <div key={d} className="hours"><b>{week.find((w) => w.day === d)!.full}</b><Time name={`${o}.${d}.opens`} value={hours[o][d]?.opens ?? ""} label="از" /><span>تا</span><Time name={`${o}.${d}.closes`} value={hours[o][d]?.closes ?? ""} label="تا" /></div>)}
               </div>
             ))}
-            <div className="cols"><label className="f"><span>طول هر نوبت (دقیقه)</span><input name="minutes" inputMode="numeric" defaultValue={faDigits(rules.minutes)} required /></label><label className="f"><span>رزرو آنلاین تا چند ساعت قبل</span><input name="hoursBefore" inputMode="numeric" defaultValue={faDigits(rules.hoursBefore)} required /></label></div>
+            <div className="cols"><label className="f"><span>طول هر نوبت (دقیقه)</span><input name="minutes" inputMode="numeric" defaultValue={faDigits(rules.minutes)} required /></label><label className="f"><span>رزرو آنلاین تا چند ساعت پیش از نوبت</span><input name="hoursBefore" inputMode="numeric" defaultValue={faDigits(rules.hoursBefore)} required /></label></div>
             
             <button className="btn" type="submit">ذخیره</button>
           </Act>
@@ -196,7 +196,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Panel guide="closures" title="تعطیلی‌ها">
           {closed.length > 0 && <ul className="plain">{closed.map((c) => <li key={c.id}><span>{c.label}<small>{shortDay(c.first)}{c.last !== c.first && ` تا ${shortDay(c.last)}`}، {c.office ? offices[c.office].name : "هر دو مطب"}</small></span><Act action={closureEnd} now="gone"><Hidden id={c.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
           <Act action={closureAdd} className="stack">
-            <label className="f"><span>چرا</span><input name="label" required maxLength={80} placeholder="مثل تعطیل رسمی یا سفر" autoComplete="off" /></label>
+            <label className="f"><span>دلیل</span><input name="label" required maxLength={80} placeholder="مثل تعطیل رسمی یا سفر" autoComplete="off" /></label>
             <div className="cols"><label className="f"><span>از</span><input name="first" required inputMode="numeric" placeholder="۱۴۰۵/۱۱/۲۲" /></label><label className="f"><span>تا (اگر چند روز است)</span><input name="last" inputMode="numeric" placeholder="۱۴۰۵/۱۱/۲۴" /></label></div>
             <label className="f"><span>مطب</span><select name="office">{s.role !== "assistant" && <option value="">هر دو مطب</option>}{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}</select></label>
             <button className="btn" type="submit">ثبت تعطیلی</button>
@@ -227,19 +227,19 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   async function AiView() {
     const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"], campaign: ["campaign"], command: ["command"] };
     const why: Record<Feature, string> = {
-      brief: "وقتی پرونده‌ای را باز می‌کنید، خلاصه‌اش آماده است. هر خط تاریخ منبعش را دارد.",
-      visit: "بگویید چه شد؛ یادداشت، درمان، مقدارها و تاریخ برگشت پر می‌شود. شما می‌بینید و ثبت می‌کنید.",
+      brief: "وقتی پرونده‌ای را باز می‌کنید، خلاصه‌اش آماده است. کنار هر خط، تاریخ یادداشتی که از آن آمده نوشته شده است.",
+      visit: "بگویید چه شد؛ یادداشت، درمان، مقدارها و تاریخ پیگیری پر می‌شود. شما می‌بینید و ثبت می‌کنید.",
       plan: "از یادداشت خودتان متنی ساده برای بیمار می‌نویسد. فقط با امضای شما در صفحه‌ی او دیده می‌شود.",
-      open: "هر صبح یادداشت‌های کسانی را که می‌آیند می‌خواند و آنچه باز مانده را با عین جمله‌ی خودتان یادآوری می‌کند.",
+      open: "هر صبح یادداشت‌های بیماران آن روز را می‌خواند و کارهای نیمه‌تمام را با عین جمله‌ی خودتان یادآوری می‌کند.",
       triage: "موضوع هر پیام را می‌گوید و پاسخی آماده می‌کند. می‌تواند پیام را به پزشک بسپارد، ولی از او پس نمی‌گیرد.",
       piece: "از حرف‌های یک ریل، کپشن، اسلاید و صفحه‌ی سایت می‌نویسد و ادعاها را برای تأیید جدا می‌کند.",
       campaign: "متن یک ایمیل کوتاه، از دلیل و روزی که خودتان انتخاب کرده‌اید. به پرونده‌ها کاری ندارد و پزشک امضا می‌کند.",
-      command: "در جعبه‌ی جست‌وجو یک جمله بنویسید؛ فرمش را پر می‌کند و شما تأیید می‌کنید. نام و شماره فرستاده نمی‌شود.",
+      command: "در کادر جست‌وجو یک جمله بنویسید؛ فرم آن کار را پر می‌کند و شما تأیید می‌کنید. نام و شماره فرستاده نمی‌شود.",
     };
     const wrong = exam?.sheet.marks.filter((m) => !m.ok) ?? [];
     return (
       <div className="two">
-      <Panel guide="ai-what" title="چه کارهایی بکند">
+      <Panel guide="ai-what" title="کارهای هوش مصنوعی">
         
         {!aiOn() && <p className="notice">هوش مصنوعی هنوز روشن نشده است.</p>}
         <Act action={aiSwitches} className="stack switches" stay>
@@ -279,7 +279,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Act action={guideStage} className="stack" stay>
               {([["off", "خاموش"], ["staff", "فقط آزمایش در مطب"], ["patients", "بیماران در سایت"]] as const).map(([v, name]) => <label key={v} className="check"><input type="radio" name="stage" value={v} defaultChecked={v === stage} disabled={!aiOn() || (v === "patients" && !open && stage !== "patients")} /><span>{name}</span></label>)}
               <p className="line"><span>درست در آزمایش</span><b>{faDigits(t.good)} از {faDigits(TRIAL.right)}</b></p>{!exam?.passed && !demo() && <p className="hint"><a href="/clinic/settings?view=ai">آزمون مدل</a> هم باید قبول شده باشد.</p>}
-              {ways.length > 0 && <fieldset className="picks"><legend>وقتی برای بیماران روشن است، خودش جواب بدهد در</legend>{ways.map((c) => <label key={c} className="check"><input type="checkbox" name="channels" value={c} defaultChecked={auto.includes(c)} disabled={!open && stage !== "patients"} /><span>{channels[c]}</span></label>)}</fieldset>}
+              {ways.length > 0 && <fieldset className="picks"><legend>وقتی برای بیماران باز است، در این‌ها هم خودش جواب بدهد</legend>{ways.map((c) => <label key={c} className="check"><input type="checkbox" name="channels" value={c} defaultChecked={auto.includes(c)} disabled={!open && stage !== "patients"} /><span>{channels[c]}</span></label>)}</fieldset>}
               {aiOn() && <button className="btn" type="submit">ذخیره</button>}
             </Act>
           </Panel>
@@ -292,7 +292,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     const mine = await channelsOf(db), state = await Promise.all(directs.map(async (c) => ({ c, set: connected(c), on: await isConnected(db, c) })));
     return (
       <div className="two">
-      <Panel guide="channels-in" title="پیام‌هایی که خودشان می‌آیند">
+      <Panel guide="channels-in" title="پیام‌هایی که خودکار می‌رسد">
         <ul className="plain">{state.map(({ c, set, on }) => (
           <li key={c}><span>{channels[c]}<small>{on ? "وصل است" : set ? "آماده‌ی وصل شدن" : "هنوز وصل نشده"}</small></span>{set && <Act action={channelConnect} stay><Hidden channel={c} /><button className={on ? "text" : "btn small"} type="submit">{on ? "دوباره وصل شود" : "وصل شود"}</button></Act>}</li>
         ))}</ul>
@@ -311,7 +311,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   }
   async function HubView() {
     const [list, clash, st] = await Promise.all([hubs(db), conflicts(db), isHub() ? hubState(db) : null]);
-    const words: Record<string, string> = { both: "در هر دو جا تغییر کرده بود. آخرین تغییر ماند.", orphan: "به چیزی اشاره می‌کند که نرسیده است." };
+    const words: Record<string, string> = { both: "در هر دو جا تغییر کرده بود. آخرین تغییر ماند.", orphan: "مربوط به چیزی است که هنوز به اینجا نرسیده است." };
     const titles: Record<string, string> = { settings: "تنظیمات", members: "عضو باشگاه", cards: "کارت", visits: "نوبت", patients: "بیمار", returns: "پیگیری", messages: "پیام", staff: "همکار", closes: "بستن حساب", obligations: "سررسید", prices: "قیمت", products: "کالا", batches: "سری ساخت", links: "لینک", hours: "ساعت کار", closures: "تعطیلی" };
     const label = (r: Record<string, unknown> | null) => (r ? [r.name, r.label, r.day, r.clock, r.status].filter((x) => typeof x === "string").map((x) => faDigits(x as string)).join("، ") : "");
     return (
@@ -325,9 +325,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </Panel>
         ) : (
           <Panel guide="hub" title="رایانه‌های مطب">
-            {list.length > 0 && <ul className="plain">{list.map((h) => <li key={h.id}><span>مطب {offices[h.office].name}<small>{h.seen_at ? `آخرین تماس ${when(h.seen_at)}` : "هنوز تماس نگرفته"}</small></span><Act action={hubEnd} now="gone"><Hidden id={h.id} /><button className="text" type="submit">بستن دسترسی</button></Act></li>)}</ul>}
+            {list.length > 0 && <ul className="plain">{list.map((h) => <li key={h.id}><span>مطب {offices[h.office].name}<small>{h.seen_at ? `آخرین اتصال ${when(h.seen_at)}` : "هنوز وصل نشده"}</small></span><Act action={hubEnd} now="gone"><Hidden id={h.id} /><button className="text" type="submit">بستن دسترسی</button></Act></li>)}</ul>}
             
-            <Act action={hubNew} className="stack" stay><label className="f"><span>مطب</span><select name="office">{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}</select></label><button className="btn ghost" type="submit">ساختن کلید</button></Act>
+            {s.role !== "doctor" ? <p className="hint">کلید این رایانه همه‌ی پرونده‌ها را باز می‌کند، پس پزشک آن را می‌سازد.</p> : <Act action={hubNew} className="stack" stay><label className="f"><span>مطب</span><select name="office">{s.offices.map((o) => <option key={o} value={o}>{offices[o].name}</option>)}</select></label><button className="btn ghost" type="submit">ساختن کلید</button></Act>}
           </Panel>
         )}
         <Panel guide="hub-both" title="تغییرهای هم‌زمان">
@@ -348,13 +348,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <li key={m.id}><input type="hidden" name="person" value={m.id} /><span><b>{m.name}</b><small>{roleName[m.role]}{!m.verified && "، ایمیلش هنوز تأیید نشده"}</small></span>
               <div className="seg">{([["doctor", "هشدار"], ...m.offices.map((o) => [o, offices[o].name] as const)] as const).map(([k, label]) => <label key={k}><input type="checkbox" name={`to.${m.id}`} value={k} defaultChecked={m.alerts.includes(k)} /><span>{label}</span></label>)}</div></li>
           ))}</ul>
-          {mailOn() && <label className="check"><input type="checkbox" name="test" value="1" /><span>یک ایمیل آزمایشی هم بفرست</span></label>}
+          {mailOn() && <label className="check"><input type="checkbox" name="test" value="1" /><span>یک ایمیل آزمایشی هم فرستاده شود</span></label>}
           <button className="btn" type="submit">ذخیره</button>
         </Act>
         
         {trouble && trouble.failed + trouble.waiting > 0 && <p className="bad">{trouble.failed ? `${faDigits(trouble.failed)} ایمیل نرسید. ` : ""}{trouble.waiting ? `${faDigits(trouble.waiting)} ایمیل در صف است. ` : ""}{trouble.last && <bdi dir="ltr">{trouble.last}</bdi>}</p>}
       </Panel>
-      <Panel guide="reviews" title="خواستن نظر">
+      <Panel guide="reviews" title="درخواست نظر">
         <Act action={reviewsSave} className="stack" stay>
           
           {officeIds.map((o) => <label key={o} className="f"><span>لینک صفحه‌ی مطب {offices[o].name} در گوگل</span><input name={o} type="url" dir="ltr" defaultValue={ask[o] ?? ""} maxLength={400} /></label>)}
@@ -383,7 +383,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <details className="more"><summary>بعد چه بگویم؟</summary><ul className="how"><li>«امروز چه خبر است؟»</li><li>«فهرست تماس‌های امروز را بساز.»</li><li>«برای خانم رستگار سه‌شنبه بعدازظهر وقت پیدا کن.»</li><li>«جواب پیام‌ها را آماده کن تا ببینم.»</li></ul></details>
           </div>
         </Panel>
-        <Panel guide="agents-list" title="وصل‌ها" className="flush">
+        <Panel guide="agents-list" title="دستیارهای وصل‌شده" className="flush">
           {list.length ? <ul className="lines">{list.map((a) => <li key={a.id}><span>{a.name}<small>{a.areas.map((x) => areasOf[x].name).join("، ")}{a.writes ? "" : "، فقط دیدن"}</small></span><small>{a.owner !== s.name && `${a.owner}، `}{a.used_at ? near(today(a.used_at)) : "هنوز استفاده نشده"}</small><Act action={agentEnd} now="gone"><Hidden id={a.id} /><button className="text" type="submit">قطع شود</button></Act></li>)}</ul> : <Empty>هنوز چیزی وصل نیست.</Empty>}
         </Panel>
         {s.role === "doctor" && clinicalOn() && <Panel guide="agents-record"><Act action={agentRecord} stay><Hidden on={open ? "" : "1"} /><div className="switch-line"><span><b>پرونده‌ی پزشکی {open ? "برای دستیار هوشمند شما باز است" : "بسته است"}</b><small>یادداشت و درمان از مطب به شرکت سازنده‌ی دستیارتان می‌رود.</small></span><button className="btn ghost small" type="submit">{open ? "بسته شود" : "باز شود"}</button></div></Act></Panel>}
@@ -402,7 +402,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     const store = demo() || isHub() || Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
     const rows: [string, boolean, string][] = [
       ["پرونده‌ی پزشکی", clinicalOn(), "یادداشت، درمان، عکس و صفحه‌ی بیمار"],
-      ["عکس‌ها", store, "هر عکس با کلید همان بیمار رمز می‌شود"],
+      ["عکس‌ها", store, "هر عکس رمزشده نگه داشته می‌شود"],
       ["هوش مصنوعی", aiOn(), "نام و شماره‌ی بیمار فرستاده نمی‌شود"],
       ["ایمیل", mailOn(), "تأیید نوبت، یادآوری و خبرها"],
     ];

@@ -11,7 +11,7 @@ import { one, transaction, type Db, type Q } from "./db";
 import { mailOn, sendNow } from "./mail";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
-import { allow, checkPassword, hashPassword, log, openSession, secret, sha, type Staff } from "./staff";
+import { allow, checkPassword, hashPassword, log, openSession, secret, sha, shutOut, type Staff } from "./staff";
 
 export const codesOn = () => mailOn();
 export const STEP_MINUTES = 15;
@@ -27,7 +27,7 @@ const MINUTES = 10;
 const words: Record<Kind, { subject: string; what: string; unasked: string }> = {
   enter: { subject: "کد ورود", what: "کد ورود به برنامه‌ی مطب:", unasked: `اگر شما نبودید، کسی رمزتان را دارد. همین حالا عوضش کنید:\n${ORIGIN}/clinic/forgot` },
   email: { subject: "کد تأیید ایمیل", what: "کد تأیید ایمیل شما در برنامه‌ی مطب:", unasked: "اگر شما نبودید، کاری لازم نیست." },
-  reset: { subject: "کد رمز تازه", what: "کد گذاشتن رمز تازه در برنامه‌ی مطب:", unasked: "اگر شما نبودید، کاری لازم نیست. رمزتان عوض نشده است." },
+  reset: { subject: "کد رمز تازه", what: "کد شما برای ساختن رمز تازه در برنامه‌ی مطب:", unasked: "اگر شما نبودید، کاری لازم نیست. رمزتان عوض نشده است." },
 };
 const letter = (kind: Kind, email: string, code: string) => sendNow(email, `${words[kind].subject}: ${code}`, `${words[kind].what}\n\n${code}\n\nتا ۱۰ دقیقه کار می‌کند. آن را به هیچ‌کس ندهید.\n\n${words[kind].unasked}`);
 const hashOf = (token: string, code: string) => sha(`${token}:${code}`), fresh = () => String(randomInt(1_000_000)).padStart(6, "0");
@@ -38,7 +38,7 @@ const notSent = () => new Refused("ایمیل فرستاده نشد. چند دق
 /** Sends a code. What it returns belongs in the browser that asked. */
 export async function sendCode(db: Db, staff: string, kind: Kind, email: string, token = secret()) {
   await db.query("delete from clinic.codes where until < now()");
-  if (!(await allow(db, `code:${staff}`, 8, 60))) throw new Refused("کد زیاد خواسته شد. یک ساعت بعد دوباره امتحان کنید.");
+  if (!(await allow(db, `code:${staff}`, 8, 60))) throw new Refused("چند بار پشت سر هم کد خواسته‌اید. یک ساعت دیگر دوباره امتحان کنید.");
   const code = fresh();
   await db.query("insert into clinic.codes (token_hash, staff_id, kind, email, code_hash, until) values ($1, $2, $3, $4, $5, now() + make_interval(mins => $6))", [sha(token), staff, kind, email, hashOf(token, code), MINUTES]);
   if (!(await letter(kind, email, code))) { await db.query("delete from clinic.codes where token_hash = $1", [sha(token)]); throw notSent(); }
@@ -62,6 +62,9 @@ export async function askReset(db: Db, email: string, token: string) {
 export type Passed = { kind: "enter" | "email"; session?: string; device: string; first: boolean } | { kind: "reset" };
 const trust = async (q: Q, staff: string) => { const t = secret(); await q.query("delete from clinic.devices where until < now()"); await q.query("insert into clinic.devices (token_hash, staff_id, until) values ($1, $2, now() + make_interval(days => $3))", [sha(t), staff, DEVICE_DAYS]); return t; };
 export const trusted = async (q: Q, staff: string, device: string | undefined) => Boolean(device && (await one(q, "select 1 from clinic.devices where token_hash = $1 and staff_id = $2 and until > now()", [sha(device), staff])));
+
+/** Whether this browser has shown a code for that name, so a stranger who guesses at the name does not lock its owner out here. */
+export const knownDevice = async (q: Q, name: string, device: string | undefined) => Boolean(device && (await one(q, "select 1 from clinic.devices d join clinic.staff s on s.id = d.staff_id where d.token_hash = $1 and d.until > now() and (s.email = $2 or s.mobile = $2)", [sha(device), name])));
 
 /** Reads a code. `signed` is whoever is signed in here, needed to confirm an address. */
 export async function passCode(db: Db, token: string, given: string, signed?: string): Promise<Passed> {
@@ -104,12 +107,12 @@ export async function newPassword(db: Db, token: string, password: string) {
   const out = await transaction(db, async (c) => {
     const row = await one<{ staff_id: string; email: string }>(c, "delete from clinic.codes where token_hash = $1 and kind = 'reset' and passed and until > now() returning staff_id, email", [sha(token)]);
     const who = row && (await one(c, "update clinic.staff set password = $2, invite_hash = null, invite_until = null where id = $1 and active and email = $3 returning id", [row.staff_id, hash, row.email]));
-    if (!who) throw new Refused("مهلتش گذشت. از اول شروع کنید.");
-    for (const t of ["sessions", "passkeys", "devices", "codes"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [row.staff_id]);
+    if (!who) throw new Refused("مهلت این کد گذشت. در صفحه‌ی ورود دوباره «رمز را فراموش کرده‌ام» را بزنید.");
+    await shutOut(c, row.staff_id);
     await log(c, row.staff_id, "staff.reset");
     return { email: row.email, session: await openSession(c, row.staff_id), device: await trust(c, row.staff_id) };
   });
-  await sendNow(out.email, "رمز شما عوض شد", "رمز حساب شما در برنامه‌ی مطب عوض شد و همه‌ی دستگاه‌های دیگر بیرون رفتند.\n\nاگر شما نبودید، همین حالا به مدیر سیستم خبر بدهید.");
+  await sendNow(out.email, "رمز شما عوض شد", "رمز حساب شما در برنامه‌ی مطب عوض شد و از همه‌ی دستگاه‌های دیگر خارج شدید.\n\nاگر شما نبودید، همین حالا به مدیر سیستم خبر بدهید.");
   return out;
 }
 /** "r•••••r@gmail.com": enough to know which mailbox to open. */

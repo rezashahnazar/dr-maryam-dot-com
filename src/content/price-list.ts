@@ -11,7 +11,7 @@ export const priceGroups: readonly PriceGroup[] = [
   { id: "injections", name: "تزریقات", items: [
     { id: "botox-face", name: "بوتاکس صورت یا نفرتی‌تی", for: ["botox"] },
     { id: "botox-area", name: "بوتاکس یک ناحیه", for: ["botox"] },
-    { id: "botox-underarm", name: "بوتاکس زیربغل", for: ["botox"] },
+    { id: "botox-underarm", name: "بوتاکس زیر بغل", for: ["botox"] },
     { id: "mesobotox", name: "مزوبوتاکس کل صورت", for: ["botox"] },
     { id: "filler-innofill", name: "فیلر اینووسنس و فیوریج", for: ["filler"] },
     { id: "filler-alcaresa", name: "فیلر آلکاریسا", note: "در تهران موجود نیست", for: ["filler"] },
@@ -33,8 +33,8 @@ export const priceGroups: readonly PriceGroup[] = [
     { id: "plla-lanluma", name: "PLLA lanluma", for: ["collagen-stimulator"] },
   ] },
   { id: "meso", name: "مزوتراپی و PRP", items: [
-    { id: "prp-scalp", name: "پی‌آر‌پی یا پی‌آراف سر", for: ["prp", "hair-loss"] },
-    { id: "prp-face", name: "پی‌آر‌پی یا پی‌آراف صورت", for: ["prp"] },
+    { id: "prp-scalp", name: "پی‌آر‌پی یا پی‌آر‌اف سر", for: ["prp", "hair-loss"] },
+    { id: "prp-face", name: "پی‌آر‌پی یا پی‌آر‌اف صورت", for: ["prp"] },
     { id: "meso-prp", name: "مزوتراپی با PRF یا PRP", for: ["prp", "mesotherapy"] },
     { id: "needling-prp", name: "مزونیدلینگ با PRP", for: ["prp"] },
     { id: "alpagina", name: "آلپاژینا" },
@@ -47,7 +47,7 @@ export const priceGroups: readonly PriceGroup[] = [
   ] },
   { id: "laser", name: "لیزر", items: [
     { id: "co2-face", name: "لیزر CO2 فول فیس", for: ["co2-laser"] },
-    { id: "subcision-co2-face", name: "ساب‌سیژن و لیزر CO2 فول فیس", for: ["subcision"] },
+    { id: "subcision-co2-face", name: "سابسیژن و لیزر CO2 فول فیس", for: ["subcision"] },
   ] },
   { id: "surgery", name: "جراحی‌های کوچک", items: [
     { id: "biopsy", name: "بیوپسی بدون بخیه", for: ["skin-biopsy"] },

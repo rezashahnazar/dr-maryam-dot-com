@@ -27,7 +27,7 @@ export default async function Card({ params, searchParams }: { params: Promise<{
     <div className="me"><Frame><div className="gate">
       {face}
       {!card ? <><h1>این کارت پیدا نشد</h1><Phones /></>
-        : card.state === "blank" ? <><h1>این کارت هنوز فعال نشده است</h1><p>در مطب با یک نگاه فعال می‌شود.</p><Phones /></>
+        : card.state === "blank" ? <><h1>این کارت هنوز فعال نشده است</h1><p>آن را به مطب بیاورید تا برایتان فعال شود.</p><Phones /></>
           : card.state === "lost" || (card.state === "ended" && !gift) ? <><h1>این کارت بسته شده است</h1><p>اگر آن را پیدا کرده‌اید، لطفاً به مطب خبر بدهید.</p><Phones /></>
             : gift ? (card.state === "active" ? <><h1>{(card.toman ?? 0).toLocaleString("fa-IR")} تومان هدیه برای شما</h1><p>کارت را در مطب نشان دهید، یا در صفحه‌ی خودتان به اعتبارتان اضافه کنید.</p><div className="acts"><a className="btn" href="/book">گرفتن نوبت</a><a className="btn ghost" href="/me">صفحه‌ی من</a></div></> : <><h1>این هدیه استفاده شده است</h1><Phones /></>)
               : <><h1>کارت باشگاه</h1><p>برای دیدن اعتبار، چهار رقم آخر موبایلتان را بنویسید.</p><ByCard action={byCard} card={card.code} /></>}

@@ -31,7 +31,7 @@ export const START: ClubRules = {
   friend: { giver: 0, guest: 0 },
   levels: [{ name: "همراه", visits: 0, plus: 0 }, { name: "همراه نقره‌ای", visits: 4, plus: 1 }, { name: "همراه طلایی", visits: 8, plus: 2 }],
 };
-export const creditKinds = { visit: "از پرداخت", welcome: "خوش‌آمد", birthday: "تولد", friend: "معرفی", return: "برگشت به‌موقع", gift: "هدیه‌ی مطب", card: "کارت هدیه", campaign: "پیشنهاد" } as const;
+export const creditKinds = { visit: "از پرداخت", welcome: "خوش‌آمد", birthday: "تولد", friend: "معرفی", return: "مراجعه‌ی به‌موقع", gift: "هدیه‌ی مطب", card: "کارت هدیه", campaign: "پیشنهاد" } as const;
 export type CreditKind = keyof typeof creditKinds;
 
 /** The faces a card can have. Print colors are in millimetres and CMYK in src/lib/cardprint.ts. */

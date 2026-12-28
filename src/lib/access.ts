@@ -33,7 +33,7 @@ export async function mayOpen(q: Q, s: Staff, patient: string) {
   if (s.role === "admin" && !(await hasReason(q, s, patient))) throw new Refused("برای این کار باید دلیل باز کردن پرونده ثبت شده باشد.");
 }
 export const mayWorkAt = (s: Staff, office: string) => {
-  if (!s.offices.includes(office as Staff["offices"][number])) throw new Refused("این مطب با شما نیست.");
+  if (!s.offices.includes(office as Staff["offices"][number])) throw new Refused("شما به این مطب دسترسی ندارید.");
 };
 export const doctorOnly = (s: Staff) => {
   if (s.role !== "doctor") throw new Refused("این کار با پزشک است.");

@@ -26,7 +26,7 @@ export function Tell({ token = "", letter = "", signs, phones }: { token?: strin
       </fieldset>
       <label><span>اگر سؤالی دارید، اینجا بنویسید</span><textarea name="body" rows={3} maxLength={1000} /></label>
       {state.error && <p className="err" role="alert">{state.error}</p>}
-      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال فرستادن…" : some.signs ? "خبر بده" : letter && !some.words ? "حالم خوب است" : "فرستادن"}</button>
+      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال فرستادن…" : some.signs ? "خبر می‌دهم" : letter && !some.words ? "حالم خوب است" : "فرستادن"}</button>
     </form>
   );
 }

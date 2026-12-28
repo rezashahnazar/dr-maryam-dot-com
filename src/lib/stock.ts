@@ -73,7 +73,7 @@ export async function adjust(db: Db, s: Staff, batch: string, kind: "waste" | "c
     const b = await batchOf(c, batch);
     if (!b) throw new Refused("این سری پیدا نشد.");
     mayWorkAt(s, b.office);
-    const delta = kind === "waste" ? -qty : qty - b.left;
+    const delta = kind === "waste" ? -qty : Math.round((qty - b.left) * 1000) / 1000;
     if (delta === 0) return;
     if (kind === "waste" && qty > b.left) throw new Refused("بیشتر از موجودی است.");
     await c.query("insert into clinic.stock_moves (batch_id, kind, qty, note, staff_id) values ($1, $2, $3, $4, $5)", [batch, kind, delta, note.trim().slice(0, 200) || null, s.id]);

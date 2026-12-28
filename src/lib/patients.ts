@@ -61,7 +61,7 @@ export async function editPatient(db: Db, s: Staff, id: string, d: Details) {
   await db.query("update clinic.patients set name = $2, mobile = $3, birth_year = $4, email = $5, updated_at = now() where id = $1", [id, d.name, d.mobile, d.birth_year, d.email ?? null]);
   // Their own page was opened with the old number and address together, so it closes with either of them.
   if (old && (old.mobile !== d.mobile || (old.email ?? null) !== (d.email ?? null))) await db.query("delete from clinic.patient_sessions where patient_id = $1", [id]);
-  await log(db, s.id, "patient.edit", { patient: id, detail: { from: { name: old?.name, mobile: old?.mobile } } });
+  await log(db, s.id, "patient.edit", { patient: id, detail: { from: { name: old?.name, mobile: old?.mobile, email: old?.email } } });
 }
 
 /* notes and warnings: written once, crossed out if wrong */
@@ -78,7 +78,7 @@ export async function addNote(db: Db, s: Staff, patient: string, kind: "note" | 
   if (s.role === "admin") throw new Refused("این کار با شما نیست.");
   const text = body.trim();
   if (!text) throw new Refused("متن خالی است.");
-  await db.query("insert into clinic.notes (id, patient_id, visit_id, kind, body, staff_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6)", [id ?? null, patient, isId(visit) ? visit : null, kind, text.slice(0, 8000), s.id]);
+  await db.query("insert into clinic.notes (id, patient_id, visit_id, kind, body, staff_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6) on conflict (id) do nothing", [id ?? null, patient, isId(visit) ? visit : null, kind, text.slice(0, 8000), s.id]);
 }
 
 /** Crosses out one row of an append-only table. The row stays readable. */

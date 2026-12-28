@@ -22,12 +22,12 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
         <Sheet label="بسته رسید" title={`رسیدن بسته به مطب ${offices[office].name}`} className="btn">
           {list.length ? (
             <Delivery office={office} products={list.map((p) => ({ id: p.id, name: p.name, unit: p.unit, gtins: p.gtins }))} />
-          ) : <p className="hint">اول کالا را تعریف کنید.</p>}
+          ) : <p className="hint">اول با «کالای تازه»، کالا را تعریف کنید.</p>}
         </Sheet>
         <Sheet label="کالای تازه" title="تعریف کالا">
           <Act action={productNew} className="stack">
             <label className="f"><span>نام</span><input name="name" required maxLength={80} autoComplete="off" /></label>
-            <div className="cols"><label className="f"><span>واحد شمارش</span><input name="unit" required list="units" maxLength={20} autoComplete="off" /></label><label className="f"><span>خبر بده وقتی کمتر از</span><input name="low" inputMode="decimal" /></label></div>
+            <div className="cols"><label className="f"><span>واحد شمارش</span><input name="unit" required list="units" maxLength={20} autoComplete="off" /></label><label className="f"><span>هشدار وقتی کمتر از</span><input name="low" inputMode="decimal" /></label></div>
             <datalist id="units">{["واحد", "سی‌سی", "ویال", "سرنگ", "عدد"].map((u) => <option key={u} value={u} />)}</datalist>
             <fieldset className="picks"><legend>در کدام درمان‌ها مصرف می‌شود</legend>{priceGroups.map((g) => <details key={g.id} className="more"><summary>{g.name}</summary>{g.items.map((i) => <label key={i.id} className="check"><input type="checkbox" name="items" value={i.id} /><span>{i.name}</span></label>)}</details>)}</fieldset>
             <button className="btn wide" type="submit">ذخیره</button>
@@ -35,7 +35,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<Re
         </Sheet>
       </Top>
       {s.offices.length > 1 && <nav className="tabs">{s.offices.map((o) => <a key={o} href={`/clinic/stock?office=${o}`} aria-current={o === office ? "page" : undefined}>{offices[o].name}</a>)}</nav>}
-      {list.length === 0 && <Panel guide="stock-list"><Empty>هنوز کالایی تعریف نشده است.</Empty></Panel>}
+      {list.length === 0 && <Panel guide="stock-list"><Empty>هنوز کالایی تعریف نشده است. از «کالای تازه» شروع کنید.</Empty></Panel>}
       <div className="shelf">
         {list.map((p) => {
           const mine = boxes.filter((b) => b.product_id === p.id), left = mine.filter((b) => b.expires >= now).reduce((n, b) => n + b.left, 0), bad = trouble.filter((t) => t.product === p.name);

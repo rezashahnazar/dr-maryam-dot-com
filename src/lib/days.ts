@@ -71,10 +71,10 @@ export function persianMonth(day: string): [string, string] {
   while (persianParts(addDays(last, 1))[2] !== 1) last = addDays(last, 1);
   return [first, last];
 }
-/** The same day some Persian months later, or that month's last day. */
-export function addPersianMonths(day: string, n: number) {
-  const [y, m, d] = persianParts(day);
-  const at = m - 1 + n, year = y + Math.floor(at / 12), month = (at % 12) + 1;
+/** The same day some Persian months later, or that month's last day. `keep` is the day of the month it was first set for. */
+export function addPersianMonths(day: string, n: number, keep?: number | null) {
+  const [y, m, at0] = persianParts(day), d = keep ?? at0;
+  const at = m - 1 + n, year = y + Math.floor(at / 12), month = (((at % 12) + 12) % 12) + 1;
   for (let k = d; k > 27; k--) { const out = fromPersian(`${year}/${month}/${k}`); if (out) return out; }
   return fromPersian(`${year}/${month}/${Math.min(d, 28)}`)!;
 }

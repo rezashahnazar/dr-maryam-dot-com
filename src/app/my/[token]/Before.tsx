@@ -13,7 +13,7 @@ export function Before({ token, questions }: { token: string; questions: [string
       {questions.map(([k, q]) => (
         <fieldset key={k}><legend>{q}</legend>{([["yes", "بله"], ["no", "خیر"]] as const).map(([v, name]) => <label key={v}><input type="radio" name={k} value={v} required /><span>{name}</span></label>)}</fieldset>
       ))}
-      <label><span>اگر جواب جایی بله است یا چیز دیگری هست، بنویسید</span><textarea name="note" rows={3} maxLength={600} /></label>
+      <label><span>اگر به پرسشی «بله» گفته‌اید یا نکته‌ی دیگری هست، توضیح بدهید</span><textarea name="note" rows={3} maxLength={600} /></label>
       {state.error && <p className="err" role="alert">{state.error}</p>}
       <button className="btn" type="submit" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت"}</button>
     </form>

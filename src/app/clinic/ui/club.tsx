@@ -127,12 +127,12 @@ export function Rules({ rules, paid, all, days }: { rules: ClubRules; paid: Reco
     <Act action={clubRulesSave} className="rules" stay>
       <section className="panel" data-guide="club-switch">
         <label className="switch-line"><span><b>{on ? "باشگاه باز است" : "باشگاه بسته است"}</b></span><input type="checkbox" name="on" value="1" checked={on} onChange={(e) => setOn(e.target.checked)} className="toggle" /></label>
-        <dl className="strip bare"><div><dt>هزینه‌ی سه ماه گذشته با این درصدها</dt><dd>{all ? fa(Math.round(cost / 1000) * 1000) : "—"}</dd></div><div><dt>سهم از دریافتی</dt><dd>{all ? `${fa((cost / all) * 100, 1)}٪` : "—"}</dd></div></dl>
+        <dl className="strip bare"><div><dt>هزینه‌ی سه ماه گذشته با این درصدها</dt><dd>{all ? fa(Math.round(cost / 1000) * 1000) : "نامشخص"}</dd></div><div><dt>سهم از دریافتی</dt><dd>{all ? `${fa((cost / all) * 100, 1)}٪` : "نامشخص"}</dd></div></dl>
       </section>
       <section className="panel flush folds">
-        <details className="fold" open data-guide="club-rates"><summary><b>بازگشت از پرداخت</b></summary><div>{rateGroups.map((g) => <div key={g.id} className="rule"><span>{g.name}</span><Percent name={`rate.${g.id}`} value={rates[g.id] ?? 0} onChange={(n) => setRates((r) => ({ ...r, [g.id]: n }))} /></div>)}</div></details>
+        <details className="fold" open data-guide="club-rates"><summary><b>اعتبار از هر پرداخت، به درصد</b></summary><div>{rateGroups.map((g) => <div key={g.id} className="rule"><span>{g.name}</span><Percent name={`rate.${g.id}`} value={rates[g.id] ?? 0} onChange={(n) => setRates((r) => ({ ...r, [g.id]: n }))} /></div>)}</div></details>
         <details className="fold" data-guide="club-gifts"><summary><b>هدیه‌ها</b></summary><div>
-          <Row name="برگشت به‌موقع"><Toman name="back" value={rules.back} label="برگشت به‌موقع" /></Row><Row name="تولد"><Toman name="birthday" value={rules.birthday} label="تولد" /></Row><Row name="خوش‌آمد"><Toman name="welcome" value={rules.welcome} label="خوش‌آمد" /></Row>
+          <Row name="مراجعه‌ی به‌موقع"><Toman name="back" value={rules.back} label="مراجعه‌ی به‌موقع" /></Row><Row name="تولد"><Toman name="birthday" value={rules.birthday} label="تولد" /></Row><Row name="خوش‌آمد"><Toman name="welcome" value={rules.welcome} label="خوش‌آمد" /></Row>
           <Row name="معرفی، به معرف"><Toman name="giver" value={rules.friend.giver} label="به معرف" /></Row><Row name="معرفی، به نفر تازه"><Toman name="guest" value={rules.friend.guest} label="به نفر تازه" /></Row>
         </div></details>
         <details className="fold" data-guide="club-levels"><summary><b>سطح‌ها</b></summary><div>{[0, 1, 2].map((i) => { const l = rules.levels[i]; return <div key={i} className="level-row"><input name={`level.${i}.name`} defaultValue={l?.name ?? ""} aria-label="نام سطح" maxLength={30} />{i ? <label><span>از</span><input name={`level.${i}.visits`} defaultValue={fa(l?.visits ?? i * 4)} inputMode="numeric" /><span>ویزیت در سال</span></label> : <span className="soft">همه</span>}<label><span>+</span><input name={`level.${i}.plus`} defaultValue={fa(l?.plus ?? 0, 1)} inputMode="decimal" /><span>٪</span></label></div>; })}</div></details>
@@ -141,9 +141,9 @@ export function Rules({ rules, paid, all, days }: { rules: ClubRules; paid: Reco
           <div className="chips-in">{days.map((d) => <label key={d.key}><input type="checkbox" name="calm" value={d.key} defaultChecked={rules.quiet.hours.some((h) => `${h.office}.${h.weekday}` === d.key)} /><span>{d.name}</span></label>)}</div>
           <Row name="از ساعت"><Time name="calm.from" value={rules.quiet.hours[0]?.from ?? "13:00"} label="از" /></Row><Row name="تا ساعت"><Time name="calm.to" value={rules.quiet.hours[0]?.to ?? "15:00"} label="تا" /></Row>
         </div></details>
-        <details className="fold" data-guide="club-limits"><summary><b>حد و مهلت</b></summary><div>
+        <details className="fold" data-guide="club-limits"><summary><b>سقف و مهلت</b></summary><div>
           <Row name="حداکثر سهم اعتبار از هر حساب، درصد"><input name="share" defaultValue={fa(rules.share)} inputMode="numeric" aria-label="سهم" /></Row><Row name="حداکثر اعتبار از هر ویزیت"><Toman name="cap" value={rules.cap} label="حداکثر" /></Row>
-          <Row name="چند روز بعد باز شود"><input name="opens" defaultValue={fa(rules.opens)} inputMode="numeric" aria-label="روز" /></Row><Row name="چند ماه بماند"><input name="months" defaultValue={fa(rules.months)} inputMode="numeric" aria-label="ماه" /></Row>
+          <Row name="چند روز بعد قابل استفاده شود"><input name="opens" defaultValue={fa(rules.opens)} inputMode="numeric" aria-label="روز" /></Row><Row name="چند ماه بماند"><input name="months" defaultValue={fa(rules.months)} inputMode="numeric" aria-label="ماه" /></Row>
         </div></details>
       </section>
       <button className="btn" type="submit">ذخیره</button>

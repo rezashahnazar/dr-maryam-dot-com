@@ -72,7 +72,7 @@ export async function take(db: Db, waitId: string, time: string, now = new Date(
     if (!f || !w) return null;
     await c.query("select pg_advisory_xact_lock(hashtext($1))", [`${f.office} ${f.day}`]);
     if (!(await isFree(c, f.office, f.day, f.clock, now))) return null;
-    const v = w.visit_id ? await one<{ id: string; status: Status; day: string; clock: string | null }>(c, "select id, status, day, clock from clinic.visits where id = $1 and status in ('new', 'confirmed') and day >= $2 for update", [w.visit_id, today(now)]) : undefined;
+    const v = await one<{ id: string; status: Status; day: string; clock: string | null }>(c, "select id, status, day, clock from clinic.visits where (id = $1 or ($1::uuid is null and mobile = $3 and name = $4 and office = $5)) and status in ('new', 'confirmed') and day >= $2 order by day limit 1 for update", [w.visit_id, today(now), w.mobile, w.name, f.office]);
     await c.query("update clinic.freed set taken_by = $2, taken_at = now() where id = $1", [f.id, w.id]);
     await c.query("update clinic.waitlist set status = 'taken' where id = $1", [w.id]);
     if (!v) return { f, w };

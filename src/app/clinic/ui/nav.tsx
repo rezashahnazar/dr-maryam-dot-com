@@ -9,7 +9,7 @@ const every: [string, string, ReactNode][] = [
   ["/clinic/calendar", "تقویم", icon(<><rect x="4" y="5.5" width="16" height="14.5" rx="3" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></>)],
   ["/clinic/patients", "بیماران", icon(<><circle cx="12" cy="8.5" r="3.8" /><path d="M4.8 20c.6-3.6 3.5-5.6 7.2-5.6s6.6 2 7.2 5.6" /></>)],
   ["/clinic/messages", "پیام‌ها", icon(<path d="M5 5.5h14a1.6 1.6 0 0 1 1.6 1.6v8.3A1.6 1.6 0 0 1 19 17h-7l-4.4 3.4V17H5a1.6 1.6 0 0 1-1.6-1.6V7.1A1.6 1.6 0 0 1 5 5.5z" />)],
-  ["/clinic/returns", "برگشت‌ها", icon(<><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20.4 3.6v4h-4" /></>)],
+  ["/clinic/returns", "پیگیری‌ها", icon(<><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20.4 3.6v4h-4" /></>)],
   ["/clinic/club", "باشگاه", icon(<><rect x="3.500" y="6" width="17" height="12.500" rx="3" /><path d="M12 15.300l-2.500-2.300a1.600 1.600 0 0 1 2.500-2 1.600 1.600 0 0 1 2.500 2z" /></>)],
   ["/clinic/campaigns", "کمپین‌ها", icon(<><path d="M4 10.2v3.600a1.200 1.200 0 0 0 1.200 1.200H8l8.500 4V5L8 9H5.200A1.200 1.200 0 0 0 4 10.200z" /><path d="M19.500 9.700a4 4 0 0 1 0 4.600" /></>)],
   ["/clinic/money", "حساب", icon(<><rect x="3.5" y="6" width="17" height="12.5" rx="3" /><path d="M3.5 10.5h17M7.5 15h3" /></>)],

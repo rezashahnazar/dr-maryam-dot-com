@@ -204,7 +204,7 @@ Anyone on the staff can connect an AI agent of their own from **Settings → My 
 
 - `src/lib/mcp.ts` speaks the Model Context Protocol: revision 2026-07-28, and the older ones through `initialize`. `src/lib/agents.ts` is the sign-in (OAuth 2.1 with PKCE, client metadata documents, and registration for clients that still use it). A key lasts an hour and turns over by itself; 60 days without use ends the connection.
 - `src/lib/tools.ts` lists what an agent can do. Each tool runs the same code as the screens, with that person's own rights and office, and is written in the log with the agent's name.
-- Whatever is marked `ask` there waits in the app until the person presses yes: cancelling, answering a message, crossing something out, giving credit, starting a campaign, publishing, prices, hours, and every entry in a medical record. A request ends after 24 hours. The rest, such as booking a visit or entering a payment, is done at once.
+- Whatever is marked `ask` there waits in the app until the person presses yes: cancelling, answering a message, crossing something out, giving credit, starting a campaign, publishing, changing a patient's details, prices, hours, and every entry in a medical record. A request ends after 24 hours. The rest, such as booking a visit or entering a payment, is done at once.
 - Medical records stay closed to agents until the doctor opens them in the same section.
 - `/mcp/site` needs no key and does only what the site does. `llms.txt` says where both are.
 

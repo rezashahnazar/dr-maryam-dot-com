@@ -38,11 +38,11 @@ export async function firstSteps(q: Q, s: Staff): Promise<Start[]> {
   const [visit, pay, talk, box, close, key] = await Promise.all([mine("clinic.visit_events where staff_id = $1"), mine("clinic.payments where staff_id = $1"), mine("clinic.messages where closed_by = $1"), mine("clinic.batches where created_by = $1"), mine("clinic.closes where staff_id = $1"), mine("clinic.passkeys where staff_id = $1")]);
   return [
     { id: "visit", title: "اولین نوبت را ثبت کنید", line: "یا درخواستی را قطعی کنید", done: visit, guide: "today" },
-    { id: "pay", title: "اولین پرداخت", line: "در پرونده‌ی همان بیمار", done: pay, guide: "pay" },
+    { id: "pay", title: "اولین پرداخت را ثبت کنید", line: "در پرونده‌ی همان بیمار", done: pay, guide: "pay" },
     { id: "talk", title: "به یک پیام جواب بدهید", line: "ایمیل و پیام‌رسان در یک فهرست", done: talk, guide: "messages" },
     { id: "box", title: "یک بسته را وارد انبار کنید", line: "با خواندن کد روی جعبه", done: box, guide: "stock" },
     { id: "close", title: "حساب یک روز را ببندید", line: "آخر شب، دو دقیقه", done: close, guide: "pay" },
-    { id: "passkey", title: "ورود با چهره یا اثر انگشت", line: "دیگر رمز و کد لازم نیست", done: key, guide: "account" },
+    { id: "passkey", title: "ورود با چهره یا اثر انگشت را روشن کنید", line: "دیگر رمز و کد لازم نیست", done: key, guide: "account" },
   ];
 }
 

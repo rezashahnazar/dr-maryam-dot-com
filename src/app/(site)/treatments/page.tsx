@@ -20,7 +20,7 @@ export default function TreatmentsPage() {
       <Header />
       <main className="page">
         <h1>درمان‌ها</h1>
-        <p className="lead">برای هر درمان، اول معاینه می‌کنیم. بعد درباره‌ی روشی که به کار شما می‌آید تصمیم می‌گیریم.</p>
+        <p className="lead">برای هر درمان، اول معاینه می‌کنیم. بعد درباره‌ی روشی که برای شما مناسب است تصمیم می‌گیریم.</p>
         {groups.map((g) => (
           <section key={g.id} className="index" aria-labelledby={`g-${g.id}`}>
             <h2 id={`g-${g.id}`}>{g.name}</h2>

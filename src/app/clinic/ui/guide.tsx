@@ -49,7 +49,7 @@ export function GuideRoot({ guides, first, state: saved, name, role, remember, w
         <div className="coach mid" role="dialog" aria-label="پایان راهنما">
           <button type="button" className="x" onClick={() => setEnded(null)} aria-label="بستن">{cross}</button>
           <span className="tick">{tick}</span><h2>تمام شد</h2>
-          <p>{asks ? "حالا چند پرسش کوتاه هست که فقط شما جوابش را می‌دانید. یکی‌یکی، و هر کدام را خواستید برای بعد." : next ? `راهنمای بعدی: ${next.title}. ${next.line}.` : "همه‌ی راهنماها را دیده‌اید."}</p>
+          <p>{asks ? "حالا چند پرسش کوتاه هست که فقط شما جوابش را می‌دانید. یکی‌یکی می‌پرسیم و هر کدام را خواستید، برای بعد بگذارید." : next ? `راهنمای بعدی: ${next.title}. ${next.line}.` : "همه‌ی راهنماها را دیده‌اید."}</p>
           <div className="do">{asks ? <a className="btn" href="/clinic/start" onClick={() => setEnded(null)}>دیدن پرسش‌ها</a> : next && <button type="button" className="btn" onClick={() => tools.start(next.id)}>{next.title}</button>}<button type="button" className="text" onClick={() => setEnded(null)}>بعداً</button></div>
         </div>
       )}
@@ -127,9 +127,9 @@ function Pointer({ guide, i, go, close, finish }: { guide: Guide; i: number; go:
 }
 
 const hello: Record<string, { line: string; first: readonly string[] }> = {
-  doctor: { line: "نوبت، پرونده، انبار و حساب هر دو مطب یک‌جاست و همه‌چیز از قبل آماده شده است.", first: [] },
+  doctor: { line: "نوبت، پرونده، انبار و حساب هر دو مطب یک‌جاست و همه چیز از پیش آماده شده است.", first: [] },
   assistant: { line: "نوبت، پرداخت، انبار و پیام‌های مطب یک‌جاست.", first: ["today", "calendar", "pay", "messages"] },
-  admin: { line: "ساعت، همکاران، قیمت و رزرو آنلاین را از اینجا تنظیم می‌کنید.", first: [] },
+  admin: { line: "ساعت کار، کارکنان، قیمت‌ها و رزرو آنلاین را از اینجا تنظیم می‌کنید.", first: [] },
 };
 /** Once, on the first day: who you are here, a quick way in, and the one thing you want to see first. */
 function Welcome({ name, role, guides }: { name: string; role: string; guides: readonly Guide[] }) {
@@ -143,7 +143,7 @@ function Welcome({ name, role, guides }: { name: string; role: string; guides: r
         <Progress of={steps} at={i} />
         {i === 0 && <><h2 id={id}>{role === "doctor" && !name.startsWith("دکتر") ? "دکتر " : ""}{name}، خوش آمدید</h2><p>{mine.line}</p><p>لازم نیست چیزی را از قبل بلد باشید. هر جا سؤالی داشتید، دکمه‌ی «راهنما» همان صفحه را قدم‌به‌قدم نشان می‌دهد.</p></>}
         {quick && i === 1 && <><h2 id={id}>دفعه‌ی بعد بدون رمز</h2><p>این دستگاه را یک بار ثبت کنید. از این به بعد با چهره یا اثر انگشت وارد می‌شوید.</p><PasskeyAdd /></>}
-        {choose && !picks.length && <><h2 id={id}>از کجا شروع کنیم؟</h2><ul className="picks-first"><li><button type="button" onClick={() => { leave(); start("today"); }}><b>گشتی در برنامه</b><small>صفحه‌ی اول را در چند قدم نشان می‌دهیم.</small></button></li><li><button type="button" onClick={() => { leave(); router.push("/clinic/start"); }}><b>{role === "doctor" ? "چند پرسش کوتاه" : "پرسش‌های راه‌اندازی"}</b><small>یکی‌یکی. هر کدام را خواستید بگذارید برای بعد.</small></button></li></ul></>}
+        {choose && !picks.length && <><h2 id={id}>از کجا شروع کنیم؟</h2><ul className="picks-first"><li><button type="button" onClick={() => { leave(); start("today"); }}><b>گشتی در برنامه</b><small>صفحه‌ی اول را در چند قدم نشان می‌دهیم.</small></button></li><li><button type="button" onClick={() => { leave(); router.push("/clinic/start"); }}><b>{role === "doctor" ? "چند پرسش کوتاه" : "پرسش‌های راه‌اندازی"}</b><small>یکی‌یکی. هر کدام را خواستید، برای بعد بگذارید.</small></button></li></ul></>}
         {choose && picks.length > 0 && <><h2 id={id}>اول کدام را ببینیم؟</h2><p>روی خود برنامه نشان می‌دهیم.</p><ul className="picks-first">{picks.map((g) => <li key={g.id}><button type="button" onClick={() => { leave(); start(g.id); }}><b>{g.title}</b><small>{g.line}</small></button></li>)}</ul></>}
         <div className="do">{!choose && <button type="button" className="btn" autoFocus onClick={() => setI(i + 1)}>ادامه</button>}{i > 0 && <button type="button" className="text" onClick={() => setI(i - 1)}>قبلی</button>}<button type="button" className="text later" onClick={leave}>{choose ? "خودم نگاه می‌کنم" : "بعداً"}</button></div>
       </div>

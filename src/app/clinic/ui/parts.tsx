@@ -18,7 +18,7 @@ const number = new Intl.NumberFormat("fa-IR");
 export const money = (n: number) => number.format(n);
 export const Money = ({ n, unit = true }: { n: number; unit?: boolean }) => <span className="money"><bdi>{money(n)}</bdi>{unit && <i> تومان</i>}</span>;
 export const Phone = ({ mobile }: { mobile: string }) => <a className="phone" href={`tel:${mobile}`}><bdi dir="ltr">{faDigits(`${mobile.slice(0, 4)} ${mobile.slice(4, 7)} ${mobile.slice(7)}`)}</bdi></a>;
-export const Clock = ({ at }: { at: string | null }) => <bdi dir="ltr" className="clock">{at ? faDigits(at) : "—"}</bdi>;
+export const Clock = ({ at }: { at: string | null }) => <bdi dir="ltr" className="clock">{at ? faDigits(at) : ""}</bdi>;
 
 export function Top({ title, sub, children, guide }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; guide?: string }) {
   return <header className="top"><div data-guide={guide}><h1>{title}{guide && <HelpAt at={guide} />}</h1>{sub && <p>{sub}</p>}</div>{children && <div className="acts" data-guide={guide?.replace(/-top$/, "-new")}>{children}</div>}</header>;

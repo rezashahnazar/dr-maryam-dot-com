@@ -26,6 +26,7 @@ export async function savePiece(db: Db, s: Staff, id: string, d: { title: string
   canWrite(s);
   const p = await pieceOf(db, id), slug = d.slug.trim().toLowerCase() || null;
   if (!p) throw new Refused("پیدا نشد.");
+  if (p.published_at) doctorOnly(s);
   if (slug && !/^[a-z0-9][a-z0-9-]{2,60}$/.test(slug)) throw new Refused("نشانی را با حروف انگلیسی، عدد و خط تیره بنویسید، مثل why-not-day-one.");
   if (d.treatment && !bySlug(d.treatment)) throw new Refused("درمان پیدا نشد.");
   await db.query("update clinic.pieces set title = $2, caption = $3, slides = $4, body = $5, doubts = $6, slug = $7, treatment = $8, updated_at = now() where id = $1",
@@ -40,7 +41,7 @@ export async function publishPiece(db: Db, s: Staff, id: string, on: boolean) {
   if (on) {
     if (p.title.length < 5 || p.body.length < 200) throw new Refused("عنوان یا متن هنوز کوتاه است.");
     if (!p.slug) throw new Refused("نشانی صفحه را بنویسید.");
-    if (p.doubts.some((x) => !x.ok)) throw new Refused("اول همه‌ی موردهای «باید تأیید شود» را ببینید و علامت بزنید.");
+    if (p.doubts.some((x) => !x.ok)) throw new Refused("اول همه‌ی موارد «باید تأیید شود» را ببینید و علامت بزنید.");
   }
   await db.query("update clinic.pieces set published_at = case when $2 then coalesce(published_at, now()) end, signed_by = case when $2 then $3::uuid end, updated_at = now() where id = $1", [id, on, s.id]);
   await log(db, s.id, on ? "piece.publish" : "piece.withdraw", { detail: { slug: p.slug } });
@@ -51,7 +52,7 @@ export async function postPiece(db: Db, s: Staff, id: string, to: string) {
   if (to !== "telegram" && to !== "bale") throw new Refused("پیدا نشد.");
   const p = await pieceOf(db, id), chat = (await channelsOf(db))[to];
   if (!p?.published_at || !p.slug) throw new Refused("اول صفحه را در سایت منتشر کنید.");
-  if (!chat || !connected(to)) throw new Refused("اول کانال را در تنظیمات، بخش پیام‌رسان‌ها، وصل کنید.");
+  if (!chat || !connected(to)) throw new Refused("اول کانال را در «تنظیمات، پیام‌های رسیده» وصل کنید.");
   if (p.posted[to]) throw new Refused("این نوشته قبلاً به کانال رفته است.");
   const why = await sendTo(db, to, chat, `${p.caption.trim() || p.title}\n\n${ORIGIN}/read/${p.slug}`);
   if (why) throw new Refused(`به کانال ${channelNames[to]} نرسید: ${why.slice(0, 120)}. ربات باید در کانال مدیر باشد.`);

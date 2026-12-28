@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { readAhead } from "@/lib/ai";
+import { clockNow } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { sendFollowups } from "@/lib/followups";
 import { renewInstagram, sweepLetters } from "@/lib/inbound";
@@ -13,9 +14,12 @@ export const maxDuration = 300;
 
 /**
  * Vercel calls this each morning. It writes the day's summary once, and hands over letters that failed or were too far
- * ahead. Calling it again does nothing new, so it needs no password.
+ * ahead. Calling it again does nothing new, and before eight it does nothing at all, so nobody else can choose the hour
+ * patients hear from the clinic. With CRON_SECRET set, only Vercel may call it.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const key = process.env.CRON_SECRET;
+  if (key ? req.headers.get("authorization") !== `Bearer ${key}` : clockNow() < "08:00") return new Response(null, { status: key ? 401 : 204 });
   if (!hasDb()) return Response.json({ ok: true });
   const db = pool();
   await renewInstagram(db);

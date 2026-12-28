@@ -33,8 +33,14 @@ async function matches(password: string, stored: string | null) {
 }
 export const checkPassword = (password: string) => {
   if (password.length < MIN_PASSWORD) throw new Refused("رمز باید دست‌کم ۱۰ حرف یا عدد داشته باشد.");
-  if (password.length > 200) throw new Refused("رمز خیلی بلند است.");
+  if (password.length > 200) throw new Refused("رمز خیلی طولانی است. کوتاه‌ترش کنید.");
 };
+
+/** Everything that lets this person in from somewhere else. */
+export async function shutOut(q: Q, id: string) {
+  for (const t of ["sessions", "passkeys", "devices", "codes", "agent_codes"]) await q.query(`delete from clinic.${t} where staff_id = $1`, [id]);
+  await q.query("update clinic.agents set ended_at = now(), access_hash = null, refresh_hash = null where staff_id = $1 and ended_at is null", [id]);
+}
 
 /* sessions */
 const cols = "s.id, s.name, s.role, s.offices, s.email, s.email_ok is not null as verified";
@@ -113,7 +119,7 @@ export async function invite(db: Db, by: Staff, m: { email?: string | null; role
 /** The same invitation with a new link. The old link stops working. */
 export async function inviteAgain(db: Db, by: Staff, id: string) {
   const old = canManageStaff(by) && isId(id) ? await one<{ email: string | null; role: Role; offices: OfficeId[] }>(db, "select email, role, offices from clinic.invites where id = $1", [id]) : undefined;
-  if (!old) throw new Refused("این دعوت دیگر نیست.");
+  if (!old) throw new Refused("این دعوت دیگر برقرار نیست. دوباره دعوت کنید.");
   if (!old.email) await db.query("delete from clinic.invites where id = $1", [id]);
   return { ...old, ...(await invite(db, by, old)) };
 }
@@ -143,7 +149,7 @@ export const lapsed = async (q: Q, token: string) => one<{ id: string; email: st
 /** Gives a lapsed invitation a new link. It is only ever sent to the address that was invited. */
 export async function renew(db: Db, token: string) {
   const next = secret();
-  const row = await one<{ email: string; role: Role; offices: OfficeId[] }>(db, "update clinic.invites set token_hash = $2, until = now() + make_interval(hours => $3) where token_hash = $1 and until <= now() and email is not null returning email, role, offices", [sha(token), sha(next), INVITE_HOURS]);
+  const row = await one<{ email: string; role: Role; offices: OfficeId[] }>(db, "update clinic.invites set token_hash = $2, until = now() + make_interval(hours => $3) where token_hash = $1 and until <= now() and until > now() - interval '30 days' and email is not null returning email, role, offices", [sha(token), sha(next), INVITE_HOURS]);
   return row && { ...row, token: next };
 }
 /** Uses a link once. Whoever holds it may have been handed it, so the address is proved afterwards. */
@@ -166,7 +172,7 @@ export async function join(db: Db, token: string, password: string, about?: { na
       if (!old) throw gone();
       id = old.id;
     }
-    for (const t of ["sessions", "passkeys", "devices", "codes"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [id]);
+    await shutOut(c, id);
     await log(c, id, "staff.join");
     return openSession(c, id);
   });
@@ -194,7 +200,7 @@ export async function setActive(db: Db, by: Staff, id: string, active: boolean) 
     const row = await one<{ name: string }>(c, "update clinic.staff set active = $2 where id = $1 and (role <> 'doctor' or $3) returning name", [id, active, by.role === "doctor"]);
     if (!row) throw new Refused("حساب پزشک را فقط پزشک تغییر می‌دهد.");
     // A closed account loses its devices too, so opening it again does not let a lost phone back in.
-    if (!active) for (const t of ["sessions", "passkeys", "devices", "codes"]) await c.query(`delete from clinic.${t} where staff_id = $1`, [id]);
+    if (!active) { await shutOut(c, id); await c.query("delete from clinic.invites where created_by = $1", [id]); }
     await log(c, by.id, active ? "staff.on" : "staff.off", { detail: { who: row.name } });
   });
 }

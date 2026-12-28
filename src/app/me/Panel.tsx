@@ -61,9 +61,9 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
           </section>
           {(ask || full) && (
             <ul className="todo">
-              {ask && <li><Sheet className="row hot" title="پیش از ویزیت" label={<><b>چند سؤال پیش از ویزیت</b><span>یک دقیقه</span></>}><Before token={token ?? ""} questions={Object.entries(intakeQuestions)} /></Sheet></li>}
+              {ask && <li><Sheet className="row hot" title="پیش از ویزیت" label={<><b>چند پرسش پیش از ویزیت</b><span>یک دقیقه</span></>}><Before token={token ?? ""} questions={Object.entries(intakeQuestions)} /></Sheet></li>}
               {health && <li><Sheet className="row" title="حالتان چطور است؟" label={<><b>سؤال یا مشکلی دارم</b><span>به مطب می‌رسد</span></>}><Tell token={token ?? ""} signs={Object.entries(signs)} phones={phones} /></Sheet></li>}
-              {stage === "patients" && <li><Sheet className="row" title="بپرسید" label={<><b>بپرسید</b><span>{plan ? "از برنامه‌ی خودتان و سایت" : "از نوشته‌های سایت"}</span></>}><AskMine token={token} examples={[...(plan ? ["تا کی ورزش نکنم؟"] : []), ...(first ? ["نوبت بعدی من کی است؟"] : []), "مطب تهران چه روزهایی باز است؟"]} /></Sheet></li>}
+              {stage === "patients" && <li><Sheet className="row" title="بپرسید" label={<><b>بپرسید</b><span>{plan ? "پاسخ از برنامه‌ی شما و سایت" : "پاسخ از نوشته‌های سایت"}</span></>}><AskMine token={token} examples={[...(plan ? ["تا کی ورزش نکنم؟"] : []), ...(first ? ["نوبت بعدی من کی است؟"] : []), "مطب تهران چه روزهایی باز است؟"]} /></Sheet></li>}
             </ul>
           )}
           {plan && (
@@ -71,7 +71,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
               <h2>برنامه‌ی شما</h2>
               {plan.body.split(/\n+/).filter(Boolean).map((x, i) => <p key={i}>{x}</p>)}
               <small>{plan.by}، {shortDay(today(plan.signed_at))}</small>
-              {kinds.length > 0 && <details className="must"><summary>چه چیزی نباید صبر کند</summary>{fresh.some((t) => isFiller(t.item)) && <p>{fillerWarning}</p>}{kinds.map((k) => <p key={k}>{care[k].urgent}</p>)}</details>}
+              {kinds.length > 0 && <details className="must"><summary>با این علامت‌ها منتظر نمانید</summary>{fresh.some((t) => isFiller(t.item)) && <p>{fillerWarning}</p>}{kinds.map((k) => <p key={k}>{care[k].urgent}</p>)}</details>}
             </section>
           )}
         </div>
@@ -80,7 +80,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
           {club && (
             <section className="club">
               {card && <Turn front={<Face shapes={front(card.design)} label="کارت باشگاه" />} back={<Face shapes={back(card.design, card.number, qrOf(cardUrl(card.code)))} label={`کارت شماره‌ی ${cardNumber(card.number)}`} />} />}
-              <div className="credit"><span><small>اعتبار شما</small><b>{money(club.ready)}</b><i>تومان</i></span>{club.coming > 0 && <small>{money(club.coming)} در راه</small>}</div>
+              <div className="credit"><span><small>اعتبار شما</small><b>{money(club.ready)}</b><i>تومان</i></span>{club.coming > 0 && <small>{money(club.coming)} تومان دیگر به‌زودی فعال می‌شود</small>}</div>
               {club.ending && <p className="ends">{money(club.ending.toman)} تومان تا {dayDate(club.ending.day)} مهلت دارد</p>}
               <div className="level"><p><b>{level!.name}</b>{level!.next && <span>{faDigits(Math.max(0, level!.next.visits - club.visits))} ویزیت تا {level!.next.name}</span>}</p><i><em style={{ width: `${step * 100}%` }} /></i></div>
             </section>
@@ -116,7 +116,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
               <details><summary><Row name="اطلاعات من" /></summary><div className="stack">
                 <Act action={saveMine} className="stack" stay>{hidden}{club && <Born value={club.born} />}<label className="check"><input type="checkbox" name="news" value="1" defaultChecked={m.news} /><span>خبر و پیشنهاد برایم بفرستید</span></label><button className="btn ghost" type="submit">ذخیره</button></Act>
                 <form method="post" action="/me/file">{hidden}<button className="btn ghost wide" type="submit">گرفتن همه‌ی اطلاعات من</button></form>
-                <Sheet label="درخواست حذف اطلاعات" title="حذف اطلاعات" className="text"><p>مطب با شما تماس می‌گیرد. پرونده‌ی پزشکی را قانون تا مدتی نگه می‌دارد و بقیه حذف می‌شود.</p><Act action={eraseMine}>{hidden}<button className="btn wide" type="submit">درخواست حذف</button></Act></Sheet>
+                <Sheet label="درخواست حذف اطلاعات" title="حذف اطلاعات" className="text"><p>مطب با شما تماس می‌گیرد. طبق قانون، پرونده‌ی پزشکی باید تا مدتی نگه داشته شود. بقیه حذف می‌شود.</p><Act action={eraseMine}>{hidden}<button className="btn wide" type="submit">درخواست حذف</button></Act></Sheet>
               </div></details>
             )}
             {!full && <a className="row" href="/me/in?full=1"><Row name="نوبت و پرونده‌ی من" side="ورود با موبایل" /></a>}

@@ -79,9 +79,9 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
   }
   if (fresh.length) add("r", s.role === "assistant" ? "now" : "soon", `${n(fresh.length)} درخواست نوبت منتظر تماس`, fresh.slice(0, 3).map((v) => v.name).join("، "), "/clinic/calendar?view=waiting");
   // Whoever has no email hears about an earlier time from the desk.
-  for (const f of (await freedTimes(q, s.offices)).slice(0, 2)) add(`f${f.id}`, "now", `${longDay(f.day)}، ساعت ${faDigits(f.clock)} خالی شد`, `${f.phone === 1 ? f.first : `${n(f.phone)} نفر`} وقت زودتر می‌خواهد، مطب ${offices[f.office].name}`, "/clinic/calendar?view=sooner");
+  for (const f of (await freedTimes(q, s.offices)).slice(0, 2)) add(`f${f.id}`, "now", `${longDay(f.day)}، ساعت ${faDigits(f.clock)} خالی شد`, `${f.phone === 1 ? f.first : `${n(f.phone)} نفر`} در فهرست وقت زودتر، مطب ${offices[f.office].name}`, "/clinic/calendar?view=sooner");
   const unbooked = due.filter((r) => !r.booked);
-  if (unbooked.length) add("b", unbooked.some((r) => r.due < addDays(now, -7)) ? "now" : "soon", `${n(unbooked.length)} نفر باید برگردند`, unbooked.slice(0, 3).map((r) => r.name).join("، "), "/clinic/returns");
+  if (unbooked.length) add("b", unbooked.some((r) => r.due < addDays(now, -7)) ? "now" : "soon", `وقت پیگیری ${n(unbooked.length)} نفر رسیده`, unbooked.slice(0, 3).map((r) => r.name).join("، "), "/clinic/returns");
   if (left?.k) add("v", "soon", left.k === 1 ? `ویزیت ${left.name} باز مانده` : `${n(left.k)} ویزیت باز مانده`, "بیمار آمده، ولی ویزیت بسته نشده است", `/clinic/calendar?view=open`);
   for (const d of unclosed.slice(0, 2)) add(`c${d.office}${d.day}`, "soon", `حساب ${longDay(d.day)} بسته نشده`, `مطب ${offices[d.office].name}`, `/clinic/money?office=${d.office}&day=${d.day}`);
 

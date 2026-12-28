@@ -36,7 +36,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
   );
   const next = (
         <Panel guide="camp-ideas" title="حالا به چه کسی خبر بدهیم؟" className="flush">
-          {say.length ? <ul className="ideas">{say.slice(0, 5).map((x) => <li key={x.key}><span><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</span><Act action={campaignNew}><Hidden kind={x.kind} office={x.about.office} day={x.about.day} slug={x.about.slug} season={x.about.season} /><button className="btn ghost small" type="submit">آماده کن</button></Act></li>)}</ul> : <Empty>همه‌ی پیشنهادها روشن است.</Empty>}
+          {say.length ? <ul className="ideas">{say.slice(0, 5).map((x) => <li key={x.key}><span><b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</span><Act action={campaignNew}><Hidden kind={x.kind} office={x.about.office} day={x.about.day} slug={x.about.slug} season={x.about.season} /><button className="btn ghost small" type="submit">آماده شود</button></Act></li>)}</ul> : <Empty>فعلاً پیشنهادی نیست. وقتی بیمار و نوبت ثبت شود، پیشنهادها اینجا می‌آید.</Empty>}
         </Panel>
   );
   return (
@@ -75,7 +75,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
               <dl className="strip"><div><dt>ایمیل گرفتند</dt><dd>{n(r.sent)}</dd></div><div><dt>لینک را باز کردند</dt><dd>{n(r.opened)}</dd></div><div><dt>نوبت گرفتند</dt><dd>{n(r.booked)}</dd></div><div><dt>آمدند</dt><dd>{n(r.came)}</dd></div></dl>
               <dl className="strip"><div title={`از کسانی که آمدند، تا ${n(WINDOW)} روز بعد از ایمیل`}><dt>دریافتی از آن‌ها</dt><dd>{money(r.income)}</dd></div>{c.gift && <div><dt>هدیه‌ی خرج‌شده</dt><dd>{money(r.gifts)}</dd></div>}<div title="با مقایسه با کسانی که ایمیل نگرفتند"><dt>اثر خود ایمیل</dt><dd>{extra === null ? "هنوز زود است" : extra > 0 ? `${n(extra)} ویزیت بیشتر` : "دیده نشد"}</dd></div><div><dt>دیگر نخواستند</dt><dd>{n(r.left)}</dd></div></dl>
             </>
-          ) : <p className="notice">هنوز کسی در این گروه نبوده است. هر صبح نگاه می‌کند.</p>}
+          ) : <p className="notice">هنوز کسی در این گروه نبوده است. برنامه هر صبح دوباره نگاه می‌کند.</p>}
           <section className="letter-view slim"><b>{c.subject}</b>{c.body.split(/\n{2,}/).map((x, i) => <p key={i}>{x}</p>)}{c.gift && <p>{money(c.gift)} تومان اعتبار، {n(c.gift_days ?? 30)} روز</p>}<p className="soft">امضا: {c.by}، {dayDate(today(c.signed_at!))}</p></section>
         </>
       );
@@ -92,7 +92,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
           {why.length > 0 && <div title={why.join("، ")}><dt>بقیه</dt><dd className="why">{why[0]}</dd></div>}
         </dl>
         {wrong.length > 0 && <ul className="notice bad">{wrong.map((x) => <li key={x}>{x}</li>)}</ul>}
-        <CampaignEdit key={`${c.id}`} c={{ id: c.id, subject: c.subject, body: c.body, gift: c.gift, giftDays: c.gift_days, hold: c.hold, standing: c.standing }} fit={r.fit} held={r.held} doctor={s.role === "doctor"} ai={ai} club={rules.on} shell={{ before: `سلام ${r.names[0] ?? "سارا رستگار"}،`, button: goTo[c.kind], after: `مطب ${doctor.name}. هر ایمیل راه قطع کردن دارد.` }} />
+        <CampaignEdit key={`${c.id}`} c={{ id: c.id, subject: c.subject, body: c.body, gift: c.gift, giftDays: c.gift_days, hold: c.hold, standing: c.standing }} fit={r.fit} held={r.held} doctor={s.role === "doctor"} ai={ai} club={rules.on} shell={{ before: `سلام ${r.names[0] ?? "سارا رستگار"}،`, button: goTo[c.kind], after: `مطب ${doctor.name}. زیر هر ایمیل لینکی برای قطع آن هست.` }} />
       </>
     );
   }

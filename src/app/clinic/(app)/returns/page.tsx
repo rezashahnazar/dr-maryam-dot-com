@@ -1,4 +1,5 @@
 import { offices } from "@/content/practice";
+import { sees } from "@/lib/access";
 import { returnKind, returnsDue, type Return } from "@/lib/care";
 import { addDays, faDigits, near, shortDay, today } from "@/lib/days";
 import { pool } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function Returns() {
   ];
   return (
     <>
-      <Top title="برگشت‌ها" />
+      <Top title="پیگیری‌ها" />
       {quiet.length > 0 && (
         <Panel title="احوال‌پرسی تلفنی" side={<span>{faDigits(quiet.length)}</span>} className="flush">
           <ul className="back">{quiet.map((f) => (
@@ -43,7 +44,7 @@ export default async function Returns() {
           <ul className="back">
             {l.map((r) => (
               <Row key={r.id} kind="" status={r.booked ? "booked" : ""}>
-                <div className="who"><a href={`/clinic/patients/${r.patient_id}`}><b>{r.name}</b></a><small><span>{returnKind[r.kind]}{r.item && ` ${itemName(r.item)}`}</span>{r.note && <span>{r.note}</span>}{s.offices.length > 1 && <span>{offices[r.office].name}</span>}</small></div>
+                <div className="who"><a href={`/clinic/patients/${r.patient_id}`}><b>{r.name}</b></a><small><span>{returnKind[r.kind]}{sees.treatments(s) && r.item && ` ${itemName(r.item)}`}</span>{s.role !== "admin" && r.note && <span>{r.note}</span>}{s.offices.length > 1 && <span>{offices[r.office].name}</span>}</small></div>
                 <span className="due">{near(r.due, now)}<small>{shortDay(r.due)}</small></span>
                 {r.booked ? <span className="ok">نوبت {near(r.booked, now)}</span> : <Phone mobile={r.mobile} />}
                 <div className="do">

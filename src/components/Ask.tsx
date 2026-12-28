@@ -19,7 +19,7 @@ export function Ask() {
     <form className="ask" onSubmit={send}>
       <label className="field" htmlFor="ask-q">سؤال دیگری دارید؟</label>
       <div><input className="text" id="ask-q" name="question" maxLength={400} autoComplete="off" /><button className="btn" type="submit" disabled={busy}>{busy ? "در حال خواندن…" : "بپرسید"}</button></div>
-      <p className="note"><AiMark quiet busy={busy} />پاسخ را رایانه از نوشته‌های همین سایت می‌سازد و جای معاینه را نمی‌گیرد. نام و شماره ننویسید.</p>
+      <p className="note"><AiMark quiet busy={busy} />پاسخ را هوش مصنوعی از نوشته‌های همین سایت می‌سازد و جای معاینه را نمی‌گیرد. نام و شماره ننویسید.</p>
       <div aria-live="polite">
         {reply && (reply.error ? <p className="err">{reply.error}</p> : <div className={`reply ${reply.kind}`}><p>{reply.text}</p>{reply.page && <a className="more" href={reply.page.href}>{reply.page.title}</a>}{reply.kind === "warning" && <a className="btn" href="tel:115">تماس با ۱۱۵</a>}</div>)}
       </div>

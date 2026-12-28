@@ -83,6 +83,8 @@ export async function voidTreatment(db: Db, s: Staff, id: string, why: string) {
     await c.query("update clinic.stock_moves set void_at = now(), void_by = $2, void_why = $3 where treatment_id = $1 and void_at is null", [id, s.id, why.trim()]);
     await c.query("update clinic.charges set void_at = now(), void_by = $2, void_why = $3 where treatment_id = $1 and void_at is null", [id, s.id, why.trim()]);
     await c.query("update clinic.returns set status = 'dropped', closed_by = $2, closed_at = now() where treatment_id = $1 and status = 'open'", [id, s.id]);
+    // The dates this entry had replaced are waiting again.
+    await c.query("update clinic.returns r set status = 'open', closed_by = null, closed_at = null from clinic.treatments t where t.id = $1 and r.patient_id = t.patient_id and r.status = 'done' and r.closed_at = t.at and r.treatment_id <> t.id", [id]);
     await c.query("update clinic.followups set status = 'dropped' where treatment_id = $1 and status in ('open', 'sent')", [id]);
   });
 }

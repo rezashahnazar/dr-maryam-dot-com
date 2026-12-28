@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     if (!made.ok) return reply(409, { why: made.why });
     if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id });
     if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day); await flush(p); });
-    return reply(201, { code: made.code, day: read.value.day, ...(read.value.clock ? { clock: read.value.clock } : {}) });
+    return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}) });
   } catch (e) {
     console.error("Booking failed", e instanceof Error ? e.message : e);
     return reply(500, { why: "server" });

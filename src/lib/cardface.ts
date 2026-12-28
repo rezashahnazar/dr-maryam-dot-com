@@ -5,7 +5,6 @@
  */
 import { art } from "@/content/cardart";
 import { designs, type DesignId } from "@/content/club";
-import { officeIds, offices } from "@/content/practice";
 
 export const CARD = { w: 85.6, h: 53.98, bleed: 3, round: 3.18 } as const;
 /** `m` is an SVG matrix. `even` fills like the emblem was drawn. `foil` goes on the foil plate at the printer's. */
@@ -17,7 +16,7 @@ const tones: Record<DesignId, { base: string; ink: string; tile: string; code: s
   night: { base: "#1c1618", ink: "#d8b48e", tile: "#ecd9c6", code: "#1c1618" },
 };
 const known = (d: string): DesignId => designs.find((x) => x.id === d)?.id ?? "wine";
-const { w: W, h: H, bleed: B } = CARD, EDGE = 7, RIGHT = W - EDGE, FOOT = H - EDGE;
+const { w: W, h: H, bleed: B } = CARD;
 type Line = { readonly d: string; readonly w: number };
 
 const n3 = (n: number) => Number(n.toFixed(3));
@@ -28,44 +27,33 @@ function box(x: number, y: number, w: number, h: number, fill: string, r = 0): S
     : `M${a[0]} ${b[0]}L${a[3]} ${b[0]}L${a[3]} ${b[3]}L${a[0]} ${b[3]}Z`;
   return { d, m: [1, 0, 0, 1, 0, 0], fill };
 }
-/** A line of type that ends at `x`, with its foot on `y`. */
-const right = (g: Line, x: number, y: number, k: number, fill: string): Shape => ({ d: g.d, m: [k, 0, 0, k, x - g.w * k, y], fill });
-/** Figures that end at `x`: each group stands a little apart. */
-function figures(groups: readonly string[], set: readonly Line[], x: number, y: number, k: number, fill: string, track: number, apart: number): Shape[] {
-  const out: Shape[] = [];
-  let at = x;
-  [...groups].reverse().forEach((g, i) => {
-    if (i) at -= apart;
-    [...g].reverse().forEach((c, j) => { if (j) at -= track; const s = set[Number(c)]!; at -= s.w * k; out.push({ d: s.d, m: [k, 0, 0, k, at, y], fill }); });
-  });
-  return out;
+/** Both faces hang on one line down the middle and share one skeleton: something 27 mm tall, and one line of type under it. */
+const MID = W / 2, TOP = 8.4, TALL = 27, LINE = H - 8.6;
+const middle = (g: Line, y: number, k: number, fill: string): Shape => ({ d: g.d, m: [k, 0, 0, k, n3(MID - (g.w * k) / 2), y], fill });
+/** Four and four, a little apart, set as one line in the middle. */
+function figures(number: string, y: number, k: number, fill: string): Shape[] {
+  const track = 0.22, apart = 1.9, ds = [...number].map((c) => art.digits[Number(c)]!);
+  let x = MID - (ds.reduce((w, d) => w + d.w * k, 0) + track * (ds.length - 2) + apart) / 2;
+  return ds.map((d, i) => { const s: Shape = { d: d.d, m: [k, 0, 0, k, n3(x), y], fill }; x += d.w * k + (i === 3 ? apart : track); return s; });
 }
 const ground = (fill: string) => box(-B, -B, W + 2 * B, H + 2 * B, fill);
 
 export function front(design: string, gift = false): Shape[] {
-  const t = tones[known(design)], k = (FOOT - EDGE) / art.mark.h;
-  const face: Shape[] = [
-    { d: art.mark.d, m: [k, 0, 0, k, EDGE, EDGE], fill: t.ink, even: true },
-    right(art.name, RIGHT, FOOT - 3.4, 0.0031, t.ink),
-    right(art.latin, RIGHT, FOOT, 0.00182, t.ink),
-    ...(gift ? [right(art.gift, RIGHT, EDGE + 2.6, 0.0031, t.ink)] : []),
-  ];
+  const t = tones[known(design)], k = TALL / art.mark.h;
+  // The moon opens to the right, so the drawing stands a third of a millimetre left of the middle to look centred.
+  const face: Shape[] = [{ d: art.mark.d, m: [k, 0, 0, k, n3(MID - (art.mark.w * k) / 2 - 0.35), TOP], fill: t.ink, even: true }, middle(gift ? art.gift : art.name, LINE, 0.0032, t.ink)];
   return [ground(t.base), ...face.map((s) => ({ ...s, foil: true as const }))];
 }
 /** The foil plate on its own, in black, for a printer who makes the plate from a separate page. */
 export const foil = (design: string, gift = false): Shape[] => front(design, gift).filter((s) => s.foil).map(({ d, m, even }) => ({ d, m, fill: "#000000", ...(even && { even }) }));
 
 export function back(design: string, number: string, qr: readonly (readonly boolean[])[], gift = false): Shape[] {
-  const t = tones[known(design)], n = qr.length, side = t.tile ? 21.5 : 18.6, quiet = t.tile ? 2 : 0, u = (side - 2 * quiet) / n, x0 = EDGE + quiet, y0 = FOOT - side + quiet;
+  const t = tones[known(design)], n = qr.length, side = t.tile ? 23.4 : 20, quiet = t.tile ? 2.1 : 0, u = (side - 2 * quiet) / n, x0 = MID - side / 2 + quiet, y0 = TOP + (TALL - side) / 2 + quiet;
   const out = [ground(t.base)];
-  if (t.tile) out.push(box(EDGE, FOOT - side, side, side, t.tile, 1.1));
+  if (t.tile) out.push(box(MID - side / 2, TOP + (TALL - side) / 2, side, side, t.tile, 1.2));
   // Neighbouring squares are joined, so no hairline shows between them.
   let d = "";
   qr.forEach((row, r) => { for (let c = 0; c < n; c++) if (row[c]) { let e = c; while (row[e + 1]) e++; d += `M${(x0 + c * u).toFixed(3)} ${(y0 + r * u).toFixed(3)}L${(x0 + (e + 1) * u).toFixed(3)} ${(y0 + r * u).toFixed(3)}L${(x0 + (e + 1) * u).toFixed(3)} ${(y0 + (r + 1) * u + 0.01).toFixed(3)}L${(x0 + c * u).toFixed(3)} ${(y0 + (r + 1) * u + 0.01).toFixed(3)}Z`; c = e; } });
-  out.push({ d, m: [1, 0, 0, 1, 0, 0], fill: t.code });
-  // Both offices, so the card is also where their numbers are kept.
-  officeIds.forEach((o, i) => { const y = EDGE + 2 + i * 4.1, tel = offices[o].tel.replace("+98", "0"); out.push(right(art[o], RIGHT, y, 0.0024, t.ink), ...figures([tel.slice(0, 4), tel.slice(4, 7), tel.slice(7)], art.digits, RIGHT - 7.8, y, 0.0024, t.ink, 0.06, 0.8)); });
-  out.push(...figures([number.slice(0, 4), number.slice(4)], art.figures, RIGHT, FOOT - 5.7, 0.0052, t.ink, 0.26, 2.3), right(art.site, RIGHT, FOOT, 0.00225, t.ink));
-  if (gift) out.push(right(art.gift, EDGE + art.gift.w * 0.0031, EDGE + 2.6, 0.0031, t.ink));
+  out.push({ d, m: [1, 0, 0, 1, 0, 0], fill: t.code }, ...figures(number, LINE, 0.0040, t.ink));
   return out;
 }

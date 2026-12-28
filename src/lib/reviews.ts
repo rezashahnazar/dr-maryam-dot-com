@@ -12,7 +12,7 @@ export const reviewRules = async (q: Q): Promise<Ask> => ({ days: 3, ...(await o
 export async function saveReviews(db: Db, s: Staff, next: { days: number | null } & Record<OfficeId, string>) {
   if (s.role === "assistant") doctorOnly(s);
   const out: Ask = { days: next.days ?? 3 };
-  if (out.days < 1 || out.days > 60) throw new Refused("تعداد روز باید بین ۱ تا ۶۰ باشد.");
+  if (out.days < 1 || out.days > 60) throw new Refused("تعداد روز باید بین ۱ و ۶۰ باشد.");
   for (const o of officeIds) {
     const u = next[o].trim();
     if (!u) continue;

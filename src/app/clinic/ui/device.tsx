@@ -46,21 +46,21 @@ export function DeviceSetup() {
       await device.set(k);
       await navigator.storage?.persist?.().catch(() => false);
       setKept(k);
-    } catch { setError("روی این دستگاه روشن نشد. با کروم یا سافاری تازه امتحان کنید."); } finally { setBusy(false); }
+    } catch { setError("روی این دستگاه روشن نشد. با نسخه‌ی تازه‌ی کروم یا سافاری امتحان کنید."); } finally { setBusy(false); }
   };
   if (kept) return (
     <div className="stack">
       <p>روشن است، برای {kept.name}. آخرین نسخه: {when(new Date(kept.at))}.</p>
-      <p className="hint">اگر اینترنت قطع شود، هر صفحه‌ی برنامه را باز کنید همین فهرست با رمز دستگاه باز می‌شود. نوبت، آمدن بیمار، پرداخت و یادداشت ثبت می‌شود و بعد از وصل شدن فرستاده می‌شود.</p>
+      <p className="hint">وقتی اینترنت قطع است، هر صفحه‌ای از برنامه را باز کنید همین فهرست می‌آید و با رمز این دستگاه باز می‌شود. نوبت، آمدن بیمار، پرداخت و یادداشت ثبت می‌شود و بعد از وصل شدن فرستاده می‌شود.</p>
       <div className="acts"><a className="btn ghost" href="/clinic/offline">دیدن حالت بدون اینترنت</a>
-        <details className="more"><summary>خاموش کردن</summary><p>{left ? `${faDigits(left)} مورد ارسال‌نشده هم پاک می‌شود.` : "نسخه‌ی این دستگاه پاک می‌شود."}</p><button className="btn danger small" type="button" onClick={async () => { await device.forget(); setKept(null); setLeft(0); }}>پاک شود</button></details></div>
+        <details className="more"><summary>خاموش کردن</summary><p>{left ? `${faDigits(left)} مورد ارسال‌نشده هم پاک می‌شود.` : "فهرست ذخیره‌شده روی این دستگاه پاک می‌شود."}</p><button className="btn danger small" type="button" onClick={async () => { await device.forget(); setKept(null); setLeft(0); }}>پاک شود</button></details></div>
     </div>
   );
   return (
     <form onSubmit={start} className="stack">
       <p className="hint">نام، شماره و ساعت نوبت‌های یک هفته، رمزشده روی همین دستگاه می‌ماند. یادداشت، درمان و عکس بیماران روی دستگاه ذخیره نمی‌شود.</p>
       <div className="cols"><label className="f"><span>رمز این دستگاه، ۶ تا ۱۲ رقم</span><input name="pin" type="password" inputMode="numeric" required autoComplete="new-password" dir="ltr" /></label><label className="f"><span>دوباره</span><input name="again" type="password" inputMode="numeric" required autoComplete="new-password" dir="ltr" /></label></div>
-      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال آماده‌کردن…" : "روشن کردن"}</button>
+      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال آماده کردن…" : "روشن کردن"}</button>
       <p className="err" role="alert">{error}</p>
     </form>
   );
@@ -89,8 +89,8 @@ export function BackupMake() {
     <form onSubmit={make} className="stack">
       <p className="hint">بدون این عبارت، فایل برای هیچ‌کس باز نمی‌شود، حتی خودتان.</p>
       <div className="cols"><label className="f"><span>عبارت رمز</span><input name="pass" type="password" required autoComplete="new-password" /></label><label className="f"><span>دوباره</span><input name="again" type="password" required autoComplete="new-password" /></label></div>
-      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال آماده‌کردن…" : "گرفتن نسخه"}</button>
-      <p className={error ? "err" : "ok"} role="status">{error || (ok ? "فایل ذخیره شد. آن را جایی بیرون از این کامپیوتر هم نگه دارید." : "")}</p>
+      <button className="btn" type="submit" disabled={busy}>{busy ? "در حال آماده کردن…" : "گرفتن نسخه"}</button>
+      <p className={error ? "err" : "ok"} role="status">{error || (ok ? "فایل ذخیره شد. آن را جایی بیرون از این رایانه هم نگه دارید." : "")}</p>
     </form>
   );
 }

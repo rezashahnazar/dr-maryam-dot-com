@@ -115,7 +115,7 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
 
       {shown && (
         <details className="mapper">
-          <summary>علامت‌زدن روی عکس خود بیمار</summary>
+          <summary>علامت زدن روی عکس خود بیمار</summary>
           <div>
             <PhotoMap key={shown.id} photo={shown} spots={spots} unit={unit} onChange={setSpots} />
             {photos.length > 1 && <div className="thumbs">{photos.map((p) => <button key={p.id} type="button" aria-pressed={p.id === photo} onClick={() => { setPhoto(p.id); setSpots([]); }}><img src={`/clinic/photos/${p.id}`} alt={p.angle} /></button>)}</div>}
@@ -131,7 +131,7 @@ export function TreatmentForm({ patient, visit, office, groups, areas, batches, 
         <div className="f"><span>هزینه</span><Toman key={item?.id ?? "none"} name="toman" value={item?.toman} label="هزینه" /></div>
         <label className="f" {...still(ai("review", told?.review))}><span>بررسی، چند روز بعد</span><input onChange={() => own("review")} key={`a${item?.id}${told?.n}`} name="review" inputMode="numeric" defaultValue={told?.review ?? item?.review ? fa((told?.review ?? item?.review)!) : ""} placeholder="ندارد" /></label>
         <label className="f" {...still(ai("repeat", told?.repeat))}><span>تکرار، چند روز بعد</span><input onChange={() => own("repeat")} key={`b${item?.id}${told?.n}`} name="repeat" inputMode="numeric" defaultValue={told?.repeat ?? item?.repeat ? fa((told?.repeat ?? item?.repeat)!) : ""} placeholder="ندارد" /></label>
-        <label className="f"><span>احوال‌پرسی، روزهای</span><input key={`c${item?.id}`} name="checks" inputMode="numeric" defaultValue={item?.checks.length ? item.checks.map(fa).join("، ") : ""} placeholder="مثل ۲، ۱۴" /></label>
+        <label className="f"><span>احوال‌پرسی، چند روز بعد</span><input key={`c${item?.id}`} name="checks" inputMode="numeric" defaultValue={item?.checks.length ? item.checks.map(fa).join("، ") : ""} placeholder="مثل ۲، ۱۴" /></label>
       </div>
       <label className="f"><span>توضیح</span><input name="note" maxLength={500} autoComplete="off" /></label>
       <button className="btn" type="submit" disabled={!item || over}>ثبت درمان</button>

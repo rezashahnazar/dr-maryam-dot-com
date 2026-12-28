@@ -94,7 +94,7 @@ export function troubles(c: Pick<Campaign, "kind" | "subject" | "body">): string
   const all = `${c.subject}\n${c.body}`, out: string[] = [], k = campaignKind(c.kind)!;
   if (c.subject.trim().length < 4 || c.body.trim().length < 20) out.push("عنوان و متن را کامل بنویسید.");
   const t = k.fromRecord && TREATMENT.exec(all.replace(/\u200c/g, " "));
-  if (t) out.push(`«${t[0]}» را بردارید. این ایمیل از روی پرونده فرستاده می‌شود و نباید بگوید کسی چه درمانی کرده است.`);
+  if (t) out.push(`«${t[0]}» را بردارید. این ایمیل از روی پرونده فرستاده می‌شود و نباید معلوم کند کسی چه درمانی گرفته است.`);
   const b = BOAST.exec(all.replace(/\u200c/g, " "));
   if (b) out.push(`«${b[0]}» تبلیغ اغراق‌آمیز است و برای مطب پزشک مناسب نیست.`);
   else if (!mayTellPatient(all)) out.push("جمله‌ای در متن شبیه وعده یا توصیه‌ی دارویی است.");
@@ -104,7 +104,7 @@ export function troubles(c: Pick<Campaign, "kind" | "subject" | "body">): string
 export const goTo: Record<CampaignKind, string> = { due: "گرفتن نوبت", second: "گرفتن نوبت", lapsed: "گرفتن نوبت", quiet: "گرفتن نوبت", season: "گرفتن نوبت", read: "خواندن در سایت", friends: "لینک دعوت شما" };
 /** The whole letter, as one person gets it. */
 export function letterOf(c: Pick<Campaign, "kind" | "body" | "gift" | "gift_days">, p: { name: string; link: string; stop: string }, day = today()) {
-  const gift = c.gift ? `\n\n${c.gift.toLocaleString("fa-IR")} تومان اعتبار تا ${longDay(addDays(day, c.gift_days ?? 30))} برای شما گذاشته‌ایم. در مطب از حسابتان کم می‌شود.` : "";
+  const gift = c.gift ? `\n\n${c.gift.toLocaleString("fa-IR")} تومان اعتبار تا ${longDay(addDays(day, c.gift_days ?? 30))} برای شما گذاشته‌ایم. در مطب از مبلغی که می‌پردازید کم می‌شود.` : "";
   return `سلام ${p.name}،\n\n${c.body.trim()}${gift}\n\n${goTo[c.kind]}: ${p.link}\n\nمطب ${doctor.name}\nکرج: ${offices.karaj.phone}\nتهران: ${offices.tehran.phone}\n\nدیگر از این ایمیل‌ها نفرستید: ${p.stop}`;
 }
 export const stopLink = (key: string) => `${ORIGIN}/n/${key}`;
@@ -148,6 +148,7 @@ async function enroll(db: Db, c: Campaign, now = new Date()) {
   let sent = 0;
   for (const p of list) await transaction(db, async (q) => {
     const k = key(), off = held(c, p.id);
+    if (!(await one(q, "select 1 from clinic.patients where id = $1 and news and not exists (select 1 from clinic.outbox where campaign_id = $2 and email = $3 and created_at > now() - interval '21 days') for share", [p.id, c.id, p.email]))) return;
     if (!(await one(q, `insert into clinic.campaign_people (campaign_id, patient_id, arm, key, at) values ($1, $2, $3, $4, $5) on conflict (campaign_id, patient_id) do update set arm = excluded.arm, key = excluded.key, at = excluded.at, opened_at = null where clinic.campaign_people.at < $5::timestamptz - interval '180 days' returning 1`, [c.id, p.id, off ? "held" : "sent", k, now]))) return;
     if (off) return;
     if (c.gift && rules?.on) await giveFor(q, rules, { patient: p.id, toman: c.gift, tag: `campaign:${c.id}:${day}`, why: c.name, ends: addDays(day, c.gift_days ?? 30) }, day);
@@ -172,6 +173,8 @@ export async function opened(db: Db, k: string): Promise<string> {
 export async function stopNews(db: Db, k: string, on = false) {
   const row = isId(k) ? await one<{ id: string; email: string | null }>(db, "update clinic.patients set news = $2, news_at = now(), updated_at = now() where news_key = $1 returning id, email", [k, on]) : undefined;
   if (!row) return false;
+  // One address can stand on several records of a family. Whoever reads it said stop for all of them.
+  if (!on && row.email) await db.query("update clinic.patients set news = false, news_at = now(), updated_at = now() where email = $1 and news", [row.email]);
   await db.query("update clinic.campaign_people set left_at = case when $2 then null else now() end where (campaign_id, patient_id) = (select campaign_id, patient_id from clinic.campaign_people where patient_id = $1 and arm = 'sent' order by at desc limit 1)", [row.id, on]);
   if (!on && row.email) await db.query("update clinic.outbox set status = 'dropped' where email = $1 and kind in ('campaign', 'club') and (status = 'waiting' or (status = 'handed' and send_at > now()))", [row.email]);
   return true;
@@ -217,8 +220,8 @@ export async function ideas(q: Q, day = today()): Promise<Idea[]> {
     quietDay(q, day), one<{ slug: string; title: string }>(q, "select slug, title from clinic.pieces where published_at > now() - interval '45 days' and slug is not null order by published_at desc limit 1"), clubRules(q),
   ]);
   const has = (k: CampaignKind, same: (a: About) => boolean = () => true) => mine.some((m) => m.kind === k && (campaignKind(k)!.standing ? m.state !== "done" && m.state !== "stopped" : true) && same(m.about));
-  const out: Idea[] = [], add = async (kind: CampaignKind, about: About, title: (r: Reach) => string, detail: string) => { const r = await reach(q, { id: "00000000-0000-0000-0000-000000000000", kind, about, gift: null, hold: 0 }, day); if (r.all) out.push({ key: `${kind}${about.day ?? about.slug ?? about.season ?? ""}`, kind, about, title: title(r), detail: detail || (r.fit < r.all ? `به ${faDigits(r.fit)} نفرشان می‌شود ایمیل زد` : ""), fit: r.fit }); };
-  if (!has("due")) await add("due", {}, (r) => `${faDigits(r.all)} نفر وقت برگشتشان رسیده و نوبت ندارند`, "");
+  const out: Idea[] = [], add = async (kind: CampaignKind, about: About, title: (r: Reach) => string, detail: string) => { const r = await reach(q, { id: "00000000-0000-0000-0000-000000000000", kind, about, gift: null, hold: 0 }, day); if (r.all) out.push({ key: `${kind}${about.day ?? about.slug ?? about.season ?? ""}`, kind, about, title: title(r), detail: detail || (r.fit < r.all ? `به ${faDigits(r.fit)} نفرشان می‌شود ایمیل فرستاد` : ""), fit: r.fit }); };
+  if (!has("due")) await add("due", {}, (r) => `${faDigits(r.all)} نفر وقت مراجعه‌ی بعدی‌شان رسیده و نوبت ندارند`, "");
   if (quiet && !has("quiet", (a) => a.day === quiet.day && a.office === quiet.office)) await add("quiet", { office: quiet.office, day: quiet.day }, () => `${longDay(quiet.day)} در ${offices[quiet.office].name} ${quiet.full ? `فقط ${faDigits(quiet.full)}٪ پر است` : "هنوز خالی است"}`, near(quiet.day, day));
   if (!has("second")) await add("second", {}, (r) => `${faDigits(r.all)} نفر بعد از اولین ویزیت برنگشته‌اند`, "");
   if (!has("lapsed")) await add("lapsed", {}, (r) => `${faDigits(r.all)} نفر بیش از شش ماه است نیامده‌اند`, "");

@@ -30,7 +30,7 @@ export function Received({ done, onClose }: { done: Done; onClose?: () => void }
   return (
     <div className="done" role="status" tabIndex={-1}>
       <h3>درخواست شما ثبت شد</h3>
-      <p>{done.clock ? `این ساعت برای شما نگه داشته شد. مطب ${office.name} برای قطعی‌کردن آن با شما تماس می‌گیرد.` : `نوبت هنوز قطعی نیست. مطب ${office.name} برای تعیین ساعت با شما تماس می‌گیرد.`}</p>
+      <p>{done.clock ? `این ساعت برای شما نگه داشته شد. مطب ${office.name} برای قطعی کردن آن با شما تماس می‌گیرد.` : `نوبت هنوز قطعی نیست. مطب ${office.name} برای تعیین ساعت با شما تماس می‌گیرد.`}</p>
       <dl>
         <div><dt>روز</dt><dd>{longDay(done.day)}</dd></div>
         {done.clock && <div><dt>ساعت</dt><dd><bdi dir="ltr">{faDigits(done.clock)}</bdi></dd></div>}
@@ -149,7 +149,7 @@ export function BookingForm({ offers: first, office: start = "karaj", error = ""
         <label htmlFor={`${id}-website`}>website</label>
         <input id={`${id}-website`} name="website" tabIndex={-1} autoComplete="off" />
       </div>
-      <p className="note">{times ? "مطب برای قطعی‌کردن نوبت با شما تماس می‌گیرد." : "ساعت را مطب تلفنی با شما هماهنگ می‌کند."} درباره‌ی دلیل مراجعه چیزی نمی‌پرسیم. <a href="/privacy">حریم خصوصی</a></p>
+      <p className="note">{times ? "مطب برای قطعی کردن نوبت با شما تماس می‌گیرد." : "ساعت را مطب تلفنی با شما هماهنگ می‌کند."} درباره‌ی دلیل مراجعه چیزی نمی‌پرسیم. <a href="/privacy">حریم خصوصی</a></p>
       <p className="err" role="alert">{message}</p>
       <button type="submit" className="btn wide" disabled={busy || !offers[office].length}>{busy ? "در حال ثبت…" : "ثبت درخواست"}</button>
     </form>

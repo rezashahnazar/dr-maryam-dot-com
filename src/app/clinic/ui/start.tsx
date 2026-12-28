@@ -13,9 +13,9 @@ export function NextUp({ next, rest, remember }: { next: Next | null; rest: bool
   return (
     <section className="panel next-up" aria-label="شروع کار">
       <span className="q-ring" aria-hidden="true" style={{ "--p": next.done / next.of } as React.CSSProperties}><i>{fa(next.done)}/{fa(next.of)}</i></span>
-      <div><small>{next.again ? "اصلاح شد، یک نگاه دیگر" : next.stage}</small><b>{next.title}</b></div>
+      <div><small>{next.again ? "اصلاح شد، دوباره ببینید" : next.stage}</small><b>{next.title}</b></div>
       <a className="btn ghost" href={next.href}>{next.done || next.again ? "ادامه" : "شروع"}</a>
-      <button type="button" className="text" onClick={() => { set(true); if (remember) void guideNote({ rest: true }).catch(() => {}); }}>فردا</button>
+      <button type="button" className="text" onClick={() => { set(true); if (remember) void guideNote({ rest: true }).catch(() => {}); }}>بماند برای فردا</button>
     </section>
   );
 }
@@ -28,7 +28,7 @@ export function OnPhone({ url, code }: { url: string; code: readonly boolean[][]
   if (!at) return <div className="q-phone-help" />;
   return (
     <div className="q-phone-help">
-      {at === "desk" ? <div className="q-by-code"><svg viewBox={`-2 -2 ${code.length + 4} ${code.length + 4}`} width="148" height="148" shapeRendering="crispEdges" role="img" aria-label="کد باز کردن برنامه روی گوشی"><rect x="-2" y="-2" width="100%" height="100%" fill="#fff" /><path d={code.flatMap((r, y) => r.flatMap((on, x) => (on ? [`M${x} ${y}h1v1h-1z`] : []))).join("")} fill="#1c1618" /></svg><div><p>دوربین گوشی را روی این کد بگیرید و وارد شوید. بعد در «شروع کار» همین صفحه را باز کنید تا قدم‌های همان گوشی را ببینید.</p><p><bdi dir="ltr">{url.replace(/^https:\/\/(www\.)?/, "")}</bdi></p></div></div>
+      {at === "desk" ? <div className="q-by-code"><svg viewBox={`-2 -2 ${code.length + 4} ${code.length + 4}`} width="148" height="148" shapeRendering="crispEdges" role="img" aria-label="کد باز کردن برنامه روی گوشی"><rect x="-2" y="-2" width="100%" height="100%" fill="#fff" /><path d={code.flatMap((r, y) => r.flatMap((on, x) => (on ? [`M${x} ${y}h1v1h-1z`] : []))).join("")} fill="#1c1618" /></svg><div><p>دوربین گوشی را روی این کد بگیرید و در گوشی وارد شوید. بعد آنجا علامت سؤال بالای صفحه را بزنید، به «شروع کار» بروید و همین پرسش را باز کنید تا قدم‌های همان گوشی را ببینید.</p><p><bdi dir="ltr">{url.replace(/^https:\/\/(www\.)?/, "")}</bdi></p></div></div>
         : <>{at !== "inside" && <ol className="q-told-list">{at === "iphone" ? <><li>این صفحه را در Safari باز کنید.</li><li>دکمه‌ی اشتراک‌گذاری (مربع با فلش رو به بالا) را بزنید.</li><li>«Add to Home Screen» را انتخاب کنید.</li></> : <><li>در Chrome منوی سه‌نقطه‌ی بالا را بزنید.</li><li>«افزودن به صفحه‌ی اصلی» یا «نصب برنامه» را انتخاب کنید.</li></>}</ol>}<PasskeyAdd /></>}
     </div>
   );

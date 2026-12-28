@@ -52,15 +52,15 @@ export default async function Calendar({ searchParams }: Props) {
       </ol>
       <div className="two">
         {q.view === "open" ? (
-          <Panel title="ویزیت‌های بازمانده" className="flush">{open.length ? <ul>{await rows(open)}</ul> : <Empty>ویزیت بازی نمانده است.</Empty>}</Panel>
+          <Panel title="ویزیت‌های بسته‌نشده" className="flush">{open.length ? <ul>{await rows(open)}</ul> : <Empty>همه‌ی ویزیت‌ها بسته شده است.</Empty>}</Panel>
         ) : (
           <Panel title={longDay(day)} side={office && s.offices.includes(office) ? <span>مطب {offices[office].name}</span> : undefined} className="flush">
-            {list.length ? <ul>{await rows(list)}</ul> : <Empty>{office && s.offices.includes(office) ? "نوبتی ثبت نشده است." : "این روز مطب ندارد."}</Empty>}
+            {list.length ? <ul>{await rows(list)}</ul> : <Empty>{office && s.offices.includes(office) ? "نوبتی ثبت نشده است." : "در این روز مطبی باز نیست."}</Empty>}
           </Panel>
         )}
         <div className="col">
         <Panel guide="cal-asks" title="منتظر تماس" side={asks.length ? <span>{faDigits(asks.length)}</span> : undefined} className="flush">
-          {asks.length ? <ul>{asks.map((v) => <RequestRow key={v.id} v={v} />)}</ul> : <Empty>کسی منتظر نیست.</Empty>}
+          {asks.length ? <ul>{asks.map((v) => <RequestRow key={v.id} v={v} />)}</ul> : <Empty>درخواست‌های نوبت از سایت اینجا می‌آید. الان کسی منتظر نیست.</Empty>}
         </Panel>
         <Panel guide="cal-early" title="وقت زودتر می‌خواهند" side={<Sheet label="+" title="وقت زودتر می‌خواهد" className="add" icon><Act action={waitAdd} className="stack">
             <div className="cols"><label className="f"><span>نام و نام خانوادگی</span><input name="name" required minLength={3} maxLength={80} autoComplete="off" /></label><label className="f"><span>موبایل</span><input name="mobile" type="tel" dir="ltr" required maxLength={20} autoComplete="off" /></label></div>
@@ -69,7 +69,7 @@ export default async function Calendar({ searchParams }: Props) {
           </Act></Sheet>} className="early">
           {opened.map((f) => <p key={f.id} className="notice">{longDay(f.day)}، ساعت {faDigits(f.clock)}، {offices[f.office].name} خالی است.</p>)}
           {early.length > 0 && <ul className="plain">{early.map((w) => <li key={w.id}><span>{w.name}<small>{offices[w.office].name}{w.day && `، نوبتش ${shortDay(w.day)}`}</small></span><Phone mobile={w.mobile} /><Act action={waitEnd} now="gone"><Hidden id={w.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
-{!opened.length && !early.length && <Empty>کسی در این فهرست نیست.</Empty>}
+{!opened.length && !early.length && <Empty>کسی وقت زودتر نخواسته است. با دکمه‌ی + اضافه کنید.</Empty>}
         </Panel>
         </div>
       </div>

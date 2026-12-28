@@ -8,11 +8,12 @@ import { AiMark } from "./mark";
 export const still = (on: boolean) => (on ? { "data-ai": "" } : {});
 
 /** An answer to a message: prepared beforehand or asked for here, and hers as soon as she changes a word. */
-export function Answer({ label, value, draft, source, ask, copy }: { label: string; value: string; draft: string; source: string; ask: boolean; copy: boolean }) {
+export function Answer({ label, value, draft, source, who, ask, copy }: { label: string; value: string; draft: string; source: string; who?: string; ask: boolean; copy: boolean }) {
   const [text, setText] = useState(value), [id, setId] = useState(draft), [mine, setMine] = useState(!value), [error, setError] = useState(""), [done, setDone] = useState(false), [busy, go] = useTransition();
   const write = () => go(async () => {
     const f = new FormData();
     f.set("text", source);
+    if (who) f.set("who", who);
     const s = await draftFor({}, f);
     setError(s.error ?? "");
     if (s.text) { setText(s.text); setId(s.id ?? ""); setMine(false); }

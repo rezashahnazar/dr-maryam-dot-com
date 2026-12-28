@@ -98,7 +98,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   async function Practice() {
     const { now: a, before: b } = await twoReports(db, s.offices), sum = (r: typeof a, k: "fresh" | "again") => r.came.reduce((n, x) => n + x[k], 0), pc = (r: Rate) => Math.round((r.n / r.of) * 100);
     // A share of three or four people says nothing, so it is not shown as one.
-    const Share = ({ name, r, was, why }: { name: string; r: Rate; was: Rate; why: string }) => <div title={r.of ? `${faDigits(r.n)} از ${faDigits(r.of)} ${why}` : why}><dt>{name}</dt><dd>{r.of < 5 ? <i>هنوز کم است</i> : <>{faDigits(pc(r))}٪{was.of >= 5 && <i>({faDigits(pc(was))}٪)</i>}</>}</dd></div>;
+    const Share = ({ name, r, was, why }: { name: string; r: Rate; was: Rate; why: string }) => <div title={r.of ? `${faDigits(r.n)} از ${faDigits(r.of)} ${why}` : why}><dt>{name}</dt><dd>{r.of < 5 ? <i>داده کم است</i> : <>{faDigits(pc(r))}٪{was.of >= 5 && <i>({faDigits(pc(was))}٪)</i>}</>}</dd></div>;
     return (
       <>
         <div className="pick"><p><b>{monthName(a.first)} تا امروز</b><small>در پرانتز، سه ماه پیش از آن</small></p></div>
@@ -112,7 +112,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           <Share name="برای بررسی برگشتند" r={a.reviews} was={b.reviews} why="بررسی" />
           <Share name="برای تکرار برگشتند" r={a.again} was={b.again} why="تکرار" />
           <Share name="حساب روز درست بود" r={a.closes} was={b.closes} why="روز" />
-          {a.ai && <Share name="آماده‌شده‌های AI پذیرفته شد" r={a.ai} was={b.ai ?? { n: 0, of: 0 }} why="مورد" />}
+          {a.ai && <Share name="پیش‌نویس هوش مصنوعی پذیرفته شد" r={a.ai} was={b.ai ?? { n: 0, of: 0 }} why="مورد" />}
         </dl>
         <div className="two">
           <Panel title="بیمار تازه از کجا آمد" className="flush">{a.sources.length ? <ul className="lines">{a.sources.map((x) => <li key={x.title}><span>{x.title || "بدون لینک (تماس، معرفی)"}</span><b>{faDigits(x.people)}</b></li>)}</ul> : <Empty>هنوز کسی ثبت نشده است.</Empty>}</Panel>
@@ -155,7 +155,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             <ul className="lines">{list.map((o) => (
               <li key={o.id}><span>{o.label}<small className={o.due < now ? "bad" : ""}>{near(o.due, now)}، {shortDay(o.due)}، {periods[o.every]}{o.office && `، ${offices[o.office].name}`}</small></span>{o.toman ? <b>{money(o.toman)}</b> : <b />}
                 <Sheet label="انجام شد" title={o.label} className="btn ghost small">
-                  <Act action={obligationDone} className="stack" now="gone"><Hidden id={o.id} /><div className="f"><span>چقدر پرداخت شد؟ (اگر پولی نبود خالی بگذارید)</span><Toman name="toman" value={o.toman} label="مبلغ" /></div><label className="f"><span>نوع هزینه</span><select name="kind" defaultValue={o.label.includes("اجاره") ? "rent" : o.label.includes("دستگاه") ? "device" : "other"}>{(Object.keys(expenseKinds) as ExpenseKind[]).map((k) => <option key={k} value={k}>{expenseKinds[k]}</option>)}</select></label><button className="btn wide" type="submit">ثبت{o.every !== "once" && " و رفتن به نوبت بعد"}</button></Act>
+                  <Act action={obligationDone} className="stack" now="gone"><Hidden id={o.id} /><div className="f"><span>چقدر پرداخت شد؟ (اگر پولی نبود خالی بگذارید)</span><Toman name="toman" value={o.toman} label="مبلغ" /></div><label className="f"><span>نوع هزینه</span><select name="kind" defaultValue={o.label.includes("اجاره") ? "rent" : o.label.includes("دستگاه") ? "device" : "other"}>{(Object.keys(expenseKinds) as ExpenseKind[]).map((k) => <option key={k} value={k}>{expenseKinds[k]}</option>)}</select></label><button className="btn wide" type="submit">ثبت{o.every !== "once" && " و رفتن به سررسید بعد"}</button></Act>
                   <details className="more wide"><summary>دیگر لازم نیست</summary><Act action={obligationDrop} now="gone"><Hidden id={o.id} /><button className="btn danger small" type="submit">حذف شود</button></Act></details>
                 </Sheet>
               </li>

@@ -16,7 +16,7 @@ export const toClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, 
 
 export async function hoursOf(q: Q): Promise<Hours> {
   const out: Hours = { karaj: {}, tehran: {} };
-  for (const h of await many<{ office: OfficeId; weekday: Weekday; opens: string; closes: string }>(q, "select office, weekday, opens, closes from clinic.hours")) out[h.office][h.weekday] = { opens: h.opens, closes: h.closes };
+  for (const h of await many<{ office: OfficeId; weekday: Weekday; opens: string; closes: string }>(q, "select office, weekday, opens, closes from clinic.hours where opens < closes")) out[h.office][h.weekday] = { opens: h.opens, closes: h.closes };
   return out;
 }
 export const closuresFrom = (q: Q, from = today()) => many<Closure>(q, "select id, office, first, last, label from clinic.closures where last >= $1 order by first", [from]);
@@ -87,12 +87,13 @@ export function hoursText(office: OfficeId, hours: Hours): string | null {
 const isClock = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 export async function saveHours(db: Db, s: Staff, next: { office: OfficeId; weekday: Weekday; opens: string; closes: string }[], rules: Booking) {
   if (s.role === "assistant") throw new Refused("ساعت کار را پزشک تعیین می‌کند.");
-  if (!Number.isInteger(rules.minutes) || rules.minutes < 5 || rules.minutes > 120) throw new Refused("طول هر نوبت باید بین ۵ تا ۱۲۰ دقیقه باشد.");
-  if (!Number.isInteger(rules.hoursBefore) || rules.hoursBefore < 0 || rules.hoursBefore > 72) throw new Refused("فاصله تا نوبت باید بین صفر تا ۷۲ ساعت باشد.");
+  if (!Number.isInteger(rules.minutes) || rules.minutes < 5 || rules.minutes > 120) throw new Refused("طول هر نوبت باید بین ۵ و ۱۲۰ دقیقه باشد.");
+  if (!Number.isInteger(rules.hoursBefore) || rules.hoursBefore < 0 || rules.hoursBefore > 72) throw new Refused("فاصله تا نوبت باید بین صفر و ۷۲ ساعت باشد.");
   await transaction(db, async (c) => {
     for (const h of next) {
       if (!offices[h.office].days.includes(h.weekday)) continue;
-      if (!h.opens && !h.closes) { await c.query("delete from clinic.hours where office = $1 and weekday = $2", [h.office, h.weekday]); continue; }
+      // A cleared day is kept as an empty one, so the office computer hears of it.
+      if (!h.opens && !h.closes) { await c.query("update clinic.hours set opens = '00:00', closes = '00:00' where office = $1 and weekday = $2", [h.office, h.weekday]); continue; }
       if (!isClock(h.opens) || !isClock(h.closes) || h.opens >= h.closes) throw new Refused("ساعت شروع و پایان را درست وارد کنید.");
       await c.query("insert into clinic.hours (office, weekday, opens, closes) values ($1, $2, $3, $4) on conflict (office, weekday) do update set opens = excluded.opens, closes = excluded.closes", [h.office, h.weekday, h.opens, h.closes]);
     }

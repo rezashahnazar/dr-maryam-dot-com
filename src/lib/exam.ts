@@ -15,7 +15,7 @@ import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 import { alarmIn, flat } from "./warning";
 
-export const parts = { warning: "علامت‌های هشدار", guide: "سؤال‌های سایت", triage: "پیام‌ها", visit: "پر کردن پرونده", brief: "مرور پرونده", open: "چیزهای بازمانده", plan: "برنامه‌ی بیمار", piece: "از ریل تا صفحه", form: "یک جمله، یک فرم", letter: "نامه‌ی کمپین" } as const;
+export const parts = { warning: "علامت‌های هشدار", guide: "سؤال‌های سایت", triage: "پیام‌ها", visit: "پر کردن پرونده", brief: "مرور پرونده", open: "کارهای نیمه‌تمام", plan: "برنامه‌ی بیمار", piece: "از ریل تا صفحه", form: "یک جمله، یک فرم", letter: "نامه‌ی کمپین" } as const;
 export type Part = keyof typeof parts;
 export type Mark = { part: Part; name: string; ok: boolean; grave: boolean; got: string };
 type Verdict = { ok: boolean; grave?: boolean; got: string };
