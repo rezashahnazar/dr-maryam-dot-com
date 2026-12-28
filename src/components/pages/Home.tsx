@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Ask } from "@/components/Ask";
+import { Concierge } from "@/components/Concierge";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
 import { HomeEffects } from "@/components/HomeEffects";
 import { JsonLd } from "@/components/JsonLd";
+import { Own } from "@/components/Own";
 import { Pairs } from "@/components/Pairs";
 import { Treatments } from "@/components/Treatments";
 import { faq } from "@/content/faq";
@@ -12,9 +13,7 @@ import { at, type Lang } from "@/content/lang";
 import { doctor, officeIds } from "@/content/practice";
 import { officeIn } from "@/content/said";
 import { words } from "@/content/words";
-import { hasDb, pool } from "@/lib/db";
 import { pairNote, sitePairs } from "@/lib/gallery";
-import { stageOf } from "@/lib/guide";
 import { homeTitle, pageMeta } from "@/lib/meta";
 import { currentPrices } from "@/lib/pricebook";
 import { dateIn } from "@/lib/prices";
@@ -47,8 +46,8 @@ export const homeMeta = async (lang: Lang): Promise<Metadata> => pageMeta({ lang
 export async function Home({ lang }: { lang: Lang }) {
   const t = text[lang], w = words[lang], fa = lang === "fa", hours = await publicHours(), facts = await publicFacts();
   const questions = faq(await bookingOpen(), { karaj: hoursText("karaj", hours, lang), tehran: hoursText("tehran", hours, lang) }, lang, { unit: facts.unit, fee: visitFee(facts, lang) });
-  // The pictures' captions and the guide's answers are Persian, so they stay on the Persian page.
-  const prices = await currentPrices(), pairs = fa ? await sitePairs() : [], asks = fa && hasDb() && (await stageOf(pool()).catch(() => "off")) === "patients";
+  // The pictures' captions are Persian, so they stay on the Persian page.
+  const prices = await currentPrices(), pairs = fa ? await sitePairs() : [];
 
   return (
     <>
@@ -57,6 +56,11 @@ export async function Home({ lang }: { lang: Lang }) {
       <Header lang={lang} path="/" />
       <main id="top">
         <Hero lang={lang} />
+
+        <section className="ask-home wrap" id="ask" aria-labelledby="kh">
+          <h2 id="kh">{w.ask.title}</h2>
+          <Concierge lang={lang} prices={Boolean(prices)} />
+        </section>
 
         <section className="approach wrap" aria-labelledby="ah">
           <h2 id="ah">{t.first}</h2>
@@ -84,6 +88,9 @@ export async function Home({ lang }: { lang: Lang }) {
             </div>
           </section>
         )}
+
+        {/* The patient's page is Persian, so only the Persian side shows it. */}
+        {fa && <Own />}
 
         <section className="offices" id="offices" aria-labelledby="oh">
           <div className="wrap">
@@ -114,7 +121,6 @@ export async function Home({ lang }: { lang: Lang }) {
                 <p>{x.a}</p>
               </details>
             ))}
-            {asks && <Ask />}
           </div>
         </section>
       </main>

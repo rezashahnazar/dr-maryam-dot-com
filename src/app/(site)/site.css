@@ -11,6 +11,8 @@ body>:is(header,footer){flex:none}
 .bar nav{display:flex;gap:28px;margin-inline-start:auto;font-size:var(--t3)}
 .bar nav a{padding:8px 0}
 @media (hover:hover) and (pointer:fine){.bar nav a:hover{color:var(--wine)}}
+.bar .ask-open{order:2}
+.bar .btn{order:3}
 .bar .btn{min-height:36px;border-radius:var(--r1);padding:0 16px;font-size:var(--t2)}
 /* The other language stands in the menu. Narrower screens have no room there, so it gets the empty line under the bar. */
 .other-lang{display:none}
@@ -75,6 +77,70 @@ body>:is(header,footer){flex:none}
   .week ul{width:204px}
   .week ul a{padding:0 8px;gap:8px}
 }
+
+/* the field that answers */
+.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ask-home{padding-top:48px}
+.ask-home>h2{margin-bottom:12px}
+.concierge form{display:flex;align-items:center;gap:12px;padding:6px;padding-inline-start:16px;border-radius:var(--r2);background:var(--sand);transition:background-color var(--mid) ease}
+.ask-home .concierge form{padding:8px;padding-inline-start:20px;border-radius:var(--r3)}
+.ask-home .concierge form .btn{min-height:48px;padding:0 28px}
+.concierge form .aim{width:22px;height:15px}
+.concierge form>div{position:relative;flex:1;min-width:0}
+.concierge input{width:100%;height:48px;border:0;background:none;font-size:16px;outline:0}
+.concierge form:focus-within{outline:2px solid var(--wine);outline-offset:1px}
+.concierge .eg{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;font-size:16px;color:var(--soft);white-space:nowrap;pointer-events:none;animation:example 3.2s ease both}
+@keyframes example{0%{opacity:0;transform:translateY(8px)}10%,92%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+.asks{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.asks button{min-height:36px;padding:0 14px;border-radius:var(--r1);background:var(--sand);font-size:var(--t2);white-space:nowrap;transition:background-color var(--fast) ease,transform var(--fast) var(--out)}
+.asks button:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.asks button:hover{background:var(--press)}}
+.concierge>.note{font-size:var(--t1)}
+.grow{height:0;overflow:clip;transition:height var(--mid) var(--out)}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:8px}
+.sheet .answers{grid-template-columns:1fr}
+.answers .card{padding:16px 20px;border-radius:var(--r2);background:var(--sand);font-size:var(--t3);line-height:1.9;animation:card var(--slow) calc(var(--i,0) * 50ms) var(--out) both}
+.answers>.card:only-child,.answers>.prices:first-child:not(:has(+.card)),.answers>.warn,.answers>.made{grid-column:1/-1}
+@keyframes card{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.answers h3{font-size:var(--t4);line-height:1.7}
+.answers p{color:var(--soft)}
+.answers .acts{margin-top:10px;gap:4px 16px}
+.answers .btn{min-height:40px;padding:0 18px}
+.answers .link{min-height:40px;font-size:var(--t2)}
+.answers .small{margin-top:6px;font-size:var(--t1)}
+.answers .helped{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:var(--t2);color:var(--ai)}
+.answers .wait{color:var(--soft)}
+.answers .made{background:var(--ai-wash)}
+.answers .made p:not(.helped){color:var(--ink)}
+.answers .warn{background:var(--red-wash)}
+.answers .warn>p{color:var(--red-deep);font-weight:500}
+.answers table{width:100%;margin-top:6px;border-collapse:collapse}
+.answers thead td{font-size:var(--t1);color:var(--soft)}
+.answers thead th{width:27%;font-size:var(--t1);font-weight:400;color:var(--soft);text-align:end}
+.answers tbody th{padding-block:5px;font-weight:400;text-align:start}
+.answers tbody td{padding-block:5px;font-weight:600;text-align:end;white-space:nowrap;vertical-align:top;font-variant-numeric:tabular-nums}
+.answers table small{display:block;font-size:var(--t1);font-weight:400;line-height:1.6;color:var(--soft)}
+.phones{display:grid;gap:4px;margin-top:10px}
+.phones a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 14px;border-radius:var(--r1);background:var(--paper)}
+.phones span{display:flex;flex-direction:column;line-height:1.7}
+.phones b{font-weight:500}
+.phones small{font-size:var(--t1);color:var(--soft)}
+.phones bdi{font-weight:600;color:var(--wine);white-space:nowrap}
+.answers .links{display:grid;gap:4px;margin-top:6px;margin-inline:-8px}
+.answers h3+.links{margin-top:6px}
+.links a{display:block;padding:6px 8px;border-radius:var(--r1);transition:background-color var(--fast) ease}
+.links b{display:block;font-weight:600;color:var(--wine)}
+.links span{display:block;font-size:var(--t2);line-height:1.8;color:var(--soft)}
+@media (hover:hover) and (pointer:fine){.links a:hover{background:var(--press)}}
+.answers .tell{margin-top:4px}
+.free+.free{margin-top:14px}
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.slots a:not(.link){display:grid;place-items:center;min-width:64px;min-height:40px;border-radius:var(--r1);background:var(--paper);font-weight:600;font-variant-numeric:tabular-nums}
+@media (hover:hover) and (pointer:fine){.slots a:not(.link):hover{background:var(--wine);color:var(--paper)}}
+.slots .link{padding-inline:8px}
+/* the way to it from every page */
+.ask-open{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:var(--r1);background:var(--sand);font-size:var(--t2);font-weight:600;transition:background-color var(--fast) ease}
+@media (hover:hover) and (pointer:fine){.ask-open:hover{background:var(--press)}}
 
 /* how we work, and questions: a title beside its text */
 .approach,.faq{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:12px 48px;padding-block:64px}
@@ -141,10 +207,68 @@ body>:is(header,footer){flex:none}
 .p-cta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;margin-top:48px;font-size:var(--t3)}
 .p-cta a:not(.btn){font-weight:600;color:var(--wine)}
 
+/* the patient's own page, as the moments someone lives through with it */
+.own{padding-block:64px;background:var(--sand)}
+.own .t-head{align-items:flex-end}
+.own .t-head p{font-size:var(--t3);color:var(--soft)}
+.path{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:stretch}
+.path ol{display:grid;gap:2px;align-content:start}
+.path>ol>li{position:relative;overflow:hidden;padding:12px 16px;border-radius:var(--r2);cursor:pointer;transition:background-color var(--mid) ease}
+.path>ol>li.on{background:var(--paper)}
+@media (hover:hover) and (pointer:fine){.path>ol>li:not(.on):hover{background:var(--press)}}
+.path>ol h3 button{font:inherit;color:inherit;text-align:start}
+.path>ol>li p{font-size:var(--t3);line-height:1.8;color:var(--soft)}
+/* how long it stays before it walks on */
+.path>ol>li i{position:absolute;inset:auto 0 0;height:2px;background:var(--wine);transform:scaleX(0);transform-origin:right}
+.path[data-goes]>ol>li.on i{animation:walk var(--stay) linear}
+@keyframes walk{to{transform:none}}
+.scenes{position:relative;min-height:400px;border-radius:var(--r3);background:var(--hero);overflow:hidden}
+.scenes>div{position:absolute;inset:0;display:grid;place-items:center;padding:24px;opacity:0;visibility:hidden;transition:opacity var(--mid) ease,visibility 0s var(--mid)}
+.scenes>div.on{opacity:1;visibility:visible;transition:opacity var(--mid) ease}
+.mini{width:min(330px,100%);padding:20px;border-radius:var(--r3);background:var(--paper);font-size:var(--t3);line-height:1.8}
+.scenes .on .mini{animation:card var(--slow) var(--out) both}
+.mini>small,.mini .sum small{display:block;font-size:var(--t1);color:var(--soft)}
+.mini .big{font-size:var(--t5);font-weight:600}
+.mini .big+p{color:var(--soft)}
+/* what happens on the page happens here in the same order */
+.scenes .on :is(.got,.mine,.made,.plan li,.rec>div){animation:card var(--slow) calc(.5s + var(--n,0) * .34s) var(--out) both}
+.qs>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:var(--t2)}
+.qs dd{display:flex;gap:4px}
+.qs dd span,.feel li{padding:4px 12px;border-radius:var(--r1);background:var(--sand);font-size:var(--t2)}
+.mini .pick{background:var(--ink);color:var(--paper)}
+.scenes .on .pick{animation:pick var(--mid) calc(.6s + var(--n,0) * .5s) ease backwards}
+@keyframes pick{from{background:var(--sand);color:var(--ink)}}
+.mini .got{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:var(--t2);font-weight:500;color:var(--green)}
+.tk{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18}
+.scenes .on .tk{animation:draw .5s calc(.75s + var(--n,0) * .34s) var(--out) both}
+@keyframes draw{from{stroke-dashoffset:18}to{stroke-dashoffset:0}}
+.mini .two{display:flex;gap:8px;margin-top:14px}
+.mini .two span{flex:1;display:grid;place-items:center;min-height:40px;border-radius:var(--r2);background:var(--sand);font-size:var(--t2);font-weight:600}
+.mini .two .do{background:var(--wine);color:var(--paper)}
+.mini .plan{margin-top:6px}
+.mini .plan li{position:relative;padding-block:3px;padding-inline-start:16px}
+.mini .plan li::before{content:"";position:absolute;inset-inline-start:0;top:1em;width:5px;height:5px;border-radius:5px;background:var(--wine)}
+.mini .mine{width:fit-content;margin:14px 0 0;margin-inline-start:auto;padding:8px 14px;border-radius:var(--r2);background:var(--sand);font-size:var(--t2)}
+.mini .made{display:flex;gap:8px;margin-top:6px;padding:10px 14px;border-radius:var(--r2);background:var(--ai-wash);font-size:var(--t2)}
+.mini .made .aim{margin-top:6px}
+.feel{display:grid;gap:4px;margin-top:8px}
+.feel li{padding:8px 14px}
+.rec{margin-top:8px}
+.rec>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:var(--t2)}
+.rec dt{color:var(--soft)}
+.rec dd{font-weight:500}
+.cardy{border-radius:var(--r2);overflow:hidden}
+.cardy svg{display:block;width:100%;height:auto}
+.mini .sum{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:6px;margin-top:16px}
+.mini .sum small{grid-column:1/-1}
+.mini .sum b{font-size:var(--t7);font-weight:600;line-height:1.5}
+.mini .sum i{font-style:normal;font-size:var(--t2);color:var(--soft)}
+.caps{display:none}
+
 /* offices */
-.offices{background:var(--sand);padding-block:64px}
+.offices{padding-block:64px}
 .places{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
-.places article{padding:24px;border-radius:var(--r2);background:var(--paper)}
+.places article{padding:24px;border-radius:var(--r2);background:var(--sand)}
 .places .when{font-weight:600;font-size:var(--t3)}
 .places .when small,.facts .hours{display:block;font-weight:400;font-size:var(--t2);color:var(--soft)}
 .places p.where{font-size:var(--t3);color:var(--soft)}
@@ -343,7 +467,20 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
   .week ul a{flex-direction:column;justify-content:center;gap:0;min-height:56px;padding:0 4px;font-size:var(--t1)}
   .approach,.faq{grid-template-columns:1fr;padding-block:48px}
   .treatments{padding-block:8px 48px}
-  .offices,.ba-home{padding-block:48px}
+  .offices,.ba-home,.own{padding-block:48px}
+  .own .t-head{margin-bottom:16px}
+  .path{display:flex;flex-direction:column;gap:12px}
+  .path ol{display:flex;gap:8px;margin-inline:calc(var(--g) * -1);padding-inline:var(--g);overflow-x:auto;scrollbar-width:none}
+  .path>ol>li{flex:none;padding:0;border-radius:var(--r1);background:var(--paper)}
+  .path>ol>li.on{background:var(--ink);color:var(--paper)}
+  .path>ol>li>p,.path>ol>li i{display:none}
+  .path>ol h3{font-size:var(--t2);font-weight:400;line-height:1}
+  .path>ol h3 button{min-height:40px;padding:0 14px}
+  .scenes{min-height:380px}
+  .scenes>div{padding:20px}
+  .caps{display:grid}
+  .caps p{grid-area:1/1;font-size:var(--t3);color:var(--soft);opacity:0;transition:opacity var(--mid) ease}
+  .caps p.on{opacity:1}
   /* the drawing opens inside the treatment that was touched, and nothing is pinned over the list */
   .t-body{display:flex;flex-direction:column;align-items:stretch;gap:0}
   .t-lists,.rows:not([hidden]){display:contents}
@@ -373,9 +510,16 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
   .intro .acts .btn{flex:1}
   .bar>div{gap:12px}
   .brand img{height:36px}
-  .bar nav a:not(.keep){display:none}
-  .bar nav:empty,.bar nav:not(:has(.keep)){display:none}
-  .bar nav:not(:has(.keep))~.btn{margin-inline-start:auto}
+  .bar nav{display:none}
+  .bar .ask-open{margin-inline-start:auto;padding:0 10px}
+  .bar .ask-open .aim{display:none}
+  .ask-home{padding-top:32px}
+  .ask-home .concierge form{padding-inline-start:16px}
+  .ask-home .concierge form .btn{padding:0 20px}
+  .asks{margin-inline:calc(var(--g) * -1);padding-inline:var(--g)}
+  .sheet .asks{margin-inline:-16px;padding-inline:16px}
+  .answers{grid-template-columns:1fr}
+  .answers .card{padding:14px 16px}
   .ptable{font-size:var(--t2)}
   .ptable .n{width:28%}
   .tabs{width:100%}
