@@ -12,9 +12,9 @@ export const SkinAtlas = (() => {
 
   /* ---------- the still tissue, painted once ---------- */
   function paintTissue(k) {
-    const cv = document.createElement('canvas');
-    cv.width = Math.round((X1 - X0) * k);
-    cv.height = Math.round(Y1 * k);
+    const w = Math.round((X1 - X0) * k), h = Math.round(Y1 * k);
+    // In a worker there is no document, and a canvas of its own kind.
+    const cv = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
     const c = cv.getContext('2d');
     c.setTransform(k, 0, 0, k, -X0 * k, 0);
     c.lineCap = 'round';
@@ -661,9 +661,9 @@ export const SkinAtlas = (() => {
   };
 
   /* ---------- the engine ---------- */
-  return function (canvas, ui) {
+  return Object.assign(function (canvas, ui) {
     const ctx = canvas.getContext('2d');
-    let W = 0, H = 0, dpr = 1, k = 0, tex = null;
+    let W = 0, H = 0, dpr = 1, k = 0, tex = null, need = 0, asked = 0, waiting = 0, slow = 0, coarse = false;
     let cur = S.botox, prev = null, prevT = 0, mix = 1, t = 0, last = 0, raf = 0, playing = true, seen = false, phase = -1;
     const cam = { x: cur.box[0], y: cur.box[1], w: cur.box[2], h: cur.box[3] };
     const offOf = (s, time) => (s.offAt ? x => s.offAt(x, time) : x => s.off(x, time));
@@ -671,16 +671,22 @@ export const SkinAtlas = (() => {
     function resize() {
       W = canvas.clientWidth; H = canvas.clientHeight;
       if (!W || !H) return;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       const want = clamp((W * dpr) / 520, 1, 1.8);
-      if (!tex || Math.abs(want - k) > 0.25) { k = want; tex = seen ? paintTissue(k) : null; }
+      if (!need || (!coarse && Math.abs(want - need) > 0.25)) { need = want; if (seen) weave(); else tex = null; }
       draw();
+    }
+    /* The tissue takes a tenth of a second or more to paint, and `k` is how finely the present one was. Where the page can have
+       it painted beside its own work, the empty ground stands until it comes, or the one before it. */
+    function weave() {
+      const n = ++asked, at = waiting = need, take = t => { if (n === asked) { tex = t; k = at; waiting = 0; } };
+      if (ui.paint) ui.paint(at).then(t => { take(t); draw(); }); else take(paintTissue(at));
     }
 
     function draw() {
       if (!W || !seen) return;
-      if (!tex) tex = paintTissue(k);
+      if (!tex) { if (waiting !== need) weave(); if (!tex) return; }
       const m = ease(0, 1, mix), now = offOf(cur, t), was = prev && mix < 1 ? offOf(prev, prevT) : null;
       const off = was ? x => lerp(was(x), now(x), m) : now;
       const Y = (x, y) => (y >= DZ ? y : y < YS ? y + off(x) : y + (off(x) * (DZ - y)) / (DZ - YS));
@@ -695,16 +701,18 @@ export const SkinAtlas = (() => {
       /* tissue: below the deforming zone in one piece, above it column by column */
       const left = Math.max(X0, Math.floor(x0 - 2)), right = Math.min(X1, Math.ceil(x0 + vw + 2));
       ctx.drawImage(tex, (left - X0) * k, DZ * k, (right - left) * k, (Y1 - DZ) * k, left, DZ, right - left, Y1 - DZ);
-      let flat = true;
-      for (let x = left; x <= right && flat; x += 16) if (Math.abs(off(x)) > 0.4) flat = false;
-      if (flat) ctx.drawImage(tex, (left - X0) * k, 0, (right - left) * k, DZ * k + 1, left, 0, right - left, DZ + 1 / k);
-      else {
-        const step = 5;
-        for (let x = left; x < right; x += step) {
-          const top = (off(x + step / 2) * DZ) / (DZ - YS), w = Math.min(step, right - x);
-          ctx.drawImage(tex, (x - X0) * k, 0, w * k, DZ * k, x, top, w + 0.7, DZ - top + 0.7);
-        }
+      const step = coarse ? 5 : 2.5;
+      let from = left;
+      const still = to => { if (to > from) ctx.drawImage(tex, (from - X0) * k, 0, Math.min(to - from + 0.7, X1 - from) * k, DZ * k + 1, from, 0, Math.min(to - from + 0.7, X1 - from), DZ + 1 / k); };
+      for (let x = left; x < right; x += step) {
+        const o = off(x + step / 2);
+        // Only the columns that bend are drawn one by one. Whatever stands still between them goes in one piece.
+        if (Math.abs(o) < 0.2) continue;
+        still(x); from = x + step;
+        const top = (o * DZ) / (DZ - YS), w = Math.min(step, right - x);
+        ctx.drawImage(tex, (x - X0) * k, 0, w * k, DZ * k, x, top, w + 0.7, DZ - top + 0.7);
       }
+      still(right);
 
       const layer = (scene, time, alpha) => {
         if (alpha <= 0.01) return;
@@ -724,7 +732,11 @@ export const SkinAtlas = (() => {
 
     function step(now) {
       raf = 0;
-      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      const gap = now - last;
+      // Where frames keep coming late, the drawing asks for less: fewer pixels, and a third of the frames. It moves as fast as before.
+      if (!coarse) { slow = gap > 24 && gap < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 8) lighten(); }
+      else if (gap < 48) { run(); return; }
+      const dt = Math.min(coarse ? 0.12 : 0.05, gap / 1000 || 0.016);
       last = now;
       if (playing) t = (t + dt / DUR) % 1;
       mix = Math.min(1, mix + dt / 0.6);
@@ -737,13 +749,14 @@ export const SkinAtlas = (() => {
       const settling = mix < 1 || Math.abs(cam.h - cur.box[3]) > 0.5 || Math.abs(cam.y - cur.box[1]) > 0.5;
       if (!raf && seen && (playing || settling) && !document.hidden) raf = requestAnimationFrame(step);
     }
+    const lighten = () => { coarse = true; resize(); };
     const wake = () => { last = performance.now(); run(); };
     document.addEventListener('visibilitychange', wake);
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
 
     return {
-      destroy() { seen = false; if (raf) cancelAnimationFrame(raf); raf = 0; observer.disconnect(); document.removeEventListener('visibilitychange', wake); tex = null; },
+      destroy() { seen = false; asked++; if (raf) cancelAnimationFrame(raf); raf = 0; observer.disconnect(); document.removeEventListener('visibilitychange', wake); tex = null; },
       set(id) {
         const next = S[id];
         if (!next || next === cur) return;
@@ -753,8 +766,8 @@ export const SkinAtlas = (() => {
         draw(); run();
       },
       play(on) { playing = on; last = performance.now(); if (!on) { t = 0.8; mix = 1; phase = -1; Object.assign(cam, { x: cur.box[0], y: cur.box[1], w: cur.box[2], h: cur.box[3] }); draw(); } else run(); },
-      see(on) { seen = on; if (on) { last = performance.now(); resize(); run(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+      see(on) { if (on && !seen && !coarse && ui.byHand?.()) coarse = true; seen = on; if (on) { last = performance.now(); resize(); run(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
       seek(time) { playing = false; t = time; mix = 1; phase = -1; Object.assign(cam, { x: cur.box[0], y: cur.box[1], w: cur.box[2], h: cur.box[3] }); draw(); }
     };
-  };
+  }, { tissue: paintTissue });
 })();

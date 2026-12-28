@@ -24,7 +24,7 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/g/…`, `/n/…` | Links in campaign letters: the button, and one press to stop them |
 | `/clinic` | The clinic app, for the doctor and her assistants |
 | `/mcp` | For the staff's own AI agents, after signing in. `/mcp/site` is the public one: prices, treatments, open times, asking for a visit |
-| `/llms.txt`, `/sitemap.xml`, `/robots.txt` | For search engines and assistants |
+| `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, `/robots.txt` | For search engines and assistants |
 
 Facts about the practice are in `src/content/practice.ts`, treatment text in `src/content/treatments.ts`,
 common questions in `src/content/faq.ts`.
@@ -38,6 +38,15 @@ language. A treatment, a question or a price row without its English fails `test
 - `/before-after` and `/read` stay Persian: the doctor writes their words herself. So do `/me`, the question guide and the clinic app.
 - The language has to be right in the HTML, so every part of the app has its own root layout around `src/components/Root.tsx`.
 - A visit remembers the language it was asked for in. Its letters, its calendar entry and the page they lead to follow it.
+
+### Search and shared links
+
+- Titles, descriptions, canonical addresses, language pairs and share pictures come from `src/lib/meta.ts`, structured data from `src/lib/schema.ts`. Both say only what is on the page; `tests/seo.test.ts` compares them.
+- `src/lib/pages.ts` is the one list of public pages, each with the day what it says last changed. The sitemap, the date on a treatment page and IndexNow read it.
+- After changing the text of a treatment, put the day in `textChanged` (`src/content/treatments.ts`). After Dr. Maryam has read all of it, put that day in `textRead`: only then do the pages say that she reviewed them.
+- The picture shown when an address is sent to someone is made ahead: `python3 design/share/make.py`, on a computer that holds the licensed font (never in this repository). Run it again when a name, a line, an address, a day or a drawing changes.
+- `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` prove the site to Search Console and Bing Webmaster Tools.
+- With `INDEXNOW_KEY`, Bing and the engines that share with it are told which pages changed when prices, facts, hours, pictures or articles are saved, and each morning if a new version changed the words (`src/lib/indexnow.ts`).
 
 ## The clinic app
 

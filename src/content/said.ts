@@ -18,12 +18,20 @@ const dayEn = { Sat: "Saturday", Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", W
 /** The Iranian week, Saturday first, in both languages. */
 export const weekIn = (lang: Lang) => week.map((w) => (lang === "fa" ? w : { day: w.day, full: dayEn[w.day], short: w.day }));
 
+/** The offices as one practice: whose words the pages are. */
+export const practiceIn = (lang: Lang) => (lang === "fa" ? `مطب ${doctor.name}` : `The office of ${doctor.latin}`);
+/** What someone in that city searches for, and the heading of the office's own page. */
+export const officeHeading: Record<Lang, Record<OfficeId, string>> = {
+  fa: { karaj: "متخصص پوست و مو در کرج", tehran: "متخصص پوست و مو در شهرک غرب تهران" },
+  en: { karaj: "Dermatologist in Karaj", tehran: "Dermatologist in Shahrak-e Gharb, Tehran" },
+};
+
 /** `also` is the name the other language or the textbook uses, for search. `inline` is the name in the middle of a sentence. */
 export const small = (s: string) => s.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 export function treatmentIn(lang: Lang, t: Treatment) {
-  if (lang === "fa") return { slug: t.slug, scene: t.scene, name: t.name, inline: t.name, title: t.name, also: t.english, line: t.line, steps: t.steps };
+  if (lang === "fa") return { slug: t.slug, scene: t.scene, name: t.name, inline: t.name, title: t.title ?? t.name, where: t.where, also: t.english, line: t.line, steps: t.steps };
   const en = treatmentsEn[t.slug]!;
-  return { slug: t.slug, scene: t.scene, name: en.name, inline: en.brand ? en.name : small(en.name), title: en.title ?? en.name, also: t.english, line: en.line, steps: en.steps };
+  return { slug: t.slug, scene: t.scene, name: en.name, inline: en.brand ? en.name : small(en.name), title: en.title ?? en.name, where: en.where, also: t.english, line: en.line, steps: en.steps };
 }
 export const groupName = (lang: Lang, id: GroupId) => (lang === "fa" ? groups.find((g) => g.id === id)!.name : groupsEn[id]);
 export const listOf = (lang: Lang) => groups.map((g) => ({ id: g.id, name: groupName(lang, g.id), items: inGroup(g.id).map((t) => treatmentIn(lang, t)) }));

@@ -8,7 +8,7 @@ const fa = {
   map: "مسیریابی", today: "امروز", closed: "تعطیل", none: "ندارد", service: "خدمت",
   bookAt: (office: string) => `رزرو در ${office}`,
   more: (name: string) => `بیشتر درباره‌ی ${name}`,
-  kinds: "دسته‌ی درمان", weekly: "برنامه‌ی هفتگی مطب‌ها",
+  path: "مسیر", about: "بیشتر درباره‌ی این درمان‌ها:", kinds: "دسته‌ی درمان", weekly: "برنامه‌ی هفتگی مطب‌ها",
   atlas: {
     layers: { epi: "اپیدرم", derm: "درم", fat: "چربی زیرپوست", mus: "عضله" },
     label: (name: string) => `برش شماتیک پوست برای ${name}`, stop: "توقف حرکت", play: "ادامه‌ی حرکت", note: "طرح شماتیک است؛ روش و نتیجه در هر فرد فرق می‌کند.",
@@ -31,7 +31,7 @@ const en: typeof fa = {
   map: "Directions", today: "Today", closed: "Closed", none: "Not offered", service: "Service",
   bookAt: (office) => `Book in ${office}`,
   more: (name) => `More about ${name}`,
-  kinds: "Type of treatment", weekly: "Weekly schedule of the offices",
+  path: "Path", about: "More about these treatments:", kinds: "Type of treatment", weekly: "Weekly schedule of the offices",
   atlas: {
     layers: { epi: "Epidermis", derm: "Dermis", fat: "Fat under the skin", mus: "Muscle" },
     label: (name) => `Schematic cross-section of skin for ${name}`, stop: "Stop the motion", play: "Continue the motion", note: "A schematic drawing. The method and the result differ from person to person.",

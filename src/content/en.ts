@@ -6,38 +6,38 @@ import type { CareId, GroupId } from "./treatments";
 
 export const groupsEn: Record<GroupId, string> = { injectables: "Injectables", procedures: "Laser and minor surgery", skin: "Skin and hair" };
 
-export const treatmentsEn: Readonly<Record<string, { name: string; title?: string; /** A name that keeps its capital everywhere. */ brand?: true; line: string; steps: readonly [string, string, string] }>> = {
-  botox: { name: "Botox", brand: true, line: "To soften lines on the forehead, between the brows and around the eyes, and for underarm sweating.",
+export const treatmentsEn: Readonly<Record<string, { name: string; title?: string; /** A name that keeps its capital everywhere. */ brand?: true; where?: readonly string[]; line: string; steps: readonly [string, string, string] }>> = {
+  botox: { name: "Botox", title: "Botox injections", brand: true, where: ["Forehead", "Between the brows", "Around the eyes", "Underarm"], line: "To soften lines on the forehead, between the brows and around the eyes, and for underarm sweating.",
     steps: ["A nerve signal contracts the muscle and the skin creases", "The injection goes into the muscle, where the line is formed", "Less of the signal arrives; the muscle relaxes and the line softens"] },
-  filler: { name: "Dermal filler", title: "Lip and facial filler", line: "For the shape and volume of the lips and face, in proportion to your features.",
+  filler: { name: "Dermal filler", title: "Lip and facial filler", where: ["Lips", "Face"], line: "For the shape and volume of the lips and face, in proportion to your features.",
     steps: ["As volume is lost, the surface of the skin sinks", "Gel is placed in the deeper tissue with a cannula", "Volume returns and the surface fills out"] },
-  "skin-booster": { name: "Skin boosters and mesogel", line: "To hydrate the skin and improve its quality.",
+  "skin-booster": { name: "Skin boosters and mesogel", title: "Skin boosters", line: "To hydrate the skin and improve its quality.",
     steps: ["Skin that is low in water has a less even surface", "Tiny drops, spread through the dermis", "More water in the tissue and a more even surface"] },
   "collagen-stimulator": { name: "Collagen stimulator", title: "PLLA collagen stimulator", line: "PLLA injections, to firm the skin gradually over a few months.",
     steps: ["With age, there is less collagen and the skin loosens", "PLLA particles are placed deep in the skin", "Over a few months, new collagen forms around them"] },
-  mesotherapy: { name: "Mesotherapy", line: "Injection of selected compounds into the surface layer of the skin and scalp.",
+  mesotherapy: { name: "Mesotherapy", where: ["Skin", "Scalp"], line: "Injection of selected compounds into the surface layer of the skin and scalp.",
     steps: ["The target is the surface layer of the skin", "Fine injections, close together and shallow", "The compound spreads through the upper dermis"] },
-  prp: { name: "PRP and PRF", title: "PRP and PRF for skin and hair", line: "Platelets from your own blood, used for the skin and hair.",
+  prp: { name: "PRP and PRF", title: "PRP for skin and hair", line: "Platelets from your own blood, used for the skin and hair.",
     steps: ["The platelet-rich part of your own blood is separated", "It is injected beside the hair roots and into the dermis", "The platelets release growth factors"] },
 
-  "co2-laser": { name: "CO2 laser", line: "For resurfacing the skin and for acne scars.",
+  "co2-laser": { name: "CO2 laser", title: "CO2 laser resurfacing", line: "For resurfacing the skin and for acne scars.",
     steps: ["An uneven surface with acne scars", "Very fine columns of laser, with healthy skin between them", "As it heals, the skin makes new collagen"] },
   subcision: { name: "Subcision with laser", title: "Subcision for acne scars", line: "For sunken acne scars.",
     steps: ["Fibrous bands pull the floor of the scar down", "A needle under the skin releases the bands", "The floor of the scar rises, and laser makes the surface smoother"] },
   "mole-removal": { name: "Mole removal", line: "By surgery or laser, after the mole has been examined.",
     steps: ["A mole: a cluster of pigment cells", "The mole is removed with a suitable margin", "The edges are closed and a fine line remains"] },
-  "skin-tag": { name: "Skin tag removal", line: "For skin tags on the neck, underarms and eyelids.",
+  "skin-tag": { name: "Skin tag removal", where: ["Neck", "Underarms", "Eyelids"], line: "For skin tags on the neck, underarms and eyelids.",
     steps: ["A soft growth on a narrow base", "It is removed at the base", "The spot heals"] },
   "skin-biopsy": { name: "Skin biopsy", line: "When a diagnosis needs a laboratory examination.",
     steps: ["An area that needs a closer look", "A small, cylindrical sample is taken", "The sample goes to the laboratory and the spot is closed"] },
 
   acne: { name: "Acne", title: "Acne treatment", line: "Treatment of active acne, and prevention of the scars it leaves.",
     steps: ["Oil and cells block the pore and cause inflammation", "Treatment targets the blockage and the inflammation", "The pore opens and the skin calms"] },
-  melasma: { name: "Melasma and dark spots", title: "Melasma and dark spot treatment", line: "Identifying the type of dark spot, then a plan for treatment and care.",
+  melasma: { name: "Melasma and dark spots", title: "Melasma treatment", line: "Identifying the type of dark spot, then a plan for treatment and care.",
     steps: ["More pigment is being made in one area", "Treatment reduces the making of pigment", "The spot fades; protection from the sun continues"] },
   "hair-loss": { name: "Hair loss", title: "Hair loss treatment", line: "Finding the cause, and a treatment that suits it.",
     steps: ["The root has become smaller and the hair thinner", "Treatment targets the cause and the root", "The root becomes stronger and the hair thicker"] },
-  "hair-filler": { name: "Hair filler", line: "Injections into the scalp, alongside the main treatment for hair loss.",
+  "hair-filler": { name: "Hair filler", where: ["Scalp"], line: "Injections into the scalp, alongside the main treatment for hair loss.",
     steps: ["The scalp and its weakened roots", "Shallow injections into the scalp", "Used alongside the main treatment for hair loss"] },
 };
 

@@ -397,3 +397,16 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}
 }
+
+/* the way back up, over the heading of every page but the opening one */
+.crumbs ol{display:flex;flex-wrap:wrap;gap:0 10px}
+.crumbs li{display:flex;gap:10px}
+.crumbs li+li::before{content:"/";color:var(--mute)}
+.crumbs a{padding-block:2px}
+/* the other language on a phone: its line is under the bar, and without this it hid behind it */
+@media (max-width:900px){.other-lang{top:64px}}
+/* a closed day is still read, by people with weak sight too */
+.week ol span>.d,.week ol span>b{color:var(--soft)}
+/* under each part of the price list, the pages of the treatments in it */
+.note.about{display:flex;flex-wrap:wrap;gap:0 16px;padding-inline:16px}
+.note.about a{margin:0;white-space:nowrap}
