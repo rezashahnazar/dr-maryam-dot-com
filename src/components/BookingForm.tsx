@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Drawn } from "@/client/drawn";
 import { at, type Lang } from "@/content/lang";
 import { officeIds, type OfficeId } from "@/content/practice";
 import { problem } from "@/content/messages";
@@ -32,7 +33,7 @@ export function Received({ lang, done, onClose }: { lang: Lang; done: Done; onCl
   const office = officeIn(lang, done.office), w = words[lang].form;
   return (
     <div className="done" role="status" tabIndex={-1}>
-      <h3>{w.done}</h3>
+      <Drawn size={64} /><h3>{w.done}</h3>
       <p>{(done.clock ? w.held : w.asked)(office.label)}</p>
       <dl>
         <div><dt>{w.day}</dt><dd>{dayIn.long(lang, done.day)}</dd></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Drawn } from "@/client/drawn";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Guide, GuideStep } from "@/content/guides";
@@ -142,7 +143,7 @@ function Welcome({ name, role, guides }: { name: string; role: string; guides: r
     <dialog ref={el} className="hello" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); leave(); }}>
       <div>
         <Progress of={steps} at={i} />
-        {i === 0 && <><h2 id={id}>{role === "doctor" && !name.startsWith("دکتر") ? "دکتر " : ""}{name}، خوش آمدید</h2><p>{mine.line}</p><p>لازم نیست چیزی را از قبل بلد باشید. هر جا سؤالی داشتید، دکمه‌ی «راهنما» همان صفحه را قدم‌به‌قدم نشان می‌دهد.</p></>}
+        {i === 0 && <><Drawn size={64} /><h2 id={id}>{role === "doctor" && !name.startsWith("دکتر") ? "دکتر " : ""}{name}، خوش آمدید</h2><p>{mine.line}</p><p>لازم نیست چیزی را از قبل بلد باشید. هر جا سؤالی داشتید، دکمه‌ی «راهنما» همان صفحه را قدم‌به‌قدم نشان می‌دهد.</p></>}
         {quick && i === 1 && <><h2 id={id}>دفعه‌ی بعد بدون رمز</h2><p>این دستگاه را یک بار ثبت کنید. از این به بعد با چهره یا اثر انگشت وارد می‌شوید.</p><PasskeyAdd /></>}
         {choose && !picks.length && <><h2 id={id}>از کجا شروع کنیم؟</h2><ul className="picks-first"><li><button type="button" onClick={() => { leave(); start("today"); }}><b>گشتی در برنامه</b><small>صفحه‌ی اول را در چند قدم نشان می‌دهیم.</small></button></li><li><button type="button" onClick={() => { leave(); router.push("/clinic/start"); }}><b>{role === "doctor" ? "چند پرسش کوتاه" : "پرسش‌های راه‌اندازی"}</b><small>یکی‌یکی. هر کدام را خواستید، برای بعد بگذارید.</small></button></li></ul></>}
         {choose && picks.length > 0 && <><h2 id={id}>اول کدام را ببینیم؟</h2><p>روی خود برنامه نشان می‌دهیم.</p><ul className="picks-first">{picks.map((g) => <li key={g.id}><button type="button" onClick={() => { leave(); start(g.id); }}><b>{g.title}</b><small>{g.line}</small></button></li>)}</ul></>}

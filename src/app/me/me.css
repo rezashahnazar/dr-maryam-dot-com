@@ -192,3 +192,13 @@
 @media (max-width:899px){
 }
 @media (prefers-reduced-motion:reduce){.me *{animation:none!important;transition:none!important}}
+
+.gate .drawn{margin-bottom:16px}
+/* light crosses the card once when it comes into view, and each time it is turned */
+.turn>span::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.2) 50%,transparent 62%);transform:translateX(-100%);animation:light 1.5s .5s var(--out)}
+.turn[aria-pressed=true]>span+span::after{animation-name:light2}
+@keyframes light{to{transform:translateX(100%)}}
+@keyframes light2{to{transform:translateX(100%)}}
+.me .level em{transform-origin:right;animation:grow .9s .25s var(--out) both}
+@keyframes grow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.turn>span::after,.me .level em{animation:none}}

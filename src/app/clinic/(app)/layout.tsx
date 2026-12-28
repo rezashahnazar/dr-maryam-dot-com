@@ -6,6 +6,7 @@ import { demo } from "@/lib/mode";
 import { firstSteps, guidesFor, nextFor, shownTo } from "@/lib/guides";
 import { roleName } from "@/lib/staff";
 import { placesFor } from "@/content/sections";
+import { Glides } from "@/client/glide";
 import { pretend } from "../actions";
 import { logout } from "../door";
 import { need } from "../session";
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <GuideRoot guides={guides} first={first} state={demo() ? {} : shown} remember={!demo()} welcome={!demo()} asks={Boolean(up.next)} name={s.name} role={s.role}>
       <Suspense><Live /></Suspense>
+      <Glides />
       {demo() && (
         <form className="demo" action={pretend}>
           <p>نسخه‌ی نمایشی. بیماران، قیمت‌ها و مبلغ‌ها ساختگی‌اند و هر روز از نو شروع می‌شود. اطلاعات بیمار واقعی وارد نکنید.</p>

@@ -1,4 +1,5 @@
 import lockup from "@/assets/brand/lockup-header-burgundy.svg";
+import { Roll } from "@/client/roll";
 import { Act, Sheet } from "@/app/clinic/ui/client";
 import { Face } from "@/app/clinic/ui/cardface";
 import { officeIds, offices } from "@/content/practice";
@@ -80,7 +81,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
           {club && (
             <section className="club">
               {card && <Turn front={<Face shapes={front(card.design)} label="کارت باشگاه" />} back={<Face shapes={back(card.design, card.number, qrOf(cardUrl(card.code)))} label={`کارت شماره‌ی ${cardNumber(card.number)}`} />} />}
-              <div className="credit"><span><small>اعتبار شما</small><b>{money(club.ready)}</b><i>تومان</i></span>{club.coming > 0 && <small>{money(club.coming)} تومان دیگر به‌زودی فعال می‌شود</small>}</div>
+              <div className="credit"><span><small>اعتبار شما</small><b><Roll>{money(club.ready)}</Roll></b><i>تومان</i></span>{club.coming > 0 && <small>{money(club.coming)} تومان دیگر به‌زودی فعال می‌شود</small>}</div>
               {club.ending && <p className="ends">{money(club.ending.toman)} تومان تا {dayDate(club.ending.day)} مهلت دارد</p>}
               <div className="level"><p><b>{level!.name}</b>{level!.next && <span>{faDigits(Math.max(0, level!.next.visits - club.visits))} ویزیت تا {level!.next.name}</span>}</p><i><em style={{ width: `${step * 100}%` }} /></i></div>
             </section>
