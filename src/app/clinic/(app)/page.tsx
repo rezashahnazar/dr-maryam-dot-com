@@ -4,12 +4,14 @@ import { attention, placeNow, placeToday, SHOWN } from "@/lib/attention";
 import { board, type Board } from "@/lib/board";
 import { clockNow, dayName, faDigits, longDay, nextOpen, today } from "@/lib/days";
 import { pool } from "@/lib/db";
-import { clinicalOn } from "@/lib/mode";
 import { closedOn, closuresFrom, openDaysOf } from "@/lib/schedule";
 import { clashes, dayVisits, sameNumber, type Visit } from "@/lib/visits";
 import { need } from "../session";
 import { Sheet } from "../ui/client";
+import { nextFor, shownTo } from "@/lib/guides";
+import { clinicalOn, demo } from "@/lib/mode";
 import { FirstSteps } from "../ui/guide";
+import { NextUp } from "../ui/start";
 import { AiMark } from "../ui/mark";
 import { BookForm, Empty, money, Panel, Top, VisitRow } from "../ui/parts";
 
@@ -51,7 +53,7 @@ export default async function Today() {
   const s = await need(), db = pool(), day = today(), usual = placeToday(s, day), here = await placeNow(db, s, day), closed = await closuresFrom(db, day);
   const mine = s.offices, next = here ? null : mine.map((o) => [openDaysOf(o, closed, day, 1)[0] ?? nextOpen(o), o] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1))[0]!;
   const shown = next ? next[0] : day;
-  const [list, needs, b] = await Promise.all([dayVisits(db, s, shown), attention(db, s, day), board(db, s, closed, day)]);
+  const [list, needs, b, up] = await Promise.all([dayVisits(db, s, shown), attention(db, s, day), board(db, s, closed, day), shownTo(db, s).then((v) => nextFor(db, s, demo() ? {} : v))]);
   const clash = clashes(list), record = sees.record(s);
   const known = new Map(await Promise.all(list.filter((v) => v.status === "arrived" && !v.patient_id).map(async (v) => [v.id, await sameNumber(db, v.mobile)] as const)));
 
@@ -62,8 +64,8 @@ export default async function Today() {
         {here && <Sheet label="بدون نوبت" title="بیمار بدون نوبت"><BookForm offices={[here]} office={here} walkin={clockNow()} /></Sheet>}
       </Top>
       {!clinicalOn() && <p className="notice">پرونده‌ی پزشکی هنوز خاموش است. نوبت، پرداخت، انبار و پیام‌ها کار می‌کنند.</p>}
+      {s.role === "doctor" ? <NextUp {...up} remember={!demo()} /> : <FirstSteps />}
       <Tiles b={b} list={list} />
-      <FirstSteps />
       <div className="two">
         <Panel guide="today-visits" title="نوبت‌ها" className="flush">
           <Ribbon list={list} now={here ? clockNow() : null} />

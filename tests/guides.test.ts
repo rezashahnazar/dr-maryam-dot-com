@@ -2,14 +2,12 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 import { guides } from "@/content/guides";
-import { offices } from "@/content/practice";
 import { may, screens, settings } from "@/content/sections";
 import { one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
 import { firstSteps, guidesFor, noteShown, shownTo } from "@/lib/guides";
 import { applyMigrations } from "@/lib/migrate";
 import { addPatient } from "@/lib/patients";
-import { saveHours, setOnline } from "@/lib/schedule";
 import type { Staff } from "@/lib/staff";
 import { nextOpen } from "@/lib/days";
 import { createRequest } from "@/lib/visits";
@@ -63,14 +61,10 @@ describe("guides", () => {
     expect(v.ok).toBe(true);
     expect(await path()).toBe(`/clinic/patients/${p}`);
   });
-  it("ticks a first step when it is really done", async () => {
-    const done = async (s: Staff) => (await firstSteps(db, s)).filter((x) => x.done).map((x) => x.id);
-    expect((await firstSteps(db, desk)).map((x) => x.id)).not.toContain("team");
-    expect(await done(admin)).toEqual(["team"]);
-    await saveHours(db, doctor, (["karaj", "tehran"] as const).flatMap((office) => offices[office].days.map((weekday) => ({ office, weekday, opens: "13:00", closes: "20:00" }))), { minutes: 20, hoursBefore: 3 });
-    await setOnline(db, admin, true);
-    expect(await done(admin)).toEqual(["hours", "team", "online"]);
-    for (const s of [doctor, desk, admin]) for (const x of await firstSteps(db, s)) expect((await guidesFor(db, s)).map((g) => g.id), `${s.role}: ${x.id}`).toContain(x.guide);
+  it("ticks a first step at the desk when it is really done", async () => {
+    expect((await firstSteps(db, desk)).every((x) => !x.done)).toBe(true);
+    for (const x of await firstSteps(db, desk)) expect((await guidesFor(db, desk)).map((g) => g.id), x.id).toContain(x.guide);
+    expect(await firstSteps(db, doctor)).toEqual([]);
   });
   it("remembers what was seen, and nothing it does not know", async () => {
     await noteShown(db, desk, { welcomed: true });

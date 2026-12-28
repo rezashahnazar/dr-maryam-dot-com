@@ -8,6 +8,8 @@ import { returnsDue } from "./care";
 import { addDays, faDigits, longDay, near, today, weekdayOf } from "./days";
 import { many, one, type Q } from "./db";
 import { unanswered } from "./followups";
+import { questionOf } from "@/content/start";
+import { asked } from "./decide";
 import { conflicts, isHub } from "./hub";
 import { hubState } from "./hub-run";
 import { clinicalOn, demo } from "./mode";
@@ -116,6 +118,8 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     if (o.due > addDays(now, 10)) break;
     add(`d${o.id}`, o.due < now ? "now" : "soon", o.label, `${o.due < now ? "سررسید گذشته، " : "سررسید "}${near(o.due, now)}${o.office ? `، مطب ${offices[o.office].name}` : ""}`, "/clinic/money?view=dates");
   }
+  // What the doctor asked to have changed in a text.
+  if (s.role === "admin") for (const d of await asked(q)) add(`note${d.topic}`, "now", `یادداشت پزشک: ${questionOf(d.topic)?.name ?? ""}`, d.note?.slice(0, 90) ?? "", `/clinic/start?q=${d.topic}`);
   const rank = { alarm: 0, now: 1, soon: 2 };
   return out.map((x, i) => ({ x, i })).sort((a, b) => rank[a.x.tone] - rank[b.x.tone] || a.i - b.i).map((r) => r.x);
 }

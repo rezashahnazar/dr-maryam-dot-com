@@ -39,8 +39,9 @@ export const synced: readonly Table[] = [
   { name: "passes", key: id, clinical: true }, { name: "checkins", key: id, clinical: true }, { name: "intakes", key: id, clinical: true },
   { name: "loose_ends", key: id, clinical: true }, { name: "plans", key: id, clinical: true }, { name: "followups", key: id, clinical: true }, { name: "pieces", key: id },
   { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } }, { name: "members", key: ["patient_id"] }, { name: "credits", key: id }, { name: "credit_uses", key: id }, { name: "card_batches", key: id }, { name: "cards", key: id }, { name: "waitlist", key: id }, { name: "freed", key: id },
-  // The same list is in migration 0014. A key or a cursor of one copy must never reach the other.
-  { name: "settings", key: ["key"], only: ["club", "ai", "booking", "online", "reviews", "guide", "agents"] },
+  // The same list is in migrations 0014 and 0016. A key or a cursor of one copy must never reach the other.
+  { name: "settings", key: ["key"], only: ["club", "ai", "booking", "online", "reviews", "guide", "agents", "facts"] },
+  { name: "decisions", key: ["topic"] },
 ];
 const tableOf = (name: string) => synced.find((t) => t.name === name);
 /** Written once and only ever crossed out, so the crossed-out copy is always the newer one. */

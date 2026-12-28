@@ -152,7 +152,7 @@ html.held{overflow:hidden}
 .sheet .line{display:flex;justify-content:space-between;color:var(--soft)}
 .sheet blockquote{padding:12px 14px;border-radius:12px;background:var(--tint)}
 .said{position:fixed;inset-inline:0;bottom:24px;z-index:60;display:grid;place-items:center;pointer-events:none}
-.said p{padding:11px 20px;border-radius:99px;background:var(--ink);color:#fff;font-size:13px;animation:pop .32s var(--out)}
+.said p{max-width:min(460px,calc(100vw - 32px));padding:11px 20px;border-radius:20px;background:var(--ink);color:#fff;font-size:13px;animation:pop .32s var(--out)}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
 
 /* the day as a line */
@@ -1014,3 +1014,73 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 .stack-panels{gap:12px}
 .stack-panels>.panel+.panel{margin-top:0}
 .understood dd.bad{color:var(--red)}
+
+/* the first days: one question on the screen */
+.begin{grid-template-columns:216px minmax(0,620px)}
+.begin .menu a{justify-content:space-between;gap:10px}
+.begin .menu a i{flex:none;font-size:11.5px;font-weight:400;color:var(--soft)}
+.begin .menu a.done i{color:var(--green)}
+.begin .menu a.again i{color:var(--wine);font-weight:600}
+.panel.quest{display:grid;gap:14px;padding:22px 24px 18px}
+.quest-at{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px}
+.quest-at .progress{max-width:180px;justify-self:end;width:100%}
+.quest-at .progress i.on{background:var(--mute)}
+.quest-at .progress i.at{background:var(--wine)}
+.cl .quest h2{margin-top:2px;font-size:19px;line-height:1.6}
+.quest h2+p{margin-top:-10px;max-width:58ch;color:var(--soft)}
+.quest .notice{margin:0}
+.quest .notice form{margin-top:8px}
+.cl .quest .do{display:flex;justify-content:flex-start;margin:0;align-items:center;gap:8px;flex-wrap:wrap}
+.quest>footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:4px}
+.quest .do>.text{display:inline-flex;align-items:center;min-height:36px}
+.quest>footer p{color:var(--soft);font-size:12.5px}
+.quest>footer .text{flex:none;margin-inline-start:auto;display:inline-flex;align-items:center}
+.q-facts-list{display:grid;gap:2px;padding:6px 14px;border-radius:10px;background:var(--fill)}
+.q-facts-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-height:36px;padding:6px 0}
+.q-facts-list li>:last-child:not(b){margin-inline-start:auto}
+.q-told{display:grid;gap:8px}
+.q-told>div{display:grid;gap:6px;padding:12px 14px;border-radius:10px;background:var(--fill)}
+.q-told ul{display:flex;flex-wrap:wrap;gap:4px 6px}
+.q-told ul li{padding:2px 10px;border-radius:7px;background:var(--card);font-weight:600;font-size:12.5px}
+.q-told p{line-height:1.9}
+.q-told-list{display:grid;gap:4px;padding:12px 14px;border-radius:10px;background:var(--fill);counter-reset:n}
+.q-told-list li{display:grid;grid-template-columns:22px minmax(0,1fr);counter-increment:n;line-height:1.9}
+.q-told-list li::before{content:counter(n,persian);color:var(--soft);font-weight:600}
+.q-peek{max-height:320px;overflow:auto;overscroll-behavior:contain;border-radius:10px;background:var(--fill)}
+.q-peek table{width:100%;border-collapse:collapse;font-size:12.5px}
+.q-peek th{font-weight:600;text-align:start}
+.q-peek thead th{position:sticky;top:0;padding:8px 14px;background:var(--press)}
+.q-peek tbody th{padding:12px 14px 4px;color:var(--soft)}
+.q-peek td{padding:4px 14px}
+.q-peek :is(td,thead th):nth-child(n+2){text-align:end;white-space:nowrap}
+.q-links{display:flex;flex-wrap:wrap;gap:6px}
+.q-links a{display:flex;align-items:center;min-height:32px;padding:0 12px;border-radius:8px;background:var(--fill);font-weight:600;font-size:12.5px}
+.q-by-code{display:grid;grid-template-columns:148px minmax(0,1fr);align-items:center;gap:18px}
+.q-by-code p+p{margin-top:8px;font-weight:600}
+.q-phone-help{display:grid;gap:12px;min-height:60px;justify-items:start}
+.q-phone-help .q-told-list{width:100%}
+.q-big-tick{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--green);color:#fff}
+.q-big-tick svg{width:18px;height:18px}
+.f.secret>span:last-child{position:relative;display:block}
+.cl .secret input{padding-right:64px}
+.cl .secret .text{position:absolute;right:4px;top:50%;translate:0 -50%;color:var(--soft)}
+
+/* the next question, in one line on the first screen */
+.next-up{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;margin-bottom:10px;padding:10px 14px}
+.next-up small,.next-up b{display:block}
+.next-up b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.next-up .text{color:var(--soft)}
+.q-ring{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:conic-gradient(var(--wine) calc(var(--p)*360deg),var(--press) 0)}
+.q-ring i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--card);font-size:11.5px;font-weight:600}
+@media (max-width:900px){
+  .begin .menu.after{margin-top:10px}
+  .panel.quest{padding:18px 16px 14px}
+  .cl .quest h2{font-size:18px}
+  .quest .do .btn{min-height:42px}
+}
+@media (max-width:480px){
+  .next-up{grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px}
+  .next-up b{white-space:normal}
+  .next-up .text{grid-column:2/-1;justify-self:start;padding-inline:0}
+  .q-by-code{grid-template-columns:1fr;justify-items:center}
+}

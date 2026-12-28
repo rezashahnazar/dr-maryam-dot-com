@@ -21,6 +21,10 @@ import { once } from "@/lib/once";
 import { newPiece, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
 import { dropKey } from "@/lib/passkeys";
+import { questionOf } from "@/content/start";
+import { after as after_, decide, handled, stepsFor } from "@/lib/decide";
+import { saveFacts } from "@/lib/facts";
+import { inviteLetter } from "@/lib/letters";
 import { saveReviews } from "@/lib/reviews";
 import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
@@ -267,10 +271,10 @@ export const pieceSave = act(async (s, f) => {
 /* the practice */
 /** The link goes to the person's own email. It is shown too, for when that does not arrive. */
 const byLink = async (token: string) => `${await host()}/clinic/join/${token}`;
-const handed = (link: string, sent: boolean) => said(sent ? "به ایمیلش فرستاده شد. اگر نرسید، این لینک را فقط برای خودش بفرستید." : "این لینک را فقط برای خودش بفرستید. دو روز اعتبار دارد و یک بار باز می‌شود.", { link });
-async function inviteBy(who: { role: Role; email?: string | null; offices: OfficeId[]; token: string }) {
-  const link = await byLink(who.token), where = who.role === "assistant" ? ` مطب ${who.offices.map((o) => offices[o].name).join(" و ")}` : "";
-  return handed(link, Boolean(mailOn() && who.email && (await sendNow(who.email, "دعوت به برنامه‌ی مطب", `سلام،\n\nشما به‌عنوان ${roleName[who.role]}${where} به برنامه‌ی مطب دکتر مریم حاجی‌بابایی دعوت شده‌اید.\n\nثبت‌نام و ورود:\n${link}\n\nاین لینک یک بار و تا دو روز کار می‌کند. بعد از ثبت‌نام، کدی به همین ایمیل می‌آید.`))));
+const handed = (link: string, sent: boolean) => said(sent ? "به ایمیلش فرستاده شد. اگر نرسید، این لینک را فقط برای خودش بفرستید." : "این لینک را فقط برای خودش بفرستید. یک بار کار می‌کند.", { link });
+async function inviteBy(by: Staff, who: { role: Role; email?: string | null; offices: OfficeId[]; token: string }) {
+  const link = await byLink(who.token);
+  return handed(link, Boolean(mailOn() && who.email && (await sendNow(who.email, ...inviteLetter({ ...who, link, by: by.name })))));
 }
 const where = (f: FormData) => officeIds.filter((o) => f.getAll("offices").includes(o));
 const inSite = () => { if (isHub()) throw new Refused("همکار را از سایت دعوت کنید، نه از این رایانه."); };
@@ -280,9 +284,9 @@ export const staffInvite = act(async (s, f) => {
   if (!["doctor", "assistant", "admin"].includes(role)) throw new Refused("نقش را انتخاب کنید.");
   if (!email && (codesOn() || text(f, "email").trim())) throw new Refused("نشانی ایمیل درست نیست.");
   const m = { role, email, offices: where(f) };
-  return inviteBy({ ...m, token: (await invite(pool(), s, m)).token });
+  return inviteBy(s, { ...m, token: (await invite(pool(), s, m)).token });
 });
-export const inviteMore = act(async (s, f) => { inSite(); return inviteBy(await inviteAgain(pool(), s, text(f, "id"))); });
+export const inviteMore = act(async (s, f) => { inSite(); return inviteBy(s, await inviteAgain(pool(), s, text(f, "id"))); });
 export const inviteEnd = act(async (s, f) => (await endInvite(pool(), s, text(f, "id")), said("دعوت لغو شد. لینکش دیگر باز نمی‌شود.")));
 export const staffAgain = act(async (s, f) => {
   const who = await reinvite(pool(), s, text(f, "id")), link = await byLink(who.token);
@@ -386,7 +390,7 @@ export const conflictOk = act(async (_s, f) => (await conflictSeen(pool(), text(
 /** What someone has been shown. Nothing on the page depends on it, so nothing is read again. */
 export async function guideNote(n: Note) {
   const s = await need();
-  if (!demo()) await noteShown(pool(), s, { ...(n?.welcomed && { welcomed: true as const }), ...(typeof n?.hidden === "boolean" && { hidden: n.hidden }), ...(typeof n?.done === "string" && { done: n.done.slice(0, 40) }) });
+  if (!demo()) await noteShown(pool(), s, { ...(n?.welcomed && { welcomed: true as const }), ...(typeof n?.hidden === "boolean" && { hidden: n.hidden }), ...(n?.rest && { rest: true as const }), ...(typeof n?.done === "string" && { done: n.done.slice(0, 40) }) });
 }
 
 /* someone's own agent, and one sentence in the finder */
@@ -454,3 +458,20 @@ export const clubRulesSave = act(async (s, f) => {
 });
 export async function clubFind(words: string) { const s = await need(); return membersList(pool(), s, String(words).slice(0, 60)); }
 export async function cardFind(raw: string) { await need(); const c = await cardBy(pool(), String(raw).slice(0, 200)); return c ? { code: c.code } : null; }
+
+/* the first days */
+export const decideIt = act(async (s, f) => {
+  const topic = text(f, "topic"), choice = text(f, "choice"), db = pool();
+  await decide(db, s, topic, choice, { note: text(f, "note", 2000), days: text(f, "days") });
+  if (["prices", "online", "club"].includes(topic)) refreshSite();
+  const next = after_(await stepsFor(db, s), topic), stage = questionOf(topic)!.stage;
+  return said(choice === "note" ? "یادداشت شما رسید. بعد از اصلاح دوباره نشانتان می‌دهیم." : "ثبت شد.", { go: next ? `/clinic/start?q=${next.id}` : `/clinic/start?done=${stage}` });
+});
+export const factsSave = act(async (s, f) => {
+  await saveFacts(pool(), s, { karaj: text(f, "karaj"), tehran: text(f, "tehran"), visit: text(f, "visit"), council: text(f, "council"), english: text(f, "english") === "1" });
+  refreshSite();
+  await decide(pool(), s, "facts", "yes");
+  const next = after_(await stepsFor(pool(), s), "facts");
+  return said("ذخیره شد و در سایت آمد.", { go: next ? `/clinic/start?q=${next.id}` : "/clinic/start?done=begin" });
+});
+export const noteHandled = act(async (s, f) => (await handled(pool(), s, text(f, "topic")), said("ثبت شد. پزشک دوباره نگاهش می‌کند.")));

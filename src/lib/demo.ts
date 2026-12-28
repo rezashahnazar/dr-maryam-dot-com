@@ -205,6 +205,8 @@ export async function demoDb(): Promise<Db> {
   for (const [i, k] of [1, 2, 6, 8, 10, 11, 14, 15, 16, 17].entries()) await q("insert into clinic.campaign_people (campaign_id, patient_id, arm, key, at, opened_at) values ($1, $2, $3, $4, now() - make_interval(days => $5), case when $6 then now() - make_interval(days => $5) end) on conflict do nothing", [i % 2 ? due : eid, id(3, k), i === 9 ? "held" : "sent", `demo${String(100000 + i)}`, i % 2 ? 37 - i : 52, i % 3 === 0]);
   const quiet = await quietDay(db);
   if (quiet) await newCampaign(db, doctor, "quiet", quiet);
+  // The first questions are answered, and the ones about patients still wait
+  for (const topic of ["team", "hours", "prices", "facts", "phone", "signs"]) await q("insert into clinic.decisions (topic, choice, staff_id) values ($1, 'yes', $2)", [topic, doctor.id]);
   // The doctor's own agent is connected, and one thing it was told waits for her yes
   const agent = (await one<{ id: string }>(db, "insert into clinic.agents (staff_id, client, name, areas, writes, until, created_at, used_at) values ($1, 'demo', 'Claude', '{desk,messages,money,club,growth,settings}', true, now() + interval '40 days', now() - interval '20 days', now() - interval '25 minutes') returning id", [doctor.id]))!;
   const shelf = (await batches(db, doctor.offices)).find((b) => b.left > 1), count = toolOf("adjust_stock");

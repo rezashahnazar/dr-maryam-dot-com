@@ -13,7 +13,8 @@ export type Member = Staff & { mobile: string; active: boolean; alerts: Alert[] 
 export const roleName: Record<Role, string> = { doctor: "پزشک", assistant: "دستیار", admin: "مدیر سیستم" };
 export const MIN_PASSWORD = 10;
 export const HOURS = 12;
-const INVITE_HOURS = 48;
+/** An invitation waits a week for its answer. A link that opens an account that already exists waits two days. */
+const INVITE_HOURS = 7 * 24, AGAIN_HOURS = 48;
 
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const secret = () => randomBytes(32).toString("base64url");
@@ -31,7 +32,7 @@ async function matches(password: string, stored: string | null) {
   return stored !== null && real.length === given.length && timingSafeEqual(given, real);
 }
 export const checkPassword = (password: string) => {
-  if (password.length < MIN_PASSWORD) throw new Refused("رمز باید دست‌کم ۱۰ نویسه باشد.");
+  if (password.length < MIN_PASSWORD) throw new Refused("رمز باید دست‌کم ۱۰ حرف یا عدد داشته باشد.");
   if (password.length > 200) throw new Refused("رمز خیلی بلند است.");
 };
 
@@ -124,7 +125,7 @@ export async function endInvite(db: Db, by: Staff, id: string) {
 export async function reinvite(db: Db, by: Staff, id: string) {
   if (!canManageStaff(by) || !isId(id)) throw new Refused("این کار با شما نیست.");
   const token = secret();
-  const row = await one<{ name: string; role: Role; email: string | null }>(db, "update clinic.staff set invite_hash = $2, invite_until = now() + make_interval(hours => $3) where id = $1 and active and (role <> 'doctor' or $4) returning name, role, email", [id, sha(token), INVITE_HOURS, by.role === "doctor"]);
+  const row = await one<{ name: string; role: Role; email: string | null }>(db, "update clinic.staff set invite_hash = $2, invite_until = now() + make_interval(hours => $3) where id = $1 and active and (role <> 'doctor' or $4) returning name, role, email", [id, sha(token), AGAIN_HOURS, by.role === "doctor"]);
   if (!row) throw new Refused("این کار انجام نشد.");
   await log(db, by.id, "staff.invite", { detail: { who: row.name, role: row.role } });
   return { token, name: row.name, role: row.role, email: row.email };
@@ -136,6 +137,14 @@ export async function invited(q: Q, token: string): Promise<Asked | undefined> {
   if (fresh) return { kind: "new", ...fresh };
   const old = await one<{ name: string; role: Role }>(q, "select name, role from clinic.staff where invite_hash = $1 and invite_until > now() and active", [sha(token)]);
   return old && { kind: "again", ...old };
+}
+/** The invitation behind a link whose week has passed, for the person who still holds it. */
+export const lapsed = async (q: Q, token: string) => one<{ id: string; email: string; role: Role; offices: OfficeId[] }>(q, "select id, email, role, offices from clinic.invites where token_hash = $1 and until <= now() and email is not null", [sha(token)]);
+/** Gives a lapsed invitation a new link. It is only ever sent to the address that was invited. */
+export async function renew(db: Db, token: string) {
+  const next = secret();
+  const row = await one<{ email: string; role: Role; offices: OfficeId[] }>(db, "update clinic.invites set token_hash = $2, until = now() + make_interval(hours => $3) where token_hash = $1 and until <= now() and email is not null returning email, role, offices", [sha(token), sha(next), INVITE_HOURS]);
+  return row && { ...row, token: next };
 }
 /** Uses a link once. Whoever holds it may have been handed it, so the address is proved afterwards. */
 export async function join(db: Db, token: string, password: string, about?: { name: string; mobile: string }) {

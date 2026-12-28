@@ -14,7 +14,7 @@ import { PasskeyAdd } from "./passkey";
  * with their account, so it follows them to another device.
  */
 type At = { id: string; i: number };
-type Tools = { start: (id: string, i?: number) => void; note: (n: Note) => void; state: Shown; guides: readonly Guide[]; first: readonly Start[] };
+type Tools = { start: (id: string, i?: number) => void; note: (n: Note) => void; state: Shown; guides: readonly Guide[]; first: readonly Start[]; role: string };
 const Ctx = createContext<Tools | null>(null);
 /** For the box that finds things. */
 export const useGuides = () => useContext(Ctx)!;
@@ -26,7 +26,7 @@ const cross = <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"
 const tick = <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Progress = ({ of, at }: { of: number; at: number }) => <div className="progress" aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} className={i <= at ? "on" : ""} />)}</div>;
 
-export function GuideRoot({ guides, first, state: saved, name, role, remember, welcome, children }: { guides: readonly Guide[]; first: Start[]; state: Shown; name: string; role: string; remember: boolean; welcome: boolean; children: ReactNode }) {
+export function GuideRoot({ guides, first, state: saved, name, role, remember, welcome, asks, children }: { /** Questions still wait for the doctor. */ asks: boolean; guides: readonly Guide[]; first: Start[]; state: Shown; name: string; role: string; remember: boolean; welcome: boolean; children: ReactNode }) {
   const [at, setAt] = useState<At | null>(null), [state, setState] = useState(saved), [ended, setEnded] = useState<string | null>(null);
   useEffect(() => setAt(kept()), []);
   const go = useCallback((a: At | null) => { keep(a); setAt(a); }, []);
@@ -34,7 +34,7 @@ export function GuideRoot({ guides, first, state: saved, name, role, remember, w
     setState((s) => ({ ...s, ...(n.welcomed && { welcomed: "now" }), ...(n.hidden !== undefined && { hidden: n.hidden }), ...(n.done && { done: { ...s.done, [n.done]: "now" } }) }));
     if (remember) void guideNote(n).catch(() => {});
   }, [remember]);
-  const tools = useMemo<Tools>(() => ({ start: (id, i = 0) => { setEnded(null); go({ id, i }); }, note, state, guides, first }), [go, note, state, guides, first]);
+  const tools = useMemo<Tools>(() => ({ start: (id, i = 0) => { setEnded(null); go({ id, i }); }, note, state, guides, first, role }), [go, note, state, guides, first, role]);
   const guide = at ? guides.find((g) => g.id === at.id) : undefined;
   const finish = (id: string) => { go(null); note({ done: id }); setEnded(id); };
   // What to offer after a guide: the first thing still to be done here, then a guide not seen yet.
@@ -49,8 +49,8 @@ export function GuideRoot({ guides, first, state: saved, name, role, remember, w
         <div className="coach mid" role="dialog" aria-label="پایان راهنما">
           <button type="button" className="x" onClick={() => setEnded(null)} aria-label="بستن">{cross}</button>
           <span className="tick">{tick}</span><h2>تمام شد</h2>
-          <p>{next ? `راهنمای بعدی: ${next.title}. ${next.line}.` : "همه‌ی راهنماها را دیده‌اید."}</p>
-          <div className="do">{next && <button type="button" className="btn" onClick={() => tools.start(next.id)}>{next.title}</button>}<button type="button" className="text" onClick={() => setEnded(null)}>بعداً</button></div>
+          <p>{asks ? "حالا چند پرسش کوتاه هست که فقط شما جوابش را می‌دانید. یکی‌یکی، و هر کدام را خواستید برای بعد." : next ? `راهنمای بعدی: ${next.title}. ${next.line}.` : "همه‌ی راهنماها را دیده‌اید."}</p>
+          <div className="do">{asks ? <a className="btn" href="/clinic/start" onClick={() => setEnded(null)}>دیدن پرسش‌ها</a> : next && <button type="button" className="btn" onClick={() => tools.start(next.id)}>{next.title}</button>}<button type="button" className="text" onClick={() => setEnded(null)}>بعداً</button></div>
         </div>
       )}
     </Ctx.Provider>
@@ -127,13 +127,13 @@ function Pointer({ guide, i, go, close, finish }: { guide: Guide; i: number; go:
 }
 
 const hello: Record<string, { line: string; first: readonly string[] }> = {
-  doctor: { line: "نوبت، پرونده، برگشت، انبار و حساب هر دو مطب یک‌جاست.", first: ["today", "record", "team", "messages"] },
+  doctor: { line: "نوبت، پرونده، انبار و حساب هر دو مطب یک‌جاست و همه‌چیز از قبل آماده شده است.", first: [] },
   assistant: { line: "نوبت، پرداخت، انبار و پیام‌های مطب یک‌جاست.", first: ["today", "calendar", "pay", "messages"] },
-  admin: { line: "از اینجا مطب را راه می‌اندازید: ساعت، همکاران، قیمت و رزرو آنلاین.", first: ["team", "hours", "alerts", "online"] },
+  admin: { line: "ساعت، همکاران، قیمت و رزرو آنلاین را از اینجا تنظیم می‌کنید.", first: [] },
 };
 /** Once, on the first day: who you are here, a quick way in, and the one thing you want to see first. */
 function Welcome({ name, role, guides }: { name: string; role: string; guides: readonly Guide[] }) {
-  const { note, start } = useContext(Ctx)!, el = useRef<HTMLDialogElement>(null), [i, setI] = useState(0), [quick, setQuick] = useState(false), id = useId();
+  const router = useRouter(), { note, start } = useContext(Ctx)!, el = useRef<HTMLDialogElement>(null), [i, setI] = useState(0), [quick, setQuick] = useState(false), id = useId();
   const mine = hello[role] ?? hello.assistant!, picks = mine.first.flatMap((x) => guides.find((g) => g.id === x) ?? []), steps = quick ? 3 : 2, choose = i === steps - 1;
   useEffect(() => { if (!el.current?.open) el.current?.showModal(); setQuick(Boolean(window.PublicKeyCredential && isSecureContext)); }, []);
   const leave = () => { el.current?.close(); note({ welcomed: true }); };
@@ -141,9 +141,10 @@ function Welcome({ name, role, guides }: { name: string; role: string; guides: r
     <dialog ref={el} className="hello" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); leave(); }}>
       <div>
         <Progress of={steps} at={i} />
-        {i === 0 && <><h2 id={id}>{name}، خوش آمدید</h2><p>{mine.line}</p><p>دو قدم کوتاه، بعد خودتان شروع می‌کنید. هر وقت چیزی را نمی‌دانستید، دکمه‌ی «راهنما» همیشه در همین صفحه‌هاست.</p></>}
+        {i === 0 && <><h2 id={id}>{role === "doctor" && !name.startsWith("دکتر") ? "دکتر " : ""}{name}، خوش آمدید</h2><p>{mine.line}</p><p>لازم نیست چیزی را از قبل بلد باشید. هر جا سؤالی داشتید، دکمه‌ی «راهنما» همان صفحه را قدم‌به‌قدم نشان می‌دهد.</p></>}
         {quick && i === 1 && <><h2 id={id}>دفعه‌ی بعد بدون رمز</h2><p>این دستگاه را یک بار ثبت کنید. از این به بعد با چهره یا اثر انگشت وارد می‌شوید.</p><PasskeyAdd /></>}
-        {choose && <><h2 id={id}>اول کدام را ببینیم؟</h2><p>روی خود برنامه نشان می‌دهیم. کمتر از یک دقیقه.</p><ul className="picks-first">{picks.map((g) => <li key={g.id}><button type="button" onClick={() => { leave(); start(g.id); }}><b>{g.title}</b><small>{g.line}</small></button></li>)}</ul></>}
+        {choose && !picks.length && <><h2 id={id}>از کجا شروع کنیم؟</h2><ul className="picks-first"><li><button type="button" onClick={() => { leave(); start("today"); }}><b>گشتی در برنامه</b><small>صفحه‌ی اول را در چند قدم نشان می‌دهیم.</small></button></li><li><button type="button" onClick={() => { leave(); router.push("/clinic/start"); }}><b>{role === "doctor" ? "چند پرسش کوتاه" : "پرسش‌های راه‌اندازی"}</b><small>یکی‌یکی. هر کدام را خواستید بگذارید برای بعد.</small></button></li></ul></>}
+        {choose && picks.length > 0 && <><h2 id={id}>اول کدام را ببینیم؟</h2><p>روی خود برنامه نشان می‌دهیم.</p><ul className="picks-first">{picks.map((g) => <li key={g.id}><button type="button" onClick={() => { leave(); start(g.id); }}><b>{g.title}</b><small>{g.line}</small></button></li>)}</ul></>}
         <div className="do">{!choose && <button type="button" className="btn" autoFocus onClick={() => setI(i + 1)}>ادامه</button>}{i > 0 && <button type="button" className="text" onClick={() => setI(i - 1)}>قبلی</button>}<button type="button" className="text later" onClick={leave}>{choose ? "خودم نگاه می‌کنم" : "بعداً"}</button></div>
       </div>
     </dialog>
@@ -152,7 +153,7 @@ function Welcome({ name, role, guides }: { name: string; role: string; guides: r
 
 /** Always in reach: what this page can do, and every other guide. */
 export function GuideButton() {
-  const { guides, state, start, note } = useContext(Ctx)!, { open, show, close, end, dialog, head } = useSheet(), [find, setFind] = useState(""), id = useId();
+  const { guides, state, start, note, role } = useContext(Ctx)!, { open, show, close, end, dialog, head } = useSheet(), [find, setFind] = useState(""), id = useId();
   const path = usePathname(), query = useSearchParams().toString(), now = `${path}?${query}`;
   const go = (g: string) => { end(); start(g); };
   const flat = (s: string) => s.replace(/\u200c/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک"), word = flat(find.trim());
@@ -168,6 +169,7 @@ export function GuideButton() {
             <header {...head}><h2 id={id}>راهنما</h2><button type="button" className="x" onClick={close} aria-label="بستن">{cross}</button></header>
             <div className="body">
               <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="مثلاً بستن حساب یا رضایت" aria-label="جست‌وجو در راهنما" />
+              {role !== "assistant" && !word && <ul><li><a href="/clinic/start" onClick={close}><span><b>شروع کار</b><small>پرسش‌ها و تصمیم‌های اول، هر وقت خواستید</small></span></a></li></ul>}
               {here.length > 0 && <section><h3>همین صفحه</h3><ul>{here.map((g) => <Row key={g.id} g={g} />)}</ul></section>}
               {groups.map((k) => <section key={k}><h3>{k}</h3><ul>{rest.filter((g) => g.group === k).map((g) => <Row key={g.id} g={g} />)}</ul></section>)}
               {word && !rest.length && <p className="empty">چیزی پیدا نشد.</p>}

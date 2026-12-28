@@ -135,7 +135,9 @@ it("writes the direction on every part of a letter, because mail programs drop i
   const h = html("کد", "سلام\n\n123456\n\nدیدن:\nhttps://www.dr-maryam.com/clinic");
   expect(h.match(/<(?:p|div|body)\b[^>]*>/g)!.every((x) => x.includes('dir="rtl"'))).toBe(true);
   expect(h).toContain('<span dir="ltr" style="letter-spacing:6px">123456</span>');
-  expect(h).toContain('<a href="https://www.dr-maryam.com/clinic" style="color:#651d32">دیدن</a>');
+  // One named link is what the letter is for, so it is a button. With two, both stay plain links.
+  expect(h).toMatch(/<a href="https:\/\/www\.dr-maryam\.com\/clinic" style="display:inline-block[^"]*background:#651d32[^"]*">دیدن<\/a>/);
+  expect(html("x", "نقشه:\nhttps://a.example/1\n\nلغو:\nhttps://a.example/2")).not.toContain("inline-block");
 });
 
 describe("a team that shares offices", () => {

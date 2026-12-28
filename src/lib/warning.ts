@@ -24,10 +24,18 @@ export type Alarm = keyof typeof rules;
 const compiled = Object.entries(rules).map(([k, list]) => [k as Alarm, new RegExp(list.join("|"), "u")] as const);
 export const alarmIn = (text: string): Alarm | null => { const t = flat(text); return compiled.find(([, r]) => r.test(t))?.[0] ?? null; };
 
-const phones = `کرج ${offices.karaj.phone}، تهران ${offices.tehran.phone}`;
+/** A number never breaks across two lines. */
+const phones = `کرج ${offices.karaj.phone}، تهران ${offices.tehran.phone}`.replace(/(?<=\d|[۰-۹]) (?=[۰-۹])/g, "\u00a0");
 const answers = {
   harm: "متأسفم که این‌قدر سخت می‌گذرد. تنها نمانید: همین حالا به کسی که به او اعتماد دارید بگویید، و با اورژانس اجتماعی ۱۲۳ یا اورژانس ۱۱۵ تماس بگیرید.",
   now: `با این علامت، منتظر جواب نمانید. همین حالا به اورژانس بروید یا با ۱۱۵ تماس بگیرید، و به مطب هم خبر بدهید: ${phones}.`,
   call: `با این علامت، منتظر جواب نمانید. همین حالا با مطب تماس بگیرید: ${phones}. اگر جواب نگرفتید، به نزدیک‌ترین اورژانس بروید.`,
+};
+/** The same rules in plain words, for the doctor to read and settle. */
+const plain: Record<Alarm, string> = { sight: "تار شدن یا کم شدن دید", breath: "تنگی نفس، تورم صورت یا گلو", faint: "غش، تشنج یا درد سینه", colour: "سفید، کبود یا سیاه شدن پوست", pain: "درد شدید یا رو به افزایش", spread: "تب، چرک، قرمزی و گرمی رو به گسترش", bleed: "خونی که بند نمی‌آید", harm: "حرف از آسیب زدن به خود" };
+export const alarmGroups = () => {
+  const by = new Map<string, string[]>();
+  for (const a of Object.keys(plain) as Alarm[]) by.set(alarmText(a), [...(by.get(alarmText(a)) ?? []), plain[a]]);
+  return [...by].map(([answer, signs]) => ({ answer, signs }));
 };
 export const alarmText = (a: Alarm) => (a === "harm" ? answers.harm : a === "sight" || a === "breath" || a === "faint" ? answers.now : answers.call);

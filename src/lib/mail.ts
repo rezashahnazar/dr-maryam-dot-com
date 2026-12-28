@@ -63,6 +63,10 @@ async function tell(q: Q, who: Alert, subject: string, body: string) {
 export const tellOffice = (q: Q, office: OfficeId, day: string) => tell(q, office, `درخواست نوبت تازه، مطب ${offices[office].name}`, `یک درخواست نوبت برای ${longDay(day)} ثبت شد.`);
 export const tellCancelled = (q: Q, office: OfficeId, day: string, clock: string | null) => tell(q, office, `یک نوبت لغو شد، مطب ${offices[office].name}`, `بیمار نوبت ${longDay(day)}${clock ? ` ساعت ${faDigits(clock)}` : ""} را لغو کرد. این وقت خالی است.`);
 export const tellDoctor = (q: Q) => tell(q, "doctor", "یک بیمار علامت هشدار ثبت کرد", "برنامه‌ی مطب را باز کنید. به بیمار گفته شده که همین حالا تماس بگیرد.");
+/** A note from the doctor for whoever looks after the system. It is about a text on the site or in the app, never about a patient. */
+export async function tellAdmins(q: Q, subject: string, body: string) {
+  for (const { email } of await many<{ email: string }>(q, "select email from clinic.staff where active and role = 'admin' and password is not null and email_ok is not null")) await put(q, "office", email, subject, body);
+}
 /** Once each morning: how many, never who. */
 export async function digest(q: Q, day = today()) {
   if (!mailOn() || (await one(q, "select 1 from clinic.outbox where kind = 'digest' and created_at > now() - interval '18 hours' limit 1"))) return;
@@ -83,7 +87,9 @@ const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
 /** Gmail and others keep only what is inside the body, so the direction is written on every part that holds words. */
 const RTL = 'dir="rtl" style="direction:rtl;text-align:right;margin:0 0 16px';
 export function html(subject: string, body: string) {
-  const link = (_: string, words: string | undefined, u: string) => `<a href="${u}" style="color:#651d32">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`;
+  // A letter with one named link exists for that link, so it is drawn as the thing to press.
+  const only = (body.match(/^[^\n]*?:\nhttps:\/\/\S+$/gm) ?? []).length === 1 && (body.match(/https:\/\//g) ?? []).length === 1;
+  const link = (_: string, words: string | undefined, u: string) => `<a href="${u}" style="${only && words ? "display:inline-block;padding:9px 24px;border-radius:9px;background:#651d32;color:#fffdfc;text-decoration:none;font-weight:bold" : "color:#651d32"}">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`;
   const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, link).split("\n\n")
     .map((p) => (/^\d{6}$/.test(p) ? `<p ${RTL};font-size:30px;line-height:1.4;font-weight:bold;color:#651d32"><span dir="ltr" style="letter-spacing:6px">${p}</span></p>` : `<p ${RTL}">${p.replace(/\n/g, "<br>")}</p>`)).join("");
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body dir="rtl" style="margin:0;background:#fffdfc"><div dir="rtl" style="direction:rtl;text-align:right;max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p ${RTL};margin-bottom:24px;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;

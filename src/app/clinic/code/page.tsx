@@ -8,6 +8,7 @@ import { stepHere } from "../session";
 import { Act } from "../ui/client";
 import { CodeAgain, CodeForm } from "../ui/code";
 import { Door } from "../ui/door";
+import { NewPassword } from "../ui/secret";
 
 /** Where the code from an email is written: to enter, to prove an address, or to choose a new password. */
 export default async function Code() {
@@ -18,8 +19,7 @@ export default async function Code() {
     <Door title="رمز تازه">
       <p>رمزی که جای دیگری استفاده نکرده‌اید. بعد از آن، همه‌ی دستگاه‌های دیگر بیرون می‌روند.</p>
       <Act action={chooseNew} className="stack">
-        <label className="f"><span>رمز، دست‌کم ۱۰ نویسه</span><input name="password" type="password" dir="ltr" required minLength={MIN_PASSWORD} autoComplete="new-password" /></label>
-        <label className="f"><span>دوباره</span><input name="again" type="password" dir="ltr" required autoComplete="new-password" /></label>
+        <NewPassword min={MIN_PASSWORD} />
         <button className="btn wide" type="submit">ذخیره و ورود</button>
       </Act>
     </Door>

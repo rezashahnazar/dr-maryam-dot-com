@@ -9,7 +9,10 @@ import { hasDb, pool } from "@/lib/db";
 import { normalMobile, readEmail, tidyName, validName } from "@/lib/input";
 import { demo } from "@/lib/mode";
 import { Refused } from "@/lib/refused";
-import { allow, firstAccount, join, knownBy, log, openSession, secret, signOut, visitorKey } from "@/lib/staff";
+import { allow, firstAccount, join, knownBy, log, openSession, renew, secret, signOut, staffOf, visitorKey } from "@/lib/staff";
+import { inviteLetter } from "@/lib/letters";
+import { sendNow } from "@/lib/mail";
+import { ORIGIN } from "@/lib/origin";
 import type { State } from "./actions";
 import { deviceToken, endSession, endStep, holder, homeFrom, open, setDevice, setStep, stepHere, token } from "./session";
 
@@ -63,13 +66,28 @@ export async function setup(_: State, f: FormData): Promise<State> {
 }
 export async function accept(_: State, f: FormData): Promise<State> {
   return tried(async () => {
-    if (text(f, "password") !== text(f, "again")) throw new Refused("دو رمز یکی نیستند.");
     const name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile")), fresh = f.has("mobile");
     if (fresh && (!validName(name) || !mobile)) throw new Refused("نام و نام خانوادگی و شماره‌ی موبایل را درست وارد کنید.");
     await slow("join", 20);
-    await open(await join(pool(), text(f, "token"), text(f, "password"), fresh ? { name, mobile: mobile! } : undefined));
+    const session = await join(pool(), text(f, "token"), text(f, "password"), fresh ? { name, mobile: mobile! } : undefined), who = await staffOf(pool(), session);
+    await open(session);
     revalidatePath("/", "layout");
+    // The address is already known, so its code is sent at once. If that fails, the next page asks for it by hand.
+    if (codesOn() && who?.email && !who.verified) {
+      const sent = await askEmail(pool(), who, who.email).catch((e) => { if (e instanceof Refused) return null; throw e; });
+      if (sent) { await setStep("email", sent); redirect("/clinic/code"); }
+    }
     redirect(await homeFrom());
+  });
+}
+
+/** A new link for an invitation whose week has passed. It goes to the invited address, never to whoever asks. */
+export async function renewInvite(_: State, f: FormData): Promise<State> {
+  return tried(async () => {
+    await slow("renew", 5, 60);
+    const who = await renew(pool(), text(f, "token"));
+    if (!who || !(await sendNow(who.email, ...inviteLetter({ ...who, link: `${ORIGIN}/clinic/join/${who.token}` })))) throw new Refused("فرستاده نشد. از کسی که دعوتتان کرده یک لینک تازه بخواهید.");
+    return { ok: "فرستاده شد.", n: ++turn };
   });
 }
 
@@ -123,7 +141,6 @@ export async function chooseNew(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const step = await stepHere();
     if (!step) redirect("/clinic/login");
-    if (text(f, "password") !== text(f, "again")) throw new Refused("دو رمز یکی نیستند.");
     const p = await newPassword(pool(), step.token, text(f, "password"));
     await setDevice(p.device); await open(p.session); await endStep();
     redirect(await homeFrom());

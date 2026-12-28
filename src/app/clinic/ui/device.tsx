@@ -71,7 +71,7 @@ export function BackupMake() {
   const make = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget), pass = String(f.get("pass"));
-    if (pass.length < 14) return setError("عبارت باید دست‌کم ۱۴ نویسه باشد. چند کلمه‌ی بی‌ربط کنار هم خوب است.");
+    if (pass.length < 14) return setError("عبارت باید دست‌کم ۱۴ حرف باشد. چند کلمه‌ی بی‌ربط کنار هم خوب است.");
     if (pass !== String(f.get("again"))) return setError("دو عبارت یکی نیستند.");
     setBusy(true); setError(""); setOk(false);
     try {

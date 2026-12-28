@@ -57,7 +57,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const links = menu.map((g) => <div key={g.group}><small>{g.group}</small>{g.items.map((x) => <a key={x.id} href={`/clinic/settings?view=${x.id}`} aria-current={x.id === view ? "page" : undefined}>{x.name}</a>)}</div>);
   return (
     <>
-      <Top title="تنظیمات" />
+      <Top title="تنظیمات">{q.back === "start" && <a className="btn ghost" href="/clinic/start">برگشت به پرسش‌ها</a>}</Top>
       <div className="settings">
         <nav className="menu wide-only" aria-label="تنظیمات">{links}</nav>
         <details className="menu narrow-only"><summary>{title}</summary>{links}</details>
