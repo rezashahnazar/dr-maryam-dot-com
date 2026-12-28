@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { at, isLang } from "@/content/lang";
 import { pool } from "@/lib/db";
 import { allow, visitorKey } from "@/lib/staff";
 import { readRequest } from "@/lib/input";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     if (!isForm) return Response.json(body, { status });
     const q = new URLSearchParams(body.code ? { done: body.code, day: body.day ?? "", ...(body.clock ? { clock: body.clock } : {}) } : { error: body.why ?? "server" });
     if (typeof data.office === "string") q.set("office", data.office.slice(0, 10));
-    return new Response(null, { status: 303, headers: { Location: `/book?${q}` } });
+    return new Response(null, { status: 303, headers: { Location: at(isLang(data.lang) ? data.lang : "fa", `/book?${q}`) } });
   };
 
   if (!(await bookingOpen())) return reply(503, { why: "closed" });
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend });
     if (!made.ok) return reply(409, { why: made.why });
     if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id });
-    if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day); await flush(p); });
+    if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day, read.value.lang); await flush(p); });
     return reply(201, { code: made.code, day: read.value.day, ...(read.value.clock ? { clock: read.value.clock } : {}) });
   } catch (e) {
     console.error("Booking failed", e instanceof Error ? e.message : e);

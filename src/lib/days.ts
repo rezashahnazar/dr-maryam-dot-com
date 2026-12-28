@@ -1,4 +1,5 @@
 /** Every day is a day in Tehran. Safe to use in the browser and on the server. */
+import type { Lang } from "@/content/lang";
 import { offices, type OfficeId, type Weekday } from "@/content/practice";
 
 export const ZONE = "Asia/Tehran";
@@ -19,6 +20,15 @@ export const weekdayOf = (day: string) => weekday.format(noon(day)) as Weekday;
 export const dayName = (day: string) => name.format(noon(day));
 export const dayDate = (day: string) => date.format(noon(day));
 export const longDay = (day: string) => `${dayName(day)} ${dayDate(day)}`;
+const english = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o });
+const nameEn = english({ weekday: "long" }), dateEn = english({ month: "long", day: "numeric" }), fullEn = english({ month: "long", day: "numeric", year: "numeric" });
+/** The same day as a reader of each language says it: دوشنبه ۷ دی, or Monday, December 28. */
+export const dayIn = {
+  name: (lang: Lang, day: string) => (lang === "fa" ? dayName(day) : nameEn.format(noon(day))),
+  date: (lang: Lang, day: string) => (lang === "fa" ? dayDate(day) : dateEn.format(noon(day))),
+  long: (lang: Lang, day: string) => (lang === "fa" ? longDay(day) : `${nameEn.format(noon(day))}, ${dateEn.format(noon(day))}`),
+  withYear: (day: string) => fullEn.format(noon(day)),
+};
 
 /** The next working days of an office, starting tomorrow. For today, people phone. */
 export function nextDays(office: OfficeId, count: number, now = new Date()) {
@@ -35,6 +45,7 @@ export function nextDays(office: OfficeId, count: number, now = new Date()) {
 export const DAYS_OFFERED = 6;
 
 export const faDigits = (s: string | number) => String(s).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]!);
+export const digitsIn = (lang: Lang, s: string) => (lang === "fa" ? faDigits(s) : s);
 export const latinDigits = (s: string) =>
   s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 

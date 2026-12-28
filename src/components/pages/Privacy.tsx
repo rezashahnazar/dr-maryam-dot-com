@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
+import type { Lang } from "@/content/lang";
+import { doctor, officeIds } from "@/content/practice";
+import { officeIn } from "@/content/said";
+import { words } from "@/content/words";
+import { pageMeta } from "@/lib/meta";
+
+export const privacyMeta = (lang: Lang): Metadata => pageMeta({
+  lang, title: words[lang].privacy, path: "/privacy",
+  description: lang === "fa" ? `آنچه وب‌سایت ${doctor.name} درباره‌ی شما ذخیره می‌کند.` : `What the website of ${doctor.latin} stores about you.`,
+});
+
+const Persian = () => (
+  <>
+    <h2>چه چیزی ذخیره می‌شود</h2>
+    <p>وقتی درخواست نوبت می‌دهید، فقط نام، شماره‌ی موبایل، مطب، روز و ساعت انتخابی و زمان ثبت ذخیره می‌شود. ایمیل اختیاری است و فقط برای تأیید، یادآوری و لغو همان نوبت به کار می‌رود. در این فرم اطلاعات پزشکی نمی‌پرسیم.</p>
+    <h2>چه کسی می‌بیند</h2>
+    <p>دکتر و پذیرش همان مطب. این اطلاعات فقط برای تماس و تنظیم نوبت استفاده می‌شود و فروخته نمی‌شود. خبر و پیشنهاد فقط برای کسی فرستاده می‌شود که خودش خواسته باشد، و هر ایمیل راه یک‌لمسی قطع کردن دارد.</p>
+    <h2>صفحه‌ی شما</h2>
+    <p>در <a href="/me">صفحه‌ی خودتان</a> نوبت‌ها، برنامه‌ی درمان، پرداخت‌ها و اعتبار باشگاه را می‌بینید و همه را یک‌جا می‌گیرید. ورود با کدی است که به ایمیل ثبت‌شده در پرونده می‌رود. با کارت باشگاه فقط اعتبار دیده می‌شود، نه چیزی از درمان. روی کارت نامی نوشته نیست.</p>
+    <h2>کجا نگهداری می‌شود</h2>
+    <p>روی سرورهای خارج از ایران. برای جلوگیری از سوءاستفاده، اثر رمزشده‌ای از نشانی اینترنتی شما برای مدت کوتاه نگه داشته می‌شود تا تعداد تلاش‌ها شمرده شود. ارائه‌دهنده‌ی میزبانی هم گزارش‌های فنی خودش را دارد.</p>
+    <h2>عکس‌های قبل و بعد</h2>
+    <p>هر عکس با رضایت کتبی خود بیمار منتشر می‌شود. هر وقت بیمار بخواهد، عکس همان موقع از سایت پاک می‌شود.</p>
+    <h2>کوکی و ردیاب</h2>
+    <p>این سایت کوکی تبلیغاتی و ابزار ردیابی ندارد. اگر از لینک یکی از ویدیوهای ما آمده باشید، یک کوکی ساده نام همان لینک را تا ۳۰ روز نگه می‌دارد و اگر نوبت بخواهید، کنار درخواست شما ثبت می‌شود. لینک دعوت یک دوست هم همین‌طور است. اگر وارد صفحه‌ی خودتان شوید، یک کوکی شما را تا ۹۰ روز وارد نگه می‌دارد.</p>
+    <h2>حذف اطلاعات</h2>
+    <p>از صفحه‌ی خودتان درخواست بدهید یا با مطب تماس بگیرید. پرونده‌ی پزشکی را قانون تا مدتی نگه می‌دارد.</p>
+  </>
+);
+const English = () => (
+  <>
+    <h2>What is stored</h2>
+    <p>When you request a visit, only your name, mobile number, office, chosen day and time, the language of the form and the time of the request are stored. Email is optional and is used only to confirm, remind you of or cancel that visit. We do not ask for medical information in this form.</p>
+    <h2>Who sees it</h2>
+    <p>The doctor and the reception of that office. This information is used only to phone you and arrange the visit, and it is not sold. News and offers are sent only to people who asked for them, and every such email has a one-press way to stop them.</p>
+    <h2>Your own page</h2>
+    <p>On <a href="/me" hrefLang="fa">your own page</a> (in Persian) you can see your visits, treatment plan, payments and club credit, and take a copy of all of it. You enter with a code sent to the email address on your record. The club card shows only the credit and nothing about treatment. There is no name on the card.</p>
+    <h2>Where it is kept</h2>
+    <p>On servers outside Iran. To prevent misuse, an encrypted trace of your internet address is kept for a short time to count the number of attempts. The hosting provider also has its own technical logs.</p>
+    <h2>Before and after photos</h2>
+    <p>Every photo is published with the patient’s own written consent. Whenever the patient asks, the photo is removed from the website at once.</p>
+    <h2>Cookies and trackers</h2>
+    <p>This website has no advertising cookies and no tracking tools. If you came from a link in one of our videos, a simple cookie keeps the name of that link for up to 30 days, and it is recorded beside your request if you ask for a visit. The same is true of a friend’s invitation link. If you sign in to your own page, a cookie keeps you signed in for up to 90 days.</p>
+    <h2>Deleting your information</h2>
+    <p>Ask on your own page or phone the office. The law requires medical records to be kept for some time.</p>
+  </>
+);
+
+export function Privacy({ lang }: { lang: Lang }) {
+  return (
+    <>
+      <Header lang={lang} path="/privacy" />
+      <main className="page narrow prose">
+        <h1>{words[lang].privacy}</h1>
+        {lang === "fa" ? <Persian /> : <English />}
+        <ul>
+          {officeIds.map((id) => officeIn(lang, id)).map((o) => (
+            <li key={o.id}>{o.name}: <a href={`tel:${o.tel}`}><bdi dir="ltr">{o.phone}</bdi></a></li>
+          ))}
+        </ul>
+      </main>
+      <Footer lang={lang} path="/privacy" />
+    </>
+  );
+}

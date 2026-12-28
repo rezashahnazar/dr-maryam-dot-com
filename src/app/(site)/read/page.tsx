@@ -17,12 +17,12 @@ export default async function Read() {
   return (
     <>
       <JsonLd data={graph(person(), breadcrumbs([[doctor.name, "/"], ["خواندنی‌ها", "/read"]]))} />
-      <Header />
+      <Header path="/read" />
       <main className="page">
         <h1>خواندنی‌ها</h1>
         <ul className="reads">{all.map((p) => <li key={p.slug}><a href={`/read/${p.slug}`}><h2>{p.title}</h2><p>{blocks(p.body).find((b) => "p" in b)?.p?.slice(0, 150)}…</p><time dateTime={today(p.published_at)}>{faDate(today(p.published_at))}</time></a></li>)}</ul>
       </main>
-      <Footer />
+      <Footer path="/read" />
     </>
   );
 }

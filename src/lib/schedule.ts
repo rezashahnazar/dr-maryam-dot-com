@@ -1,5 +1,7 @@
 /** When each office is open, when it is not, and which times are still free. */
-import { offices, officeIds, week, type OfficeId, type Weekday } from "@/content/practice";
+import type { Lang } from "@/content/lang";
+import { offices, officeIds, type OfficeId, type Weekday } from "@/content/practice";
+import { weekIn } from "@/content/said";
 import { addDays, clockNow, DAYS_OFFERED, faDigits, today, weekdayOf } from "./days";
 import { many, one, transaction, type Db, type Q } from "./db";
 import { mayWorkAt } from "./access";
@@ -73,14 +75,14 @@ export async function isFree(q: Q, office: OfficeId, day: string, clock: string,
   return Boolean((await offers(q, now))[office].find((o) => o.day === day)?.times?.includes(clock));
 }
 
-/** "ساعت ۱۵ تا ۲۰", or day by day when the days differ. Null when the hours were never written. */
-export function hoursText(office: OfficeId, hours: Hours): string | null {
-  const short = (c: string) => faDigits(c.endsWith(":00") ? String(Number(c.slice(0, 2))) : c.replace(/^0/, ""));
+/** "ساعت ۱۵ تا ۲۰" or "15:00 to 20:00", or day by day when the days differ. Null when the hours were never written. */
+export function hoursText(office: OfficeId, hours: Hours, lang: Lang = "fa"): string | null {
+  const fa = lang === "fa", short = (c: string) => (fa ? faDigits(c.endsWith(":00") ? String(Number(c.slice(0, 2))) : c.replace(/^0/, "")) : c);
   const list = offices[office].days.map((d) => ({ d, h: hours[office][d] })).filter((x) => x.h);
   if (list.length < offices[office].days.length) return null;
-  const say = (h: { opens: string; closes: string }) => `${short(h.opens)} تا ${short(h.closes)}`;
-  if (new Set(list.map((x) => say(x.h!))).size === 1) return `ساعت ${say(list[0]!.h!)}`;
-  return list.map((x) => `${week.find((w) => w.day === x.d)!.full} ${say(x.h!)}`).join("، ");
+  const say = (h: { opens: string; closes: string }) => `${short(h.opens)} ${fa ? "تا" : "to"} ${short(h.closes)}`;
+  if (new Set(list.map((x) => say(x.h!))).size === 1) return `${fa ? "ساعت " : ""}${say(list[0]!.h!)}`;
+  return list.map((x) => `${weekIn(lang).find((w) => w.day === x.d)!.full} ${say(x.h!)}`).join(fa ? "، " : ", ");
 }
 
 /* set by the practice */

@@ -10,14 +10,15 @@ export async function exportAll(q: Q): Promise<Backup> {
   for (const t of tables) out.tables[t] = (await q.query<{ r: unknown }>(`select to_jsonb(x) as r from clinic.${t} x`)).rows.map((x) => x.r);
   return out;
 }
-/** Puts a copy into an empty database. */
+/** Puts a copy into an empty database. A column added after the copy was made is not named, so it takes its own default. */
 export async function importAll(q: Q, b: Backup) {
   if (b.format !== 1) throw new Error("This copy was made by another version.");
   if ((await q.query("select 1 from clinic.staff limit 1")).rows.length) throw new Error("The database is not empty.");
   const counts: Record<string, number> = {};
   for (const t of tables) {
     const rows = b.tables[t] ?? [];
-    for (let i = 0; i < rows.length; i += 200) await q.query(`insert into clinic.${t} select * from jsonb_populate_recordset(null::clinic.${t}, $1::jsonb)`, [JSON.stringify(rows.slice(i, i + 200))]);
+    const cols = Object.keys((rows[0] as object | undefined) ?? {}).map((c) => `"${c.replace(/"/g, '""')}"`).join(", ");
+    for (let i = 0; i < rows.length; i += 200) await q.query(`insert into clinic.${t} (${cols}) select ${cols} from jsonb_populate_recordset(null::clinic.${t}, $1::jsonb)`, [JSON.stringify(rows.slice(i, i + 200))]);
     counts[t] = rows.length;
   }
   // This is a new database, whatever the copy says. An office computer compares everything with it again.

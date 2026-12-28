@@ -1,3 +1,4 @@
+import type { Lang } from "@/content/lang";
 import { afterVisit, inviter } from "./club";
 import { randomInt } from "node:crypto";
 import type { OfficeId } from "@/content/practice";
@@ -65,7 +66,8 @@ export async function createRequest(db: Db, r: NewRequest, source: Source = "web
         const link = more.link ? (await one<{ id: string }>(c, "select id from clinic.links where slug = $1", [more.link]))?.id ?? null : null;
         const friend = more.friend ? await inviter(c, more.friend) : null;
         const code = newCode();
-        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, news) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, r.clock ? (await bookingRules(c)).minutes : 20, friend === patient ? null : friend, r.news ?? false]);
+        // A visit the desk writes down keeps the language this person last booked in.
+        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, news, lang) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, (select lang from clinic.visits where patient_id = $7 order by created_at desc limit 1), 'fa')) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, r.clock ? (await bookingRules(c)).minutes : 20, friend === patient ? null : friend, r.news ?? false, r.lang ?? null]);
         await c.query("insert into clinic.visit_events (visit_id, staff_id, status) values ($1, $2, 'new')", [made!.id, more.staff ?? null]);
         return { ok: true, id: made!.id, code, repeat: false };
       });

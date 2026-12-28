@@ -2,11 +2,19 @@
 .bar{position:sticky;top:0;z-index:20;background:var(--paper)}
 .bar>div{display:flex;align-items:center;gap:28px;height:60px}
 .brand{display:block;flex:none}
-.brand img{height:28px;width:auto}
+.brand img{height:32px;width:auto}
 .bar nav{display:flex;gap:28px;margin-inline-start:auto;font-size:14px}
 .bar nav a{padding:8px 0}
 @media (hover:hover) and (pointer:fine){.bar nav a:hover{color:var(--wine)}}
 .bar .btn{min-height:36px;padding:0 16px;font-size:13px}
+/* The other language stands in the menu. Narrower screens have no room there, so it gets the empty line under the bar. */
+.other-lang{display:none}
+@media (max-width:900px){
+  .bar nav .lang{display:none}
+  .other-lang{display:block;position:absolute;inset-inline-end:var(--g);z-index:5}
+  .other-lang a{display:block;font-size:13px;line-height:40px;color:var(--soft)}
+  .on-photo{margin-block-start:14px;inset-inline-end:calc(var(--g) + 8px)}
+}
 
 @supports (animation-timeline:scroll()){
 }
@@ -22,6 +30,7 @@
 .intro>*{animation:rise .9s var(--out) both}
 .intro h1{font-size:clamp(32px,3.3vw,42px);line-height:1.5;animation-delay:.18s}
 .intro p{margin-top:8px;font-size:15px;line-height:2;color:#5c3a45;animation-delay:.26s}
+.intro p span{display:block;text-wrap:balance}
 .intro .acts{margin-top:28px;gap:10px;animation-delay:.34s}
 .intro .btn{min-height:48px;padding:0 28px}
 .btn.quiet{background:var(--paper);color:var(--wine)}
@@ -85,6 +94,7 @@
 .steps{display:flex;gap:6px;margin-bottom:8px}
 .steps i{flex:1;height:2px;background:#e3cdc7;position:relative}
 .steps i::after{content:"";position:absolute;inset:0;background:var(--wine);transform:scaleX(var(--k,0));transform-origin:right}
+[dir=ltr] .steps i::after{transform-origin:left}
 .cap{display:flex;align-items:center;gap:12px}
 .cap p{flex:1;display:flex;align-items:center;min-height:3.4em;font-size:13px;font-weight:600;line-height:1.7;color:var(--wine)}
 .cap p.in{animation:capin .35s var(--out)}
@@ -97,7 +107,7 @@
 .rows li.on{background:var(--blush)}
 .rows h3{color:var(--ink);transition:color .2s ease}
 .rows li.on h3{color:var(--wine)}
-.rows h3 button{font:inherit;color:inherit;text-align:right}
+.rows h3 button{font:inherit;color:inherit;text-align:start}
 .rows p{font-size:14px;line-height:1.8;color:var(--soft)}
 .more{display:inline-block;padding:4px 0;font-size:13px;font-weight:600;color:var(--wine)}
 
@@ -109,16 +119,17 @@
 .p-group{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:8px 48px;align-items:start;margin-top:44px}
 .p-group>h2{font-size:17px;padding-top:4px;position:sticky;top:76px}
 .ptable{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14px;line-height:1.8}
-.ptable th,.ptable td{text-align:right;vertical-align:top;padding:12px 16px 12px 8px}
+.ptable th,.ptable td{text-align:start;vertical-align:top;padding-block:12px;padding-inline:16px 8px}
 .ptable tbody tr:nth-child(odd) :is(th,td){background:var(--blush)}
-.ptable tbody :is(th,td):first-child{border-radius:0 14px 14px 0}
-.ptable tbody :is(th,td):last-child{border-radius:14px 0 0 14px}
+.ptable tbody :is(th,td):first-child{border-start-start-radius:14px;border-end-start-radius:14px}
+.ptable tbody :is(th,td):last-child{border-start-end-radius:14px;border-end-end-radius:14px}
 .ptable thead th{padding-block:4px;font-size:12px;font-weight:600;color:var(--soft);background:var(--paper)}
 .p-group .ptable thead th{position:sticky;top:60px}
 .ptable .n{width:22%;white-space:nowrap}
 .ptable tbody th{font-weight:400}
 .ptable td{font-weight:700;color:var(--wine)}
 .ptable small{display:block;font-size:12px;color:var(--soft)}
+.ptable .none{font-size:12px;font-weight:400;color:var(--soft)}
 .note a{margin-inline-start:12px;color:var(--wine)}
 .p-cta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;margin-top:44px;font-size:14px}
 .p-cta a:not(.btn){font-weight:700;color:var(--wine)}
@@ -165,7 +176,7 @@
 .reply.warning{background:#fbeae7;color:#8c1d1a}
 .reply .btn{margin-top:10px}
 .faq details{margin-bottom:8px;padding:0 20px;border-radius:16px;background:var(--blush)}
-.faq summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;cursor:pointer;font-weight:600;font-size:14px;list-style:none}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding-block:8px;cursor:pointer;font-weight:600;font-size:14px;list-style:none}
 .faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"+";font-size:18px;font-weight:400;color:var(--wine);transition:transform .25s var(--out)}
 .faq details[open] summary::after{transform:rotate(45deg)}
@@ -178,6 +189,8 @@ footer{padding-block:48px 40px;background:var(--wine);color:#f8ebe8;font-size:14
 .f-offices p{display:flex;flex-direction:column}
 .f-offices span{font-size:13px;color:#dfc2c4}
 .f-offices a:first-child{font-weight:700;color:#fff}
+.f-who{margin-top:14px;font-size:13px;line-height:1.8;color:#dfc2c4}
+.f-who span{display:block;text-wrap:balance}
 .f-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;margin-top:36px;font-size:13px;color:#dfc2c4}
 .f-row a{padding-block:8px}
 
@@ -185,7 +198,8 @@ footer{padding-block:48px 40px;background:var(--wine);color:#f8ebe8;font-size:14
 dialog{position:fixed;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;border:0;background:transparent;color:var(--ink);overflow:hidden}
 dialog::backdrop{background:transparent}
 .scrim{position:absolute;inset:0;background:rgba(36,7,15,.46);opacity:0;transition:opacity .3s ease}
-.panel{position:absolute;top:0;bottom:0;left:0;width:min(420px,100%);background:var(--paper);padding:20px 24px 24px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-101%);transition:transform .36s var(--drawer)}
+.panel{--away:-101%;position:absolute;top:0;bottom:0;inset-inline-end:0;width:min(420px,100%);background:var(--paper);padding:20px 24px 24px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(var(--away));transition:transform .36s var(--drawer)}
+[dir=ltr] .panel{--away:101%}
 dialog.open .scrim{opacity:1}
 dialog.open .panel{transform:none;transition-duration:.48s}
 .p-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
@@ -210,7 +224,7 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
 .field{display:block;font-size:13px;color:var(--soft);margin:12px 0 6px}
 .text{width:100%;height:48px;border:0;border-radius:14px;background:var(--blush);padding:0 14px;font-size:16px}
 .text:focus-visible{outline:2px solid var(--wine);outline-offset:1px}
-.text.ltr{text-align:right}
+[dir=rtl] .text.ltr{text-align:right}
 .tick{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;cursor:pointer}
 .tick input{width:18px;height:18px;flex:none;accent-color:var(--wine)}
 .err{min-height:30px;font-size:13px;color:#9b1c1c;padding-top:4px}
@@ -219,7 +233,8 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
 .call-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:8px;padding:14px 18px;border-radius:16px;background:var(--blush)}
 .call-row span{display:flex;flex-direction:column}
 .call-row small{color:var(--soft);font-size:13px}
-.call-row bdi{font-size:19px;font-weight:700;color:var(--wine)}
+.call-row bdi{font-size:19px;font-weight:700;white-space:nowrap;color:var(--wine)}
+html[lang=en] .call-row bdi{font-size:17px}
 .done{padding-top:24px}
 .done h3{font-size:20px;color:var(--wine)}
 .done p{margin:8px 0 16px}
@@ -255,8 +270,9 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
 .how{counter-reset:how}
 .how li{counter-increment:how;display:grid;grid-template-columns:2em 1fr;padding:3px 0}
 .how li::before{content:counter(how,persian);font-weight:700;color:var(--wine)}
-.tell li{position:relative;padding:2px 16px 2px 0}
-.tell li::before{content:"";position:absolute;right:0;top:.95em;width:5px;height:5px;border-radius:9px;background:var(--wine)}
+[dir=ltr] .how li::before{content:counter(how)}
+.tell li{position:relative;padding-block:2px;padding-inline-start:16px}
+.tell li::before{content:"";position:absolute;inset-inline-start:0;top:.95em;width:5px;height:5px;border-radius:9px;background:var(--wine)}
 .warn{font-size:13px;color:var(--soft)}
 .warn p+p{margin-top:8px}
 .warn strong{color:var(--ink);font-weight:700}
@@ -288,6 +304,28 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
 .prose h2{font-size:17px;margin:24px 0 4px}
 .prose ul{margin-top:8px}
 .prose li a{color:var(--wine)}
+
+/* English. The photo is turned so the words come first, and Latin letters need less room between lines. */
+[dir=ltr] .photo{scale:-1 1}
+html[lang=en] body{line-height:1.7}
+html[lang=en] :is(h1,h2,h3){line-height:1.35}
+@media (min-width:901px){
+  html[lang=en] .intro{width:min(430px,42%)}
+  html[lang=en] .intro h1{font-size:clamp(30px,3vw,38px)}
+  html[lang=en] .intro p{font-size:14px}
+}
+@media (min-width:901px) and (max-width:1100px){
+  html[lang=en] .intro{width:36%}
+  html[lang=en] .week ul{width:218px}
+}
+html[lang=en] .week ul a>*{white-space:nowrap}
+html[lang=en] .note{text-wrap:pretty}
+html[lang=en] .week ol span>b{font-size:13px;font-weight:500;line-height:24px;color:var(--soft)}
+/* a Persian address starts where the English one does, and still reads from the right when it wraps */
+.facts [lang=fa]{width:fit-content}
+html[lang=en] .tell li::before{top:.8em}
+/* The typeface sets Latin letters a little high in its line, which shows inside a pill. */
+html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.depth li){padding-block-start:2px}
 
 /* narrower */
 @media (max-width:900px){
@@ -321,9 +359,10 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
   .week abbr{display:inline;text-decoration:none}
   .week li.today abbr{display:none}
   .week b{font-size:13px}
+  html[lang=en] .week ol span>b{line-height:1.6}
   .intro .acts .btn{flex:1}
   .bar>div{gap:12px}
-  .brand img{height:26px}
+  .brand img{height:28px}
   .bar nav a:not(.keep){display:none}
   .bar nav:empty,.bar nav:not(:has(.keep)){display:none}
   .bar nav:not(:has(.keep))~.btn{margin-inline-start:auto}
@@ -334,6 +373,12 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
   .places article{padding:20px}
   .facts>div{grid-template-columns:1fr}
   .panel{top:auto;width:100%;max-height:92%;border-radius:20px 20px 0 0;transform:translateY(101%);padding:16px 20px max(20px,env(safe-area-inset-bottom))}
+}
+@media (max-width:380px){
+  html[lang=en] .week ol :is(a,span)>b{font-size:12px}
+  html[lang=en] .bar>div{gap:10px}
+  html[lang=en] .bar .brand img{height:26px}
+  html[lang=en] .bar .btn{padding-inline:13px}
 }
 @media (min-width:601px) and (max-width:900px){
   .photo{height:430px}

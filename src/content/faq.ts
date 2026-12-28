@@ -1,10 +1,14 @@
-import { offices } from "./practice";
+import type { Lang } from "./lang";
+import { officeIds, type OfficeId } from "./practice";
+import { officeIn } from "./said";
 
-/** Questions people actually ask before a first visit. Shown on the home page and given to search engines. */
-export const faq = (bookingOpen: boolean, hours: { karaj?: string | null; tehran?: string | null } = {}): readonly { q: string; a: string }[] => [
+type Hours = Partial<Record<OfficeId, string | null>>;
+type Question = { q: string; a: string };
+
+const fa = (bookingOpen: boolean, hours: Hours): Question[] => [
   {
     q: "مطب‌ها کجا هستند و چه روزهایی باز است؟",
-    a: `کرج: ${offices.karaj.address}؛ ${offices.karaj.daysText}${hours.karaj ? `، ${hours.karaj}` : ""}. تهران: ${offices.tehran.address}؛ ${offices.tehran.daysText}${hours.tehran ? `، ${hours.tehran}` : ""}.`,
+    a: `${officeIds.map((id) => { const o = officeIn("fa", id); return `${o.name}: ${o.address}؛ ${o.daysText}${hours[id] ? `، ${hours[id]}` : ""}`; }).join(". ")}.`,
   },
   {
     q: "چطور نوبت بگیرم؟",
@@ -20,4 +24,36 @@ export const faq = (bookingOpen: boolean, hours: { karaj?: string | null; tehran
     q: "نتیجه‌ی درمان برای همه یکسان است؟",
     a: "خیر. نوع پوست، سن و شرایط هر فرد متفاوت است. بعد از معاینه درباره‌ی آنچه می‌شود انتظار داشت صحبت می‌کنیم.",
   },
+  {
+    q: "چطور پرداخت کنم؟",
+    a: "در مطب، با کارت‌خوان، کارت به کارت یا نقد. در سایت پرداختی گرفته نمی‌شود.",
+  },
 ];
+
+const en = (bookingOpen: boolean, hours: Hours): Question[] => [
+  {
+    q: "Where are the offices, and on which days are they open?",
+    a: officeIds.map((id) => { const o = officeIn("en", id); return `${o.name}: ${o.address}. ${o.daysText}${hours[id] ? `, ${hours[id]}` : ""}.`; }).join(" "),
+  },
+  {
+    q: "How do I book a visit?",
+    a: bookingOpen
+      ? `Choose an office and ${hours.karaj || hours.tehran ? "a free time" : "a day"} on this website and send a request, and the office will phone you to confirm it. You can also phone the office directly.`
+      : `Phone the office: Karaj ${officeIn("en", "karaj").phone}, Tehran ${officeIn("en", "tehran").phone}.`,
+  },
+  {
+    q: "What should I tell the doctor before an injection?",
+    a: "Pregnancy or breastfeeding, blood thinners, allergies, earlier injections, and any active infection or cold sore where you will be treated.",
+  },
+  {
+    q: "Is the result the same for everyone?",
+    a: "No. Skin type, age and circumstances differ from person to person. After the examination, we talk about what can be expected.",
+  },
+  {
+    q: "How do I pay?",
+    a: "At the office, by card reader (Iranian bank cards), card to card transfer or cash. Foreign bank cards do not work in Iran. Nothing is paid on this website.",
+  },
+];
+
+/** Questions people actually ask before a first visit. Shown on the home page and given to search engines. The guide on the site knows them by their place, so a new one goes last. */
+export const faq = (bookingOpen: boolean, hours: Hours = {}, lang: Lang = "fa"): readonly Question[] => (lang === "fa" ? fa : en)(bookingOpen, hours);

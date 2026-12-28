@@ -1,4 +1,6 @@
+import type { Lang } from "@/content/lang";
 import { priceGroups, type PriceGroup } from "@/content/price-list";
+import { dayIn } from "./days";
 
 /** [Karaj, Tehran] in thousands of tomans; null where an office does not offer the item. */
 type Pair = readonly [number | null, number | null];
@@ -35,7 +37,9 @@ export function priced(prices: Prices, treatment?: string): PriceGroup[] {
 }
 
 const number = new Intl.NumberFormat("fa-IR");
-export const toman = (thousands: number) => number.format(thousands * 1000);
+const plain = new Intl.NumberFormat("en-US");
+export const toman = (thousands: number, lang: Lang = "fa") => (lang === "fa" ? number : plain).format(thousands * 1000);
 
 const date = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 export const faDate = (iso: string) => date.format(new Date(`${iso}T00:00:00Z`));
+export const dateIn = (lang: Lang, iso: string) => (lang === "fa" ? faDate(iso) : dayIn.withYear(iso));

@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { Lang } from "@/content/lang";
+import { treatmentIn } from "@/content/said";
 import { byScene } from "@/content/treatments";
+import { words } from "@/content/words";
 import { setMoving, useMoving } from "@/client/motion";
 import { SkinAtlas } from "@/client/skin.js";
 
 const layers = [
-  { id: "epi", y: 312, name: "اپیدرم" },
-  { id: "derm", y: 515, name: "درم" },
-  { id: "fat", y: 764, name: "چربی زیرپوست" },
-  { id: "mus", y: 948, name: "عضله" },
-];
+  { id: "epi", y: 312 },
+  { id: "derm", y: 515 },
+  { id: "fat", y: 764 },
+  { id: "mus", y: 948 },
+] as const;
 const parts = [[0, 0.28], [0.28, 0.66], [0.66, 1]] as const;
 
 /** The schematic cross-section of skin, playing the scene of one treatment. */
-export function Atlas({ scene, className = "" }: { scene: string; className?: string }) {
+export function Atlas({ lang, scene, className = "" }: { lang: Lang; scene: string; className?: string }) {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const caption = useRef<HTMLParagraphElement>(null);
@@ -22,6 +25,7 @@ export function Atlas({ scene, className = "" }: { scene: string; className?: st
   const depth = useRef<HTMLUListElement>(null);
   const engine = useRef<ReturnType<typeof SkinAtlas> | null>(null);
   const shown = useRef(scene);
+  const w = words[lang].atlas, about = (s: string) => { const t = byScene(s); return t && treatmentIn(lang, t); };
   const moving = useMoving();
 
   useEffect(() => {
@@ -31,7 +35,7 @@ export function Atlas({ scene, className = "" }: { scene: string; className?: st
         if (!el) return;
         el.classList.remove("in");
         void el.offsetWidth;
-        el.textContent = byScene(shown.current)?.steps[phase] ?? "";
+        el.textContent = about(shown.current)?.steps[phase] ?? "";
         el.classList.add("in");
       },
       progress(t) {
@@ -69,18 +73,18 @@ export function Atlas({ scene, className = "" }: { scene: string; className?: st
   return (
     <figure className={`atlas ${className}`} ref={root}>
       <div className="stage">
-        <canvas ref={canvas} role="img" aria-label={`برش شماتیک پوست برای ${byScene(scene)?.name ?? "درمان"}`} />
+        <canvas ref={canvas} role="img" aria-label={w.label(about(scene)?.inline ?? "")} />
         <ul className="depth" ref={depth} aria-hidden="true">
           {layers.map((l) => (
-            <li key={l.id} data-layer={l.id} data-y={l.y}>{l.name}</li>
+            <li key={l.id} data-layer={l.id} data-y={l.y}>{w.layers[l.id]}</li>
           ))}
         </ul>
       </div>
       <figcaption>
         <div className="steps" ref={steps} aria-hidden="true"><i /><i /><i /></div>
         <div className="cap">
-          <p ref={caption}>{byScene(scene)?.steps[0]}</p>
-          <button type="button" className="x motion" aria-pressed={!moving} aria-label={moving ? "توقف حرکت" : "ادامه‌ی حرکت"} onClick={() => setMoving(!moving)}>
+          <p ref={caption}>{about(scene)?.steps[0]}</p>
+          <button type="button" className="x motion" aria-pressed={!moving} aria-label={moving ? w.stop : w.play} onClick={() => setMoving(!moving)}>
             {moving ? (
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="1.8" fill="none" /></svg>
             ) : (
@@ -88,7 +92,7 @@ export function Atlas({ scene, className = "" }: { scene: string; className?: st
             )}
           </button>
         </div>
-        <small>طرح شماتیک است؛ روش و نتیجه در هر فرد فرق می‌کند.</small>
+        <small>{w.note}</small>
       </figcaption>
     </figure>
   );

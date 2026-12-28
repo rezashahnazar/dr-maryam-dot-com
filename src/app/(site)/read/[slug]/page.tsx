@@ -26,7 +26,7 @@ export default async function Piece({ params }: Props) {
   return (
     <>
       <JsonLd data={graph(article(p), person(), breadcrumbs([[doctor.name, "/"], ["خواندنی‌ها", "/read"], [p.title, `/read/${p.slug}`]]))} />
-      <Header />
+      <Header path={`/read/${p.slug}`} />
       <main className="page narrow prose">
         <nav className="crumbs" aria-label="مسیر"><a href="/read">خواندنی‌ها</a></nav>
         <article>
@@ -36,7 +36,7 @@ export default async function Piece({ params }: Props) {
         </article>
         <div className="cta"><a className="btn" href="/book" data-book="">رزرو نوبت</a>{t && <p><a href={`/treatments/${t.slug}`}>{t.name}</a></p>}</div>
       </main>
-      <Footer />
+      <Footer path={`/read/${p.slug}`} />
     </>
   );
 }

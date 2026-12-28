@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lang } from "@/content/lang";
 import { officeIds, isOfficeId, type OfficeId } from "@/content/practice";
+import { words } from "@/content/words";
 import { DAYS_OFFERED, nextDays } from "@/lib/days";
 import { BookingForm, CallOffices, Received, type Done, type Offered } from "./BookingForm";
 
@@ -13,7 +15,7 @@ const read = () => fetch("/api/times").then((r) => r.json() as Promise<{ offers:
  * Every "book" link on the site points to /book. With scripts running, it opens this panel instead,
  * so the page underneath stays where it was.
  */
-export function BookingDialog({ open: accepting }: { open: boolean }) {
+export function BookingDialog({ lang, open: accepting }: { lang: Lang; open: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const opener = useRef<HTMLElement | null>(null);
@@ -67,18 +69,18 @@ export function BookingDialog({ open: accepting }: { open: boolean }) {
       <div className="scrim" onClick={close} />
       <div className="panel">
         <div className="p-head">
-          <h2 id="book-title">رزرو نوبت</h2>
-          <button type="button" className="x" onClick={close} aria-label="بستن">
+          <h2 id="book-title">{words[lang].book}</h2>
+          <button type="button" className="x" onClick={close} aria-label={words[lang].form.close}>
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.4" fill="none" /></svg>
           </button>
         </div>
         {!accepting ? (
-          <CallOffices />
+          <CallOffices lang={lang} />
         ) : done ? (
-          <Received done={done} onClose={close} />
+          <Received lang={lang} done={done} onClose={close} />
         ) : visit?.offers ? (
-          <BookingForm key={visit.n} offers={visit.offers} office={visit.office} onDone={setDone} />
-        ) : <p className="note" role="status">در حال خواندن وقت‌های خالی…</p>}
+          <BookingForm lang={lang} key={visit.n} offers={visit.offers} office={visit.office} onDone={setDone} />
+        ) : <p className="note" role="status">{words[lang].form.reading}</p>}
       </div>
     </dialog>
   );

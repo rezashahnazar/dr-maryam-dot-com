@@ -167,12 +167,13 @@ export function Liquid(img, opts) {
   function run() { if (!raf && on && playing && ready && !document.hidden) raf = requestAnimationFrame(step); }
 
   /* pointer → photo pixels */
+  const across = (e, r) => (opts.mirrored ? r.right - e.clientX : e.clientX - r.left);
   let px = -1e4, py = -1e4, when = 0;
   function point(e, strength, spacing) {
     if (!ready || !box || !playing || opts.flow) return;
     const r = cv.getBoundingClientRect();
     if (!r.width) return;
-    const x = (((e.clientX - r.left) / r.width) * box.w - box.ox) / box.dw * box.iw;
+    const x = ((across(e, r) / r.width) * box.w - box.ox) / box.dw * box.iw;
     const y = (((e.clientY - r.top) / r.height) * box.h - box.oy) / box.dh * box.ih;
     const now = performance.now();
     if (spacing && (Math.hypot(x - px, y - py) < 70 * scale || now - when < 130)) return;
@@ -189,7 +190,7 @@ export function Liquid(img, opts) {
     const hold = e => {
       const r = cv.getBoundingClientRect();
       if (!r.width || (e.pointerType === 'touch' && !e.pressure)) return;
-      lens.tx = e.clientX - r.left; lens.ty = e.clientY - r.top; lens.held = true;
+      lens.tx = across(e, r); lens.ty = e.clientY - r.top; lens.held = true;
     };
     const free = () => { lens.held = false; };
     opts.host.addEventListener('pointermove', hold, { passive: true, signal });
