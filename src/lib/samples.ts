@@ -24,6 +24,8 @@ const short = (t: string, n = 150) => { const s = t.replace(/^(یادداشت|د
 export function sample(kind: string, user: string, system: string): string | null {
   const lines = linesIn(user), of = (c: string) => lines.filter((l) => l.ref[0] === c);
   if (kind === "voice") return VISIT_SAID;
+  if (kind === "paper") return answer({ payee: "فروشگاه لوازم پزشکی نمونه", date: null, total: "18500000", unit: "rial", lines: ["12000000", "6500000"], label: "گاز استریل و دستکش", kind: "supplies" });
+  if (kind === "month") { const facts = [...user.matchAll(/^\[(f\d+)\] (.+)$/gm)].map((m) => ({ from: m[1]!, text: `${m[2]!.replace(/: /, " ").replace(/ است$/, " بود")}.` })); return answer({ lines: [...facts.filter((f) => /درصد/.test(f.text)).slice(0, 1), ...facts.filter((f) => /مانده است|بیشتر بوده/.test(f.text)), ...facts.filter((f) => /بزرگ‌ترین|درآمد پس از مواد/.test(f.text))].slice(0, 4) }); }
   if (kind === "brief") {
     const pick = [...of("n").filter((l) => l.text.startsWith("هشدار")), ...of("t").slice(0, 1), ...of("n").filter((l) => !l.text.startsWith("هشدار")).slice(0, 2), ...of("i").filter((l) => l.text.includes("بله")), ...of("c").slice(0, 1), ...of("r").slice(0, 1)];
     return answer({ lines: pick.slice(0, 6).map((l) => ({ text: short(l.text), from: l.ref })) });

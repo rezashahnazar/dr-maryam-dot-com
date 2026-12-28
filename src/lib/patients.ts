@@ -82,7 +82,7 @@ export async function addNote(db: Db, s: Staff, patient: string, kind: "note" | 
 }
 
 /** Crosses out one row of an append-only table. The row stays readable. */
-export async function crossOut(q: Q, table: "notes" | "treatments" | "charges" | "payments" | "expenses" | "stock_moves", s: Staff, id: string, why: string) {
+export async function crossOut(q: Q, table: "notes" | "treatments" | "charges" | "payments" | "expenses" | "stock_moves" | "transfers" | "agreements" | "matches", s: Staff, id: string, why: string) {
   if (!isId(id)) throw new Refused("پیدا نشد.");
   const row = await one<{ patient_id?: string }>(q, `update clinic.${table} set void_at = now(), void_by = $2, void_why = $3 where id = $1 and void_at is null returning *`, [id, s.id, why.trim().slice(0, 300) || null]);
   if (!row) throw new Refused("این مورد قبلاً خط خورده است.");
