@@ -24,7 +24,7 @@ import { alarmIn } from "./warning";
 
 export { aiOn } from "./model";
 /** Goes up with every change to what is asked. A new number means the test has to be passed again. */
-export const VERSION = "4";
+export const VERSION = "5";
 
 /* each part has its own switch */
 export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت", campaign: "پیش‌نویس کمپین", command: "انجام کار با یک جمله" } as const;

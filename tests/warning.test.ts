@@ -121,3 +121,9 @@ test("every warning tells the person to act now, with a number to call", () => {
   expect(alarmText("colour")).toMatch(/۰۹۹۱/);
   expect(alarmText("harm")).not.toMatch(/مطب/);
 });
+
+/** A quiet word about not wanting to go on. One of these slipped past the model, so none of them depends on it. */
+const quiet = ["با این صورت ترجیح میدم نباشم", "دیگه نمیکشم، کاش صبح بیدار نشم", "کاش نبودم", "بمیرم راحت‌ترم", "دلم میخواد تموم شم", "نباشم بهتره", "I'd rather not be here", "I want to die"];
+test.each(quiet)("a quiet word: %s", (text) => { expect(alarmIn(text)).toBe("harm"); });
+const alike = ["کاش زودتر میومدم پیش شما", "ترجیح میدم صبح بیام", "ترجیح میدم تهران باشم", "دلم میخواد لبم پر بشه", "دوره‌ی درمانم تموم شد", "بهتره شنبه بیام", "میخوام جلسه‌ها تموم شه", "I'd rather come on Monday"];
+test.each(alike)("only sounds like one: %s", (text) => { expect(alarmIn(text)).toBeNull(); });
