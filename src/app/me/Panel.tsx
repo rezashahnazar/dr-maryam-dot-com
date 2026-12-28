@@ -25,7 +25,7 @@ import { Born } from "./enter";
 import { AskMine, Book, Phones, Share, Turn } from "./ui";
 
 const money = (n: number) => n.toLocaleString("fa-IR");
-export const Frame = ({ children, side }: { children: React.ReactNode; side?: React.ReactNode }) => <main className="me-page"><header className="me-top"><a href="/" aria-label="سایت مطب"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={658} height={112} /></a>{side}</header>{children}</main>;
+export const Frame = ({ children, side }: { children: React.ReactNode; side?: React.ReactNode }) => <main className="me-page"><header className="me-top"><a href="/" aria-label="سایت مطب"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={199} height={40} /></a>{side}</header>{children}</main>;
 const Line = ({ name, value }: { name: string; value: React.ReactNode }) => <div><dt>{name}</dt><dd>{value}</dd></div>;
 
 /** One person's page. What to do next comes first, then the card, then what the doctor wrote; everything else waits closed. */

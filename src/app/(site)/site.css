@@ -2,7 +2,7 @@
 .bar{position:sticky;top:0;z-index:20;background:var(--paper)}
 .bar>div{display:flex;align-items:center;gap:28px;height:60px}
 .brand{display:block;flex:none}
-.brand img{height:28px;width:auto}
+.brand img{height:40px;width:auto}
 .bar nav{display:flex;gap:28px;margin-inline-start:auto;font-size:14px}
 .bar nav a{padding:8px 0}
 @media (hover:hover) and (pointer:fine){.bar nav a:hover{color:var(--wine)}}
@@ -323,7 +323,7 @@ legend{font-size:13px;color:var(--soft);margin-bottom:8px}
   .week b{font-size:13px}
   .intro .acts .btn{flex:1}
   .bar>div{gap:12px}
-  .brand img{height:26px}
+  .brand img{height:36px}
   .bar nav a:not(.keep){display:none}
   .bar nav:empty,.bar nav:not(:has(.keep)){display:none}
   .bar nav:not(:has(.keep))~.btn{margin-inline-start:auto}

@@ -36,8 +36,8 @@ export type CreditKind = keyof typeof creditKinds;
 
 /** The faces a card can have. Print colors are in millimetres and CMYK in src/lib/cardprint.ts. */
 export const designs = [
-  { id: "wine", name: "شرابی", base: "#651d32", ink: "#f3e3d8" },
+  { id: "wine", name: "شرابی", base: "#651d32", ink: "#dfbe9b" },
   { id: "paper", name: "کاغذی", base: "#f4efe9", ink: "#651d32" },
-  { id: "night", name: "شب", base: "#1c1618", ink: "#d9b99b" },
+  { id: "night", name: "شب", base: "#1c1618", ink: "#d8b48e" },
 ] as const;
 export type DesignId = (typeof designs)[number]["id"];

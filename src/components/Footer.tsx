@@ -10,7 +10,7 @@ export async function Footer() {
       <div className="wrap">
         <div className="f-top">
           <a className="brand" href="/" aria-label={doctor.name}>
-            <img src={cream.src} alt="" width={658} height={112} loading="lazy" />
+            <img src={cream.src} alt="" width={199} height={40} loading="lazy" />
           </a>
           <div className="f-offices">
             {officeIds.map((id) => (

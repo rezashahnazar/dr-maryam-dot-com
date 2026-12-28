@@ -1,13 +1,19 @@
-/** Flat shapes to a print file: a small PDF with exact millimetres, CMYK ink, and the trim and bleed a printer looks for. No fonts, no pictures. */
+/** Flat shapes to a print file: a small PDF with exact millimetres, CMYK ink, a named foil plate, and the trim and bleed a printer looks for. No fonts, no pictures. */
 import { deflateSync } from "node:zlib";
 import type { Shape } from "./cardface";
 
 const PT = 72 / 25.4, f = (n: number) => String(Math.round(n * 1000) / 1000);
 /** Ink for each color of the cards, mixed by hand so the burgundy does not print as red. */
 const INK: Record<string, string> = {
-  "#651d32": "0.34 0.93 0.55 0.48", "#742a40": "0.34 0.88 0.50 0.38", "#f3e3d8": "0.03 0.10 0.13 0", "#3c0f1d": "0.45 0.92 0.60 0.70",
-  "#f4efe9": "0.03 0.04 0.07 0", "#e9e0d6": "0.07 0.09 0.14 0.01", "#1c1618": "0.65 0.65 0.60 0.80", "#2b2225": "0.60 0.62 0.56 0.70", "#d9b99b": "0.14 0.26 0.40 0.01", "#ecd9c6": "0.06 0.13 0.21 0", "#000000": "0 0 0 1",
+  "#651d32": "0.34 0.93 0.55 0.48", "#f3e3d8": "0.03 0.10 0.13 0", "#3c0f1d": "0.45 0.92 0.60 0.70", "#dfbe9b": "0.11 0.25 0.41 0.01",
+  "#f4efe9": "0.03 0.04 0.07 0", "#1c1618": "0.65 0.65 0.60 0.80", "#d8b48e": "0.14 0.29 0.47 0.01", "#ecd9c6": "0.06 0.13 0.21 0", "#000000": "0 0 0 1",
 };
+const ink = (fill: string) => INK[fill] ?? "0 0 0 1";
+/**
+ * Foil shapes are a color of their own, named Foil. A foil printer makes the plate from it and the ground runs on
+ * underneath, so nothing white shows if the plate sits a hair off. Any other printer sees the plain ink given here.
+ */
+const plate = (shapes: readonly Shape[]) => { const c = shapes.find((s) => s.foil); return c ? `/ColorSpace<</Foil[/Separation/Foil/DeviceCMYK<</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[${ink(c.fill)}]/N 1>>]>>/ExtGState<</Over<</Type/ExtGState/OP true/op true/OPM 1>>>>` : ""; };
 /** SVG path commands (absolute M L H V C Q Z) as PDF ones. */
 export function path(d: string) {
   const t = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [];
@@ -36,8 +42,8 @@ export function printFile(pages: readonly (readonly Shape[])[], size: { w: numbe
   put(3, `<</Title(${title.replace(/[^\x20-\x7e]|[()\\]/g, "")})>>`);
   pages.forEach((shapes, i) => {
     // The page is turned once so millimetres run from the trimmed top left corner.
-    const ops = `q ${f(PT)} 0 0 ${f(-PT)} ${f(b)} ${f(H - b)} cm\n${shapes.map((s) => `q ${s.m.map(f6).join(" ")} cm ${INK[s.fill] ?? "0 0 0 1"} k ${path(s.d)}${s.even ? "f*" : "f"} Q`).join("\n")}\nQ`, z = deflateSync(Buffer.from(ops, "latin1"));
-    put(first + i * 2, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${f(W)} ${f(H)}]/BleedBox[0 0 ${f(W)} ${f(H)}]/TrimBox${box}/Resources<<>>/Contents ${first + i * 2 + 1} 0 R>>`);
+    const ops = `q ${f(PT)} 0 0 ${f(-PT)} ${f(b)} ${f(H - b)} cm\n${shapes.map((s) => `q ${s.m.map(f6).join(" ")} cm ${s.foil ? "/Over gs /Foil cs 1 scn" : `${ink(s.fill)} k`} ${path(s.d)}${s.even ? "f*" : "f"} Q`).join("\n")}\nQ`, z = deflateSync(Buffer.from(ops, "latin1"));
+    put(first + i * 2, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${f(W)} ${f(H)}]/BleedBox[0 0 ${f(W)} ${f(H)}]/TrimBox${box}/Resources<<${plate(shapes)}>>/Contents ${first + i * 2 + 1} 0 R>>`);
     put(first + i * 2 + 1, `<</Length ${z.length}/Filter/FlateDecode>>\nstream\n`, z, "\nendstream");
   });
   const n = first + pages.length * 2, xref = length;

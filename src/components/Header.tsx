@@ -9,7 +9,7 @@ export async function Header({ home = false }: { home?: boolean }) {
     <header className="bar">
       <div className="wrap">
         <a className="brand" href={home ? "#top" : "/"} aria-label={doctor.name}>
-          <img src={burgundy.src} alt="" width={658} height={112} />
+          <img src={burgundy.src} alt="" width={199} height={40} />
         </a>
         <nav aria-label="اصلی">
           <a href={home ? "#treatments" : "/treatments"}>درمان‌ها</a>
