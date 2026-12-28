@@ -18,3 +18,19 @@ export function useTop() {
   }, [path]);
   return useCallback(() => { fresh.current = true; }, []);
 }
+
+/**
+ * A link to a part of this same page glides there. Nothing else does: with smooth scrolling on for the whole page, going
+ * back would travel from the top down to where someone was.
+ */
+export function glide() {
+  const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const press = (e: MouseEvent) => {
+    const a = (e.target as Element).closest?.("a[href*='#']") as HTMLAnchorElement | null;
+    if (!a || calm.matches || a.pathname !== location.pathname || a.origin !== location.origin) return;
+    root.style.scrollBehavior = "smooth";
+    setTimeout(() => { root.style.scrollBehavior = ""; }, 900);
+  };
+  document.addEventListener("click", press, true);
+  return () => document.removeEventListener("click", press, true);
+}

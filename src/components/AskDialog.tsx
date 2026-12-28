@@ -17,7 +17,7 @@ export function AskDialog({ lang, prices }: { lang: Lang; prices: boolean }) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target as Element).closest?.("a[data-ask]")) return;
       e.preventDefault();
       const here = document.querySelector<HTMLElement>("#ask input");
-      if (here) { document.getElementById("ask")!.scrollIntoView({ block: "center" }); return here.focus({ preventScroll: true }); }
+      if (here) { document.getElementById("ask")!.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return here.focus({ preventScroll: true }); }
       setN((x) => x + 1); show();
     };
     document.addEventListener("click", click);

@@ -538,6 +538,5 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
   .photo img{object-fit:contain}
 }
 @media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}
 }

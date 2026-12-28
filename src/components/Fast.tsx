@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { fastLinks, fetchWhole } from "@/client/fast";
-import { useTop } from "@/client/top";
+import { glide, useTop } from "@/client/top";
 import type { Lang } from "@/content/lang";
 
 /** Only pages of the same language: the other one is another document, and is loaded as one. */
@@ -14,6 +14,7 @@ const PAGE: Record<Lang, RegExp> = {
 /** The public pages are ready-made files, so each is fetched as soon as its link comes into view and opens without a wait. */
 export function Fast({ lang }: { lang: Lang }) {
   const router = useRouter(), top = useTop();
+  useEffect(glide, []);
   useEffect(() => {
     const page = PAGE[lang], got = new Set<string>(), ready = (href: string) => { if (!got.has(href)) { got.add(href); fetchWhole(router, href, () => got.delete(href)); } };
     const stop = fastLinks({ inside: (u) => page.test(u.pathname), ready, go: (href) => { top(); router.push(href); } });
