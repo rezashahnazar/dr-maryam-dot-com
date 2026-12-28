@@ -4,16 +4,19 @@
  */
 import { doctor } from "@/content/practice";
 import { latinDigits } from "./days";
+import { call, LineDown, whyOf, type Ways } from "./line";
 import { demo } from "./mode";
-import { sample } from "./samples";
+import { keepRun, moneyLeft, type Ended } from "./runs";
+import { sample, sampleDecision } from "./samples";
 import { flat } from "./warning";
 
 /**
- * The key is all that has to be set. These are used unless AI_MODEL or AI_VOICE_MODEL names another. Each was offered on
- * 27 December 2026 by a provider that keeps nothing at all; many others hold on to messages for safety checks. Before
- * changing one, look at openrouter.ai/api/v1/endpoints/zdr (`safety_retention` must be false) and run the test in Settings.
+ * The key is all that has to be set. These are used unless AI_MODEL, AI_VOICE_MODEL, AI_DECIDER or AI_RANKER names another.
+ * One writes, one listens, one only chooses, and one puts texts in order. Each was offered on 28 December 2026 by a
+ * provider that keeps nothing at all; many others hold on to messages for safety checks. Before changing one, look at
+ * openrouter.ai/api/v1/endpoints/zdr (`safety_retention` must be false) and run the test in Settings.
  */
-const MODEL = "anthropic/claude-sonnet-5.6", NEXT = "anthropic/claude-sonnet-5.5", VOICE = "elevenlabs/scribe-v3";
+const MODEL = "anthropic/claude-sonnet-5.6", NEXT = "anthropic/claude-sonnet-5.5", VOICE = "elevenlabs/scribe-v3", DECIDER = "typesafe/jev-1.16", RANKER = "cohere/rerank-5-fast";
 export const aiOn = () => demo() || Boolean(process.env.OPENROUTER_API_KEY);
 export const voiceOn = aiOn;
 export const modelName = () => (demo() ? "sample" : aiOn() ? process.env.AI_MODEL || MODEL : "");
@@ -24,32 +27,72 @@ const headers = () => ({ Authorization: `Bearer ${process.env.OPENROUTER_API_KEY
 
 /** Once the demo is filled, its answers take about as long as a quick model would, so the working state can be seen. */
 const shared = globalThis as unknown as { clinicReady?: boolean };
+const asIfThinking = (ms: number) => (shared.clinicReady ? new Promise((r) => setTimeout(r, ms)) : undefined);
+const base = () => chat().replace(/\/?(?:chat\/completions)?$/, "/");
+
+type Used = { usage?: { total_tokens?: number; input_tokens?: number; output_tokens?: number; cost?: number } };
+/** Sends one piece of work, writes down how it went, and gives back what came, or null. Every caller works without an answer. */
+async function work<T extends Used>(kind: string, model: string, path: string, body: object, ways: Ways, read: (b: T) => unknown | { ended: Ended }): Promise<T | null> {
+  if (!(await moneyLeft())) { await keepRun({ kind, model, ok: false, why: "limit", ms: 0 }); return null; }
+  const from = Date.now(); let why: Ended | null = null, out: T | null = null;
+  try {
+    const res = await call(`models ${path}`, `${base()}${path}`, { method: "POST", headers: headers(), body: JSON.stringify({ model, ...body, provider: private_ }) }, ways);
+    out = res.ok ? ((await res.json().catch(() => null)) as T | null) : null;
+    if (!out) why = res.ok ? "broken" : whyOf(res.status);
+    else { const r = read(out); if (!r) why = "empty"; else if (typeof r === "object" && "ended" in r) why = (r as { ended: Ended }).ended; }
+  } catch (e) { why = e instanceof LineDown ? e.why : "broken"; }
+  const u = out?.usage;
+  await keepRun({ kind, model, ok: !why, why, ms: Date.now() - from, tokens: u ? (u.total_tokens ?? (u.input_tokens ?? 0) + (u.output_tokens ?? 0)) : null, usd: u?.cost });
+  if (why) console.error("The model gave no answer", kind, why);
+  return why ? null : out;
+}
 
 /** These models think before they write, and the thinking counts against the limit, so it is given its own room. */
 const THINKING = 6000;
-/** Null when the model gave nothing usable. Every caller works without an answer. */
+/** Null when the model gave nothing usable. */
 export async function complete(kind: string, system: string, user: string, o: { max?: number; wait?: number; think?: "low" | "medium" } = {}): Promise<string | null> {
   // The demo's answers are written beforehand and say so on the screen.
-  if (demo()) { if (shared.clinicReady) await new Promise((r) => setTimeout(r, 1100)); return sample(kind, user, system); }
-  const res = await fetch(chat(), {
-    method: "POST", headers: headers(), signal: AbortSignal.timeout(o.wait ?? 45_000),
-    body: JSON.stringify({ model: modelName(), ...(process.env.AI_MODEL ? {} : { models: [NEXT] }), max_tokens: (o.max ?? 900) + THINKING, reasoning: { effort: o.think ?? "low", exclude: true }, provider: private_, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-  }).catch(() => null);
-  const body = res?.ok ? ((await res.json().catch(() => null)) as { choices?: { finish_reason?: string; message?: { content?: string } }[] } | null) : null;
-  const first = body?.choices?.[0], text = first?.finish_reason === "length" ? "" : first?.message?.content?.trim();
-  if (!text) console.error("The model gave no answer", kind, first?.finish_reason ?? res?.status ?? "no line");
-  return text || null;
+  if (demo()) { await asIfThinking(1100); return sample(kind, user, system); }
+  const wait = o.wait ?? 45_000, own = process.env.AI_MODEL ? {} : { models: [NEXT] };
+  const out = await work<Used & { choices?: { finish_reason?: string; message?: { content?: string } }[] }>(kind, modelName(), "chat/completions",
+    { ...own, max_tokens: (o.max ?? 900) + THINKING, reasoning: { effort: o.think ?? "low", exclude: true }, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+    { wait, total: wait + 5_000, tries: 2 }, (b) => (b.choices?.[0]?.finish_reason === "length" ? { ended: "cut" as const } : b.choices?.[0]?.message?.content?.trim()));
+  return out?.choices?.[0]?.message?.content?.trim() || null;
 }
 /** Speech to text. The sound is not kept here, and goes only to a provider that does not keep it either. `terms` are names it should expect. */
 export async function transcribe(wav: Buffer, terms: readonly string[] = []): Promise<string | null> {
   if (demo()) return sample("voice", "", "");
-  const res = await fetch(chat().replace(/chat\/completions$/, "audio/transcriptions"), {
-    method: "POST", headers: headers(), signal: AbortSignal.timeout(60_000),
-    body: JSON.stringify({ model: voiceName(), input_audio: { data: wav.toString("base64"), format: "wav" }, language: "fa", provider: private_, ...(voiceName().startsWith("elevenlabs/") && terms.length ? { keyterms: terms.slice(0, 100) } : {}) }),
-  }).catch(() => null);
-  const text = res?.ok ? ((await res.json().catch(() => null)) as { text?: string } | null)?.text?.trim() : null;
-  if (!text) console.error("Speech was not understood", res?.status ?? "no line");
-  return text || null;
+  const out = await work<Used & { text?: string }>("voice", voiceName(), "audio/transcriptions",
+    { input_audio: { data: wav.toString("base64"), format: "wav" }, language: "fa", ...(voiceName().startsWith("elevenlabs/") && terms.length ? { keyterms: terms.slice(0, 100) } : {}) },
+    { wait: 60_000, total: 75_000, tries: 2 }, (b) => b.text?.trim());
+  return out?.text?.trim() || null;
+}
+
+/* Deciding, not writing: these models answer only with one of the choices they were given, and how sure they are. */
+export type Ask = { type: "choice"; instructions: string; criteria: Record<string, string> } | { type: "noul"; instructions: string; criteria?: { true: string; false: string } };
+export type Decided = { choice?: string; sure: number; by?: Record<string, number> };
+/** For yes or no, `sure` is how likely yes is. Null when nothing came, and the caller goes on as if it had not asked. */
+export async function decide<K extends string>(kind: string, state: string, questions: Record<K, Ask>, wait = 2_500): Promise<Record<K, Decided> | null> {
+  if (demo()) { await asIfThinking(350); return sampleDecision(kind, state, questions) as Record<K, Decided> | null; }
+  type A = { type?: string; choice?: string; noul?: number; confidence?: number; probabilities?: Record<string, number> };
+  const read = (b: { answers?: Record<string, A> }) => {
+    const out = {} as Record<K, Decided>;
+    for (const k of Object.keys(questions) as K[]) {
+      const q = questions[k], a = b.answers?.[k];
+      if (q.type === "noul") { if (typeof a?.noul !== "number" || !(a.noul >= 0 && a.noul <= 1)) return null; out[k] = { sure: a.noul }; }
+      else { if (typeof a?.choice !== "string" || !Object.hasOwn(q.criteria, a.choice)) return null; out[k] = { choice: a.choice, sure: a.probabilities?.[a.choice] ?? a.confidence ?? 0, by: a.probabilities }; }
+    }
+    return out;
+  };
+  const got = await work<Used & { answers?: Record<string, A> }>(kind, process.env.AI_DECIDER || DECIDER, "decisions", { state, questions }, { wait, total: wait, tries: 2, pause: 120 }, (b) => read(b));
+  return got && read(got);
+}
+/** Which of these texts bear on the question, the nearest first. Null when nothing came. There is no index to keep in step: the texts are few and change often. */
+export async function nearest(kind: string, query: string, texts: readonly string[], top: number): Promise<number[] | null> {
+  if (demo() || texts.length <= top) return null;
+  const got = await work<Used & { results?: { index?: number; relevance_score?: number }[] }>(kind, process.env.AI_RANKER || RANKER, "rerank", { query, documents: texts, top_n: top }, { wait: 3_000, total: 3_500, tries: 2, pause: 120 }, (b) => b.results?.length);
+  const at = got?.results?.map((r) => r.index).filter((i): i is number => Number.isInteger(i) && i! >= 0 && i! < texts.length);
+  return at?.length ? [...new Set(at)] : null;
 }
 
 /** The object in an answer, whatever was written around it. */

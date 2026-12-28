@@ -11,6 +11,7 @@ import { mark, askGuide, setStage, TRIAL } from "@/lib/guide";
 import { goodGtin, readBox } from "@/lib/gs1";
 import { connect, fromBot, fromInstagram, fromWhatsapp, isMeta, saveChannels } from "@/lib/inbound";
 import { closeMessage, messages } from "@/lib/inbox";
+import { forgetLines } from "@/lib/line";
 import { applyMigrations } from "@/lib/migrate";
 import { addPatient } from "@/lib/patients";
 import { newPiece, pieceOf, postPiece } from "@/lib/pieces";
@@ -36,7 +37,7 @@ type Sent = { url: string; body: Record<string, never>; headers: Record<string, 
 let sent: Sent[] = [], answer: (s: Sent) => Response = () => Response.json({ ok: true });
 const KEYS = ["RESEND_API_KEY", "MAIL_FROM", "TELEGRAM_BOT_TOKEN", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_ACCOUNT_ID", "WHATSAPP_APP_SECRET", "INSTAGRAM_TOKEN", "INSTAGRAM_APP_SECRET", "OPENROUTER_API_KEY", "AI_MODEL"];
 beforeEach(() => {
-  sent = []; answer = () => Response.json({ ok: true });
+  forgetLines(); sent = []; answer = () => Response.json({ ok: true });
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => { const s = { url: String(url), body: typeof init.body === "string" ? JSON.parse(init.body) : {}, headers: (init.headers ?? {}) as Record<string, string> }; sent.push(s); return answer(s); });
   process.env.CLINICAL_RECORDS = "on";
 });

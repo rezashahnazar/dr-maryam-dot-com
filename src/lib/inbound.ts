@@ -5,7 +5,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { doctorOnly } from "./access";
-import { sortMessage } from "./ai";
+import { may, sortMessage } from "./ai";
 import { many, one, type Db, type Q } from "./db";
 import { faDigits } from "./days";
 import { askGuide, guideOn, roomToday } from "./guide";
@@ -15,6 +15,7 @@ import { clinicalOn, demo } from "./mode";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
+import { TELL, worry, worryText } from "./second";
 import { alarmIn, alarmText } from "./warning";
 
 export const directs = ["instagram", "whatsapp", "telegram", "bale", "email"] as const;
@@ -104,7 +105,9 @@ type Incoming = { id: string; thread: string; who: string; text: string; patient
 const HIDDEN = "متن این پیام اینجا نگه داشته نمی‌شود. آن را در خود پیام‌رسان بخوانید.", HIDDEN_LETTER = "متن این ایمیل اینجا نگه داشته نمی‌شود.";
 /** Saves a message once, however many times it is delivered, and answers a warning sign at once. */
 export async function receive(db: Db, c: Direct, m: Incoming) {
-  const alarm = alarmIn(m.text), said = m.text.trim() || (m.note ? "" : "پیام بدون متن (عکس، صدا یا فیلم)");
+  // The fixed words first. Only when they are silent does the second reader look.
+  const words = alarmIn(m.text), second = !words && (await may(db, "triage")) ? await worry(m.text, m.who) : null;
+  const alarm = Boolean(words || second), warned = words ? alarmText(words) : second && second.sure >= TELL ? worryText(second) : null, said = m.text.trim() || (m.note ? "" : "پیام بدون متن (عکس، صدا یا فیلم)");
   const patient = m.patient !== undefined ? m.patient : (await one<{ patient_id: string }>(db, "select patient_id from clinic.messages where channel = $1 and thread = $2 and patient_id is not null order by created_at desc limit 1", [c, m.thread]))?.patient_id ?? null;
   const row = await one<{ id: string }>(db, "insert into clinic.messages (channel, who, body, need, thread, external_id, patient_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (channel, external_id) where external_id is not null do nothing returning id",
     [c, m.who.slice(0, 80) || "ناشناس", [clinicalOn() ? said.slice(0, 1900) : c === "email" ? HIDDEN_LETTER : HIDDEN, m.note].filter(Boolean).join("\n"), alarm ? "doctor" : "assistant", m.thread, m.id, patient]);
@@ -112,7 +115,7 @@ export async function receive(db: Db, c: Direct, m: Incoming) {
   if (alarm) {
     // One fixed answer an hour is enough for one person. What someone from the office wrote does not count as one.
     const told = await one(db, "select 1 from clinic.messages where channel = $1 and thread = $2 and reply is null and delivered_at > now() - interval '1 hour' limit 1", [c, m.thread]);
-    if (!told && !m.quiet && !(await sendTo(db, c, m.thread, alarmText(alarm), true))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
+    if (warned && !told && !m.quiet && !(await sendTo(db, c, m.thread, warned, true))) await db.query("update clinic.messages set delivered_at = now() where id = $1", [row.id]);
     await tellDoctor(db);
     await flush(db);
   } else if (!(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e: Error) => console.error("A message was not sorted", e.message));
