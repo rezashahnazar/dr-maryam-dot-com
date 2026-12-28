@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { reach, whyNot, type Unreached } from "@/client/reach";
 import { at, type Lang } from "@/content/lang";
 import { officeIds, type OfficeId } from "@/content/practice";
 import { problem } from "@/content/messages";
@@ -12,6 +13,9 @@ import { normalMobile, readEmail, tidyName, validName, type OnOffer } from "@/li
 /** What can be asked for at each office. A day without times is asked for as a day, and the office phones. */
 export type Offered = Record<OfficeId, OnOffer>;
 export type Done = { code: string; office: OfficeId; day: string; clock?: string };
+
+/** What was typed stays with the page, so closing the sheet by mistake costs nothing. It goes once the request is saved. */
+let typed: { name?: string; mobile?: string; email?: string } = {};
 
 /** Both offices and their phones. Shown when online booking is not open. */
 export function CallOffices({ lang }: { lang: Lang }) {
@@ -84,23 +88,28 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", erro
     setBusy(true);
     setMessage("");
     try {
-      const res = await fetch("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-      const body = (await res.json().catch(() => ({}))) as { code?: string; why?: string; clock?: string };
-      if (res.ok && body.code) return onDone({ code: body.code, office, day: data.day, clock: body.clock });
-      fail(body.why ?? "server");
-      if (body.why === "taken" || body.why === "day" || body.why === "clock") {
-        const fresh = (await fetch(`/api/times?at=${Date.now()}`).then((r) => r.json()).catch(() => null)) as { offers: Offered | null } | null;
-        if (fresh?.offers) { setOffers(fresh.offers); setClock(""); }
+      // The same person, office and day is one request, so asking again after a lost answer is safe.
+      const body = await reach<{ code: string; clock?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }, { wait: 25_000, again: true });
+      typed = {};
+      return onDone({ code: body.code, office, day: data.day, clock: body.clock });
+    } catch (e) {
+      const why = whyNot(e), said = (e as Unreached).said;
+      fail(why === "offline" || why === "slow" ? why : said || "server");
+      if (["taken", "day", "clock"].includes(said)) {
+        const fresh = await reach<{ offers: Offered | null }>(`/api/times?at=${Date.now()}`, {}, { wait: 10_000 }).catch(() => null);
+        if (fresh?.offers) {
+          setOffers(fresh.offers); setClock("");
+          // The day itself may be gone too, or full since.
+          if (!fresh.offers[office].some((o) => o.day === day)) setDay(fresh.offers[office][0]?.day ?? "");
+        }
       }
-    } catch {
-      fail("server");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form ref={form} action="/api/visits" method="post" onSubmit={submit} noValidate={ready}>
+    <form ref={form} action="/api/visits" method="post" onSubmit={submit} onInput={(e) => { const t = e.target as HTMLInputElement; if (t.name === "name" || t.name === "mobile" || t.name === "email") typed[t.name] = t.value; }} noValidate={ready}>
       <input type="hidden" name="lang" value={lang} />
       <fieldset>
         <legend>{w.office}</legend>
@@ -141,11 +150,11 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", erro
         </fieldset>
       )}
       <label className="field" htmlFor={`${id}-name`}>{w.name}</label>
-      <input className="text" id={`${id}-name`} name="name" autoComplete="name" required minLength={3} maxLength={80} />
+      <input className="text" id={`${id}-name`} name="name" defaultValue={typed.name} autoComplete="name" required minLength={3} maxLength={80} />
       <label className="field" htmlFor={`${id}-mobile`}>{w.mobile}</label>
-      <input className="text ltr" id={`${id}-mobile`} name="mobile" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required maxLength={20} />
+      <input className="text ltr" id={`${id}-mobile`} name="mobile" defaultValue={typed.mobile} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required maxLength={30} />
       <label className="field" htmlFor={`${id}-email`}>{w.email}</label>
-      <input className="text ltr" id={`${id}-email`} name="email" type="email" inputMode="email" autoComplete="email" dir="ltr" maxLength={120} />
+      <input className="text ltr" id={`${id}-email`} name="email" defaultValue={typed.email} type="email" inputMode="email" autoComplete="email" dir="ltr" maxLength={120} />
       <label className="tick"><input type="checkbox" name="news" value="1" /><span>{w.news}</span></label>
       {ready && times && <label className="tick"><input type="checkbox" name="sooner" value="1" /><span>{w.sooner}</span></label>}
       {/* People never see this box. Programs that fill every box give themselves away. */}

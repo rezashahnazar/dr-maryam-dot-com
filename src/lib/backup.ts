@@ -1,5 +1,6 @@
 /** A full copy of the database as JSON. The browser encrypts it before it becomes a file. */
-import type { Q } from "./db";
+import { WHOLE } from "@/client/vault";
+import type { Db, Q } from "./db";
 
 /** Parents before children, so the copy can be put back in this order. */
 export const tables = ["staff", "audit", "links", "link_days", "patients", "visits", "visit_events", "notes", "consents", "photo_keys", "photos", "products", "batches", "treatments", "stock_moves", "rules", "returns", "prices", "charges", "payments", "members", "credits", "credit_uses", "card_batches", "cards", "obligations", "expenses", "closes", "messages", "passes", "checkins", "intakes", "loose_ends", "plans", "followups", "pieces", "hours", "closures", "gallery", "settings", "decisions", "campaigns", "campaign_people", "outbox", "guide", "hubs", "conflicts", "drafts", "offline_ops", "exams", "waitlist", "freed", "passkeys", "agent_clients", "agents", "agent_asks"] as const;
@@ -9,6 +10,35 @@ export async function exportAll(q: Q): Promise<Backup> {
   const out: Backup = { made: new Date().toISOString(), format: 1, tables: {} };
   for (const t of tables) out.tables[t] = (await q.query<{ r: unknown }>(`select to_jsonb(x) as r from clinic.${t} x`)).rows.map((x) => x.r);
   return out;
+}
+/**
+ * The same copy, piece by piece: however large the practice grows, no single answer grows with it. All of it is read as it
+ * stood at one moment, so nothing in it points to something that was added a second later.
+ */
+export async function* exportText(db: Db): AsyncGenerator<string> {
+  const c = await db.connect();
+  let open = true;
+  try {
+    await c.query("begin isolation level repeatable read read only");
+    yield `{"made":${JSON.stringify(new Date().toISOString())},"format":1,"tables":{`;
+    for (const [i, t] of tables.entries()) {
+      yield `${i ? "," : ""}"${t}":[`;
+      await c.query(`declare part no scroll cursor for select to_jsonb(x)::text as r from clinic.${t} x`);
+      // Pictures are large. Everything else is small.
+      for (let first = true; ; first = false) {
+        const { rows } = await c.query<{ r: string }>(`fetch ${t === "gallery" || t === "photos" ? 3 : 400} from part`);
+        if (!rows.length) break;
+        yield (first ? "" : ",") + rows.map((x) => x.r).join(",");
+      }
+      await c.query("close part");
+      yield "]";
+    }
+    await c.query("commit"); open = false;
+    yield WHOLE;
+  } finally {
+    if (open) await c.query("rollback").catch(() => {});
+    c.release();
+  }
 }
 /** Puts a copy into an empty database. A column added after the copy was made is not named, so it takes its own default. */
 export async function importAll(q: Q, b: Backup) {

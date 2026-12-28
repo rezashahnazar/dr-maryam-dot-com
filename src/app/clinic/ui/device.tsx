@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { device, keepPage, queue, type Kept } from "@/client/device";
-import { lock, newPair, seal } from "@/client/vault";
+import { lock, newPair, seal, WHOLE } from "@/client/vault";
+import { reach, reachText, Unreached, whyNot } from "@/client/reach";
+import { trouble } from "@/content/trouble";
 import { faDigits, latinDigits, when } from "@/lib/days";
 import type { Snapshot } from "@/lib/offline";
 
-const fetchCopy = async () => { const r = await fetch("/clinic/offline/data"); if (!r.ok) throw new Error("copy"); return (await r.json()) as Snapshot; };
+const fetchCopy = () => reach<Snapshot>("/clinic/offline/data", {}, { wait: 30_000 });
 
 /** Keeps this device's sealed copy fresh while there is internet, and says when entries are waiting. */
 export function Keeper() {
@@ -46,7 +48,9 @@ export function DeviceSetup() {
       await device.set(k);
       await navigator.storage?.persist?.().catch(() => false);
       setKept(k);
-    } catch { setError("روی این دستگاه روشن نشد. با نسخه‌ی تازه‌ی کروم یا سافاری امتحان کنید."); } finally { setBusy(false); }
+    } catch (x) {
+      setError((x as Error).name === "Unreached" ? trouble[whyNot(x)] : (x as Error).name === "QuotaExceededError" ? "روی این دستگاه جا نیست. چند عکس یا برنامه را پاک کنید و دوباره بزنید." : "روی این دستگاه روشن نشد. در پنجره‌ی خصوصی کار نمی‌کند؛ در پنجره‌ی معمولی و با نسخه‌ی تازه‌ی مرورگر امتحان کنید.");
+    } finally { setBusy(false); }
   };
   if (kept) return (
     <div className="stack">
@@ -75,15 +79,16 @@ export function BackupMake() {
     if (pass !== String(f.get("again"))) return setError("دو عبارت یکی نیستند.");
     setBusy(true); setError(""); setOk(false);
     try {
-      const r = await fetch("/clinic/backup", { method: "POST" });
-      if (!r.ok) throw new Error();
-      const file = new Blob([JSON.stringify(await lock(pass, await r.text()))], { type: "application/json" }), a = document.createElement("a");
+      const all = await reachText("/clinic/backup", { method: "POST" }, { wait: 280_000 });
+      // A copy that was cut on the way must never look like a whole one.
+      if (!all.endsWith(WHOLE)) throw new Unreached("slow");
+      const file = new Blob([JSON.stringify(await lock(pass, all))], { type: "application/json" }), a = document.createElement("a");
       a.href = URL.createObjectURL(file);
       a.download = `clinic-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
       setOk(true);
-    } catch { setError("نسخه آماده نشد. دوباره امتحان کنید."); } finally { setBusy(false); }
+    } catch (x) { const why = whyNot(x); setError(why === "refused" ? "نسخه آماده نشد. دوباره امتحان کنید." : why === "slow" ? "نسخه کامل نرسید. با اینترنت بهتر دوباره بگیرید." : trouble[why]); } finally { setBusy(false); }
   };
   return (
     <form onSubmit={make} className="stack">

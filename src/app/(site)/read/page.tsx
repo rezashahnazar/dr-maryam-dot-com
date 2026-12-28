@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
@@ -9,11 +8,12 @@ import { blocks, sitePieces } from "@/lib/pieces";
 import { faDate } from "@/lib/prices";
 import { today } from "@/lib/days";
 import { breadcrumbs, graph, person } from "@/lib/schema";
+import { nothingHere } from "@/lib/soon";
 
 export const metadata: Metadata = pageMeta({ title: "خواندنی‌ها", description: `نوشته‌های ${doctor.name} درباره‌ی پوست، مو و زیبایی.`, path: "/read" });
 export default async function Read() {
   const all = await sitePieces();
-  if (!all.length) notFound();
+  if (!all.length) nothingHere();
   return (
     <>
       <JsonLd data={graph(person(), breadcrumbs([[doctor.name, "/"], ["خواندنی‌ها", "/read"]]))} />

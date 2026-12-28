@@ -3,17 +3,20 @@ import { isLang, type Lang } from "@/content/lang";
 import { isOfficeId, type OfficeId } from "@/content/practice";
 import { DAYS_OFFERED, latinDigits, nextDays } from "./days";
 
-export const tidyName = (raw: string) => raw.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
+/** Marks that steer the direction of a line. They come along unseen when a name or a number is copied from a contact or a message. */
+const unseen = (s: string) => s.replace(/[\u200b\u200e\u200f\u061c\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "");
+/** One spelling for a name, whichever keyboard wrote it: Arabic letters, joined shapes, a stretched line, and stray joiners. */
+export const tidyName = (raw: string) => unseen(raw.normalize("NFKC")).replace(/[يىۍې]/g, "ی").replace(/[كڪ]/g, "ک").replace(/ـ/g, "").replace(/[\u200c\u200d]+/g, "\u200c").replace(/\s+/g, " ").replace(/\u200c(?= |$)|(^| )\u200c/g, "$1").replace(/ +/g, " ").trim();
 export const validName = (name: string) => name.length >= 3 && name.length <= 80 && /^[\p{L}\p{M}\u200c' .-]+$/u.test(name);
 
 /** Accepts 0912…, 912…, 98912…, +98912… in Persian or Latin digits, and keeps one form. */
 export function normalMobile(raw: string) {
-  const m = /^(?:\+98|0098|98|0)?(9\d{9})$/.exec(latinDigits(raw).replace(/[\s\-()\u200c\u200e\u200f]/g, ""));
+  const m = /^(?:(?:\+|00)?98)?0?(9\d{9})$/.exec(latinDigits(unseen(raw).normalize("NFKC")).replace(/[\s\-()./\u200c\u2010-\u2015]/g, ""));
   return m ? `0${m[1]}` : null;
 }
 
 /** One plain address, or null. */
-export const readEmail = (raw: string) => { const e = raw.trim().toLowerCase(); return e.length <= 120 && /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(e) ? e : null; };
+export const readEmail = (raw: string) => { const e = latinDigits(unseen(raw)).trim().replace(/\u200c/g, "").toLowerCase(); return e.length <= 120 && /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(e) ? e : null; };
 
 export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string; clock?: string | null; email?: string | null; news?: boolean; /** The language of the form. Left out when the clinic writes the visit down itself. */ lang?: Lang };
 export type Problem = "office" | "day" | "clock" | "name" | "mobile" | "email";

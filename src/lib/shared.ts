@@ -6,6 +6,7 @@
 import { exportAll, importAll, tables, type Backup } from "./backup";
 import { today } from "./days";
 import type { Client, Db } from "./db";
+import { note } from "./note";
 
 const PREFIX = "demo/";
 const FRESH = 1200;
@@ -37,7 +38,7 @@ export async function sharedDemo(seed: () => Promise<Db>): Promise<Db> {
       at = name;
     } catch (e) {
       await c.query("rollback").catch(() => {});
-      console.error("The demo could not catch up", e instanceof Error ? e.message : e);
+      note("The demo could not catch up", e);
     } finally { c.release(); }
   }
   /** Before a change, always: writing over a newer copy would undo what someone just did. */
@@ -48,9 +49,9 @@ export async function sharedDemo(seed: () => Promise<Db>): Promise<Db> {
       const name = await newest();
       if (name > at) await load(name);
       seen = Date.now();
-    } catch (e) { console.error("The demo has no shared memory", e instanceof Error ? e.message : e); seen = Date.now() + 60_000; }
+    } catch (e) { note("The demo has no shared memory", e); seen = Date.now() + 60_000; }
   })().finally(() => { checking = undefined; }));
-  const keep = () => save().catch((e: Error) => console.error("The demo was not saved", e.message));
+  const keep = () => save().catch((e) => note("The demo was not saved", e));
 
   await catchUp();
   if (!at) await keep();

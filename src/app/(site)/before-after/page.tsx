@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
@@ -9,12 +8,13 @@ import { treatments } from "@/content/treatments";
 import { pairNote, sitePairs } from "@/lib/gallery";
 import { pageMeta } from "@/lib/meta";
 import { breadcrumbs, graph, person } from "@/lib/schema";
+import { nothingHere } from "@/lib/soon";
 
 export const metadata: Metadata = pageMeta({ title: "قبل و بعد", description: `نمونه‌ی قبل و بعد از درمان در مطب ${doctor.name}، با رضایت کتبی بیمار.`, path: "/before-after" });
 
 export default async function BeforeAfter() {
   const pairs = await sitePairs();
-  if (!pairs.length) notFound();
+  if (!pairs.length) nothingHere();
   const groups = treatments.map((t) => ({ t, list: pairs.filter((p) => p.treatment === t.slug) })).filter((g) => g.list.length);
   return (
     <>

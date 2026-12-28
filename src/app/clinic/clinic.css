@@ -1069,3 +1069,6 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
   .next-up .text{grid-column:2/-1;justify-self:start;padding-inline:0}
   .q-by-code{grid-template-columns:1fr;justify-items:center}
 }
+
+/* sending the same recording again: a word beside the round button, not a second one */
+.mic button.again{width:auto;height:auto;min-height:32px;border-radius:0;background:none;color:var(--wine);white-space:nowrap}

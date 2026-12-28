@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { pieceNew, pieceSave } from "../actions";
-import { Act, Copy } from "./client";
+import { Act, Copy, THINKING } from "./client";
 import { AiMark } from "./mark";
 import { Mic } from "./mic";
 import { still } from "./ai-text";
+import { Was } from "./was";
 
 export function ReelIn({ on, voice, sample }: { on: boolean; voice: boolean; sample?: string }) {
   const [said, setSaid] = useState("");
   return (
-    <Act action={pieceNew} className="stack" stay>
+    <Act action={pieceNew} className="stack" stay wait={THINKING}>
       <div className={on ? "ai" : ""}><div className="say">{voice && <Mic sample={sample} onText={(t) => setSaid((x) => (x.trim() ? `${x.trim()}\n${t}` : t))} />}<textarea name="said" rows={7} required maxLength={9000} value={said} onChange={(e) => setSaid(e.target.value)} placeholder="حرف‌هایی که در ریل زدید" aria-label="متن ریل" /></div></div>
       <button className={on ? "btn ai" : "btn"} type="submit">{on ? <><AiMark quiet />نوشتن کپشن، اسلاید و صفحه</> : "ساختن نوشته"}</button>
 
@@ -18,13 +19,13 @@ export function ReelIn({ on, voice, sample }: { on: boolean; voice: boolean; sam
   );
 }
 
-type P = { id: string; said: string; title: string; caption: string; slides: string[]; body: string; doubts: { text: string; ok: boolean }[]; slug: string; treatment: string; published: boolean; drafted: boolean };
+type P = { id: string; was: string; said: string; title: string; caption: string; slides: string[]; body: string; doubts: { text: string; ok: boolean }[]; slug: string; treatment: string; published: boolean; drafted: boolean };
 export function PieceEdit({ piece: p, doctor, treatments, origin }: { piece: P; doctor: boolean; treatments: [string, string][]; origin: string }) {
   const [caption, setCaption] = useState(p.caption), [slides, setSlides] = useState(p.slides.length ? p.slides : [""]), [to, setTo] = useState(""), [mine, setMine] = useState<ReadonlySet<string>>(new Set());
   const ai = (k: string) => p.drafted && !mine.has(k), own = (k: string) => setMine((x) => (x.has(k) ? x : new Set(x).add(k)));
   return (
     <Act action={pieceSave} className="piece" stay>
-      <input type="hidden" name="id" value={p.id} /><input type="hidden" name="to" value={to} />
+      <input type="hidden" name="id" value={p.id} /><Was of={p.was} hold /><input type="hidden" name="to" value={to} />
       <div className="two">
         <section className="panel stack">
           <label className="f" {...still(ai("title"))}><span>عنوان<AiMark quiet={!ai("title")} /></span><input onChange={() => own("title")} name="title" defaultValue={p.title} maxLength={120} required /></label>

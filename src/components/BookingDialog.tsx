@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reach } from "@/client/reach";
 import { SheetFrame } from "@/client/sheet-frame";
 import { useSheet } from "@/client/sheet";
 import type { Lang } from "@/content/lang";
@@ -11,7 +12,7 @@ import { BookingForm, CallOffices, Received, type Done, type Offered } from "./B
 
 /** If the free times cannot be read, people can still ask for a day. */
 const plain = () => Object.fromEntries(officeIds.map((id) => [id, nextDays(id, DAYS_OFFERED).map((day) => ({ day, times: null }))])) as Offered;
-const read = () => fetch("/api/times").then((r) => r.json() as Promise<{ offers: Offered | null }>).then((x) => x.offers ?? plain(), plain);
+const read = () => reach<{ offers: Offered | null }>("/api/times", {}, { wait: 7_000 }).then((x) => x.offers ?? plain(), plain);
 const linkOf = (e: Event) => (e.target as Element).closest?.<HTMLAnchorElement>("a[data-book]") ?? null;
 
 /**

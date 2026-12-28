@@ -1,4 +1,6 @@
 /** Locks and unlocks things with a passphrase or PIN, using only what the browser (or Node) already has. */
+/** The last words of a backup that is all there. */
+export const WHOLE = '},"whole":true}';
 const text = new TextEncoder(), plain = new TextDecoder();
 const ROUNDS = 600_000;
 type Bytes = Uint8Array<ArrayBuffer>;

@@ -2,17 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { askEmail, askReset, codesOn, knownDevice, newPassword, passCode, sendAgain, sendCode, trusted } from "@/lib/codes";
 import { hasDb, pool } from "@/lib/db";
 import { normalMobile, readEmail, tidyName, validName } from "@/lib/input";
 import { demo } from "@/lib/mode";
 import { Refused } from "@/lib/refused";
-import { allow, firstAccount, join, knownBy, log, openSession, renew, secret, signOut, staffOf, visitorKey } from "@/lib/staff";
+import { allow, firstAccount, giveBack, join, knownBy, log, openSession, renew, secret, sha, signOut, staffOf, visitorKey } from "@/lib/staff";
 import { inviteLetter } from "@/lib/letters";
 import { sendNow } from "@/lib/mail";
+import { note } from "@/lib/note";
 import { ORIGIN } from "@/lib/origin";
+import { saidOf } from "@/lib/trouble";
 import type { State } from "./actions";
 import { deviceToken, endSession, endStep, holder, homeFrom, open, setDevice, setStep, stepHere, token } from "./session";
 
@@ -20,23 +22,28 @@ import { deviceToken, endSession, endStep, holder, homeFrom, open, setDevice, se
 const text = (f: FormData, k: string, max = 300) => { const v = f.get(k); return typeof v === "string" ? v.slice(0, max) : ""; };
 let turn = 0;
 const MANY = "تلاش‌های زیادی انجام شد. پانزده دقیقه بعد دوباره امتحان کنید.";
-const slow = async (what: string, max: number, minutes = 15) => { if (!(await allow(pool(), `${what}:${visitorKey(await headers())}`, max, minutes))) throw new Refused(MANY); };
+/** Counts a try from this address, and gives its key, to be handed back when the try was right. */
+const slow = async (what: string, max: number, minutes = 15) => { const key = `${what}:${visitorKey(await headers())}`; if (!(await allow(pool(), key, max, minutes))) throw new Refused(MANY); return key; };
 /** A refusal becomes a sentence next to the form. */
 async function tried(work: () => Promise<void | State>): Promise<State> {
   if (demo() || !hasDb()) redirect("/clinic");
   try { return (await work()) ?? {}; } catch (e) {
     if (e instanceof Refused) return { error: e.message, n: ++turn };
-    throw e;
+    unstable_rethrow(e);
+    note("Someone could not come in", e);
+    return { error: saidOf(e), n: ++turn };
   }
 }
 
 export async function login(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const db = pool(), raw = text(f, "who").trim(), name = readEmail(raw) ?? normalMobile(raw);
-    await slow("login", 10);
-    if (name && !(await knownDevice(db, name, await deviceToken())) && !(await allow(db, `login:${name}`, 10, 15))) throw new Refused(MANY);
+    // A browser that has shown a code for this name is counted by itself: strangers behind the same address cannot shut it out.
+    const own = await deviceToken(), known = Boolean(name && (await knownDevice(db, name, own))), keys = known ? [`login:own:${sha(own!)}`] : [`login:${name ?? "nobody"}`, await slow("login", 10)];
+    if (name && !(await allow(db, keys[0]!, 10, 15))) throw new Refused(MANY);
     const who = await knownBy(db, name, text(f, "password"));
     if (!who) throw new Refused("ایمیل یا رمز درست نیست.");
+    await giveBack(db, ...keys);
     if (codesOn() && who.verified && who.email && !(await trusted(db, who.id, await deviceToken()))) {
       await setStep("enter", await sendCode(db, who.id, "enter", who.email));
       redirect("/clinic/code");
@@ -68,8 +75,8 @@ export async function accept(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const name = tidyName(text(f, "name")), mobile = normalMobile(text(f, "mobile")), fresh = f.has("mobile");
     if (fresh && (!validName(name) || !mobile)) throw new Refused("نام و نام خانوادگی و شماره‌ی موبایل را درست وارد کنید.");
-    await slow("join", 20);
-    const session = await join(pool(), text(f, "token"), text(f, "password"), fresh ? { name, mobile: mobile! } : undefined), who = await staffOf(pool(), session);
+    const key = await slow("join", 20), session = await join(pool(), text(f, "token"), text(f, "password"), fresh ? { name, mobile: mobile! } : undefined), who = await staffOf(pool(), session);
+    await giveBack(pool(), key);
     await open(session);
     revalidatePath("/", "layout");
     // The address is already known, so its code is sent at once. If that fails, the next page asks for it by hand.
@@ -106,8 +113,8 @@ export async function enterCode(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const step = await stepHere();
     if (!step) redirect("/clinic/login");
-    await slow("code", 40);
-    const p = await passCode(pool(), step.token, text(f, "code"), (await holder())?.id);
+    const key = await slow("code", 40), p = await passCode(pool(), step.token, text(f, "code"), (await holder())?.id);
+    await giveBack(pool(), key);
     if (p.kind === "reset") redirect("/clinic/code");
     await setDevice(p.device);
     if (p.session) await open(p.session);
@@ -129,11 +136,11 @@ export async function forgot(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const db = pool(), email = readEmail(text(f, "email")), t = secret();
     if (!email) throw new Refused("نشانی ایمیل درست نیست.");
-    await slow("forgot", 8, 60);
+    await slow("forgot", 30, 60);
     if (!(await allow(db, `forgot:${email}`, 4, 60)) || !(await allow(db, `forgot-day:${email}`, 8, 1440))) throw new Refused("کد زیاد خواسته شد. بعداً دوباره امتحان کنید.");
     await setStep("reset", t);
     // Done after the answer, so the time it takes says nothing either.
-    after(() => askReset(db, email, t).catch((e: Error) => console.error("A code was not sent", e.message)));
+    after(() => askReset(db, email, t).catch((e) => note("A code was not sent", e)));
     redirect("/clinic/code");
   });
 }

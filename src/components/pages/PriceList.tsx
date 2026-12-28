@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
@@ -14,6 +13,7 @@ import { publicFacts, visitFee } from "@/lib/facts";
 import { currentPrices } from "@/lib/pricebook";
 import { dateIn, priced } from "@/lib/prices";
 import { breadcrumbs, graph, person } from "@/lib/schema";
+import { nothingHere } from "@/lib/soon";
 
 export async function pricesMeta(lang: Lang): Promise<Metadata> {
   const prices = await currentPrices();
@@ -29,7 +29,7 @@ export async function pricesMeta(lang: Lang): Promise<Metadata> {
 
 export async function PriceList({ lang }: { lang: Lang }) {
   const prices = await currentPrices();
-  if (!prices) notFound();
+  if (!prices) nothingHere();
   const facts = await publicFacts(), fee = visitFee(facts, lang), groups = pricesIn(lang, priced(prices)), w = words[lang], day = <time dateTime={prices.asOf}>{dateIn(lang, prices.asOf)}</time>;
 
   return (
