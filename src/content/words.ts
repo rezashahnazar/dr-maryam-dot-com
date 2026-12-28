@@ -8,7 +8,7 @@ const fa = {
   map: "مسیریابی", today: "امروز", closed: "تعطیل", none: "ندارد", service: "خدمت",
   bookAt: (office: string) => `رزرو در ${office}`,
   more: (name: string) => `بیشتر درباره‌ی ${name}`,
-  kinds: "دسته‌ی درمان", weekly: "برنامه‌ی هفتگی مطب‌ها",
+  path: "مسیر", about: "بیشتر درباره‌ی این درمان‌ها:", kinds: "دسته‌ی درمان", weekly: "برنامه‌ی هفتگی مطب‌ها",
   ask: {
     title: "دنبال چه هستید؟", open: "بپرسید", send: "بپرسید", label: "سؤال یا نام درمان",
     note: "هر وقت لازم باشد، هوش مصنوعی کمک می‌کند منظورتان روشن شود. نام و شماره ننویسید.",
@@ -45,7 +45,7 @@ const en: typeof fa = {
   map: "Directions", today: "Today", closed: "Closed", none: "Not offered", service: "Service",
   bookAt: (office) => `Book in ${office}`,
   more: (name) => `More about ${name}`,
-  kinds: "Type of treatment", weekly: "Weekly schedule of the offices",
+  path: "Path", about: "More about these treatments:", kinds: "Type of treatment", weekly: "Weekly schedule of the offices",
   ask: {
     title: "What are you looking for?", open: "Ask", send: "Ask", label: "A question or the name of a treatment",
     note: "When needed, AI helps to understand what you mean. Please leave out names and phone numbers.",

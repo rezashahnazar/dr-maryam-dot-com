@@ -1,47 +1,45 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
 import { at, type Lang } from "@/content/lang";
 import { doctor, isOfficeId, type OfficeId } from "@/content/practice";
-import { doctorIn, officeIn, small } from "@/content/said";
+import { doctorIn, officeHeading, officeIn, small } from "@/content/said";
 import { words } from "@/content/words";
-import { pageMeta } from "@/lib/meta";
+import { fitting, pageMeta } from "@/lib/meta";
 import { publicFacts } from "@/lib/facts";
 import { hoursText } from "@/lib/schedule";
-import { breadcrumbs, clinic, graph, person } from "@/lib/schema";
-import { publicHours } from "@/lib/site";
+import { currentPrices } from "@/lib/pricebook";
+import { changedOn } from "@/lib/pages";
+import { base, breadcrumbs, clinic, graph, webPage } from "@/lib/schema";
+import { bookingOpen, publicHours } from "@/lib/site";
 import { Groups } from "./Treatments";
 
-const heading: Record<Lang, Record<OfficeId, string>> = {
-  fa: { karaj: "متخصص پوست و مو در کرج", tehran: "متخصص پوست و مو در شهرک غرب تهران" },
-  en: { karaj: "Dermatologist in Karaj", tehran: "Dermatologist in Shahrak-e Gharb, Tehran" },
-};
-
+/** Karaj has no quarter people name when they search, so its title names the crossroads. */
+const about = (lang: Lang, office: OfficeId, o: ReturnType<typeof officeIn>) => (lang === "fa"
+  ? { title: office === "karaj" ? `${officeHeading.fa.karaj}، چهارراه طالقانی` : officeHeading.fa[office], description: fitting(`مطب ${doctor.name}، متخصص پوست و مو در ${o.name}: ${o.address}. ${o.daysText}.`, `تلفن نوبت ${o.phone}.`) }
+  : { title: office === "karaj" ? `${doctor.boardEn} in Karaj` : officeHeading.en[office], description: fitting(`${doctor.latin}, dermatologist in ${o.name}: ${o.address}. ${o.daysText}.`, `Phone ${o.phone}.`) });
 export async function officeMeta(lang: Lang, office: string): Promise<Metadata> {
   if (!isOfficeId(office)) return {};
-  const o = officeIn(lang, office, (await publicFacts()).unit[office]);
-  return pageMeta({
-    lang, title: lang === "fa" ? heading.fa[office] : heading.en[office].replace("Dermatologist", doctor.boardEn), path: `/offices/${office}`,
-    description: lang === "fa"
-      ? `مطب ${doctor.name}، ${doctor.board}، در ${o.name}: ${o.address}. ${o.daysText}. تلفن نوبت ${o.phone}.`
-      : `The ${o.name} office of ${doctor.latin}, ${small(doctor.boardEn)}: ${o.address}. ${o.daysText}. Phone for appointments: ${o.phone}.`,
-  });
+  return pageMeta({ lang, path: `/offices/${office}`, ...about(lang, office, officeIn(lang, office, (await publicFacts()).unit[office])) });
 }
 
 export async function Office({ lang, office }: { lang: Lang; office: string }) {
   if (!isOfficeId(office)) notFound();
   const facts = await publicFacts(), o = officeIn(lang, office, facts.unit[office]), w = words[lang], who = doctorIn(lang), path = `/offices/${office}`, fa = lang === "fa";
   const hours = await publicHours(), open = hoursText(office, hours, lang), other = officeIn(lang, office === "karaj" ? "tehran" : "karaj");
+  const trail = trailTo(lang, [o.label, path]), says = about(lang, office, o), changed = await changedOn(path);
   const elsewhere = <a href={at(lang, `/offices/${other.id}`)}>{other.label}</a>;
 
   return (
     <>
-      <JsonLd data={graph(clinic(office, hours, lang, facts), person(lang, facts), breadcrumbs([[who.name, "/"], [o.label, path]], lang))} />
+      <JsonLd data={graph(webPage({ lang, path, name: says.title, description: says.description, changed, about: clinic(office)["@id"] }), ...base(lang, facts, hours, { booking: await bookingOpen(), all: true }), breadcrumbs(trail, lang))} />
       <Header lang={lang} path={path} />
       <main className="page">
-        <h1>{heading[lang][office]}</h1>
+        <Crumbs lang={lang} trail={trail} />
+        <h1>{officeHeading[lang][office]}</h1>
         <p className="lead">{fa ? `مطب ${who.name}، ${who.title}، ${who.training}.` : `The office of ${who.name}, ${small(who.board)} and ${small(who.training)}.`}</p>
         <dl className="facts">
           <div><dt>{fa ? "نشانی" : "Address"}</dt><dd><address>{o.address}{!fa && `, ${o.name}`}</address></dd></div>
@@ -54,6 +52,7 @@ export async function Office({ lang, office }: { lang: Lang; office: string }) {
         <div className="acts">
           <a className="btn" href={at(lang, `/book?office=${office}`)} data-book={office}>{w.bookAt(o.name)}</a>
           <a className="link" href={o.map} target="_blank" rel="noopener">{w.map}</a>
+          {(await currentPrices()) && <a className="link" href={at(lang, "/prices")}>{w.prices}</a>}
         </div>
         <Groups lang={lang} />
         <p className="other">{fa ? <>روزهای {other.daysText} در {elsewhere} هستیم.</> : <>On {other.daysText.replace(/, (\w+)$/, " and $1")} we are at the {elsewhere}.</>}</p>

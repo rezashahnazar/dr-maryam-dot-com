@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { siteChanged } from "@/lib/changed";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -265,7 +266,7 @@ export const pieceNew = act(async (s, f) => {
 export const pieceSave = act(async (s, f) => {
   const id = text(f, "id"), to = text(f, "to");
   await savePiece(pool(), s, id, { title: text(f, "title"), caption: text(f, "caption", 2200), slides: f.getAll("slide").filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 200)), body: text(f, "body", 9000), ok: f.getAll("ok").map(Number), slug: text(f, "slug"), treatment: text(f, "treatment") });
-  if (to) { await publishPiece(pool(), s, id, to === "on"); revalidatePath("/", "layout"); }
+  if (to) { await publishPiece(pool(), s, id, to === "on"); siteChanged(); }
   return said(to === "on" ? "در سایت منتشر شد." : to === "off" ? "از سایت برداشته شد." : "ذخیره شد.");
 });
 
@@ -320,7 +321,7 @@ export const pricesSave = act(async (s, f) => {
   }
   if (!Object.keys(next).length) throw new Refused("فهرست خالی است.");
   const changed = await savePrices(pool(), s, next);
-  if (!demo()) revalidatePath("/", "layout");
+  refreshSite();
   return said(changed ? "قیمت‌ها ذخیره شد و در سایت هم عوض می‌شود." : "قیمت‌ها با تاریخ امروز تأیید شد.");
 });
 export const visitMinutes = act(async (s, f) => {
@@ -331,7 +332,7 @@ export const visitMinutes = act(async (s, f) => {
 });
 
 /* hours, holidays, email */
-const refreshSite = () => { if (!demo()) revalidatePath("/", "layout"); };
+const refreshSite = () => { if (!demo()) siteChanged(); };
 export const hoursSave = act(async (s, f) => {
   const next = officeIds.flatMap((office) => offices[office].days.map((weekday) => ({ office, weekday, opens: clockOf(f, `${office}.${weekday}.opens`), closes: clockOf(f, `${office}.${weekday}.closes`) })));
   await saveHours(pool(), s, next, { minutes: count(text(f, "minutes")) ?? 0, hoursBefore: Number(latinDigits(text(f, "hoursBefore")) || "0") });
@@ -358,7 +359,7 @@ export const alertsSave = act(async (s, f) => {
   }
   return said("ذخیره شد.");
 });
-export const pairDrop = act(async (s, f) => { await withdraw(pool(), s, text(f, "id")); revalidatePath("/", "layout"); return said("از سایت برداشته و پاک شد."); });
+export const pairDrop = act(async (s, f) => { await withdraw(pool(), s, text(f, "id")); siteChanged(); return said("از سایت برداشته و پاک شد."); });
 export const guideStage = act(async (s, f) => { await setStage(pool(), s, text(f, "stage"), f.getAll("channels").filter((x): x is string => typeof x === "string" && isDirect(x))); refreshSite(); return said("ذخیره شد."); });
 export const guideAsk = act(async (s, f) => {
   if (!(await allow(pool(), `guide:${s.id}`, 60, 60))) throw new Refused("کمی بعد دوباره امتحان کنید.");

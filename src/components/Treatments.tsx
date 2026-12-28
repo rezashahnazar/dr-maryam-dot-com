@@ -95,7 +95,7 @@ export function Treatments({ lang }: { lang: Lang }) {
           {groups.map((g, i) => (
             <ul key={g.id} className="rows" role="tabpanel" id={`panel-${g.id}`} aria-labelledby={`tab-${g.id}`} hidden={i !== tab}>
               {g.items.map((t, n) => (
-                <li key={t.slug} className={t.scene === scene ? "on" : ""} style={{ ["--o" as string]: n * 2 }} onClick={() => pick(t.scene)}>
+                <li key={t.slug} role="none" className={t.scene === scene ? "on" : ""} style={{ ["--o" as string]: n * 2 }} onClick={() => pick(t.scene)}>
                   <h3><button type="button" aria-current={t.scene === scene ? "true" : undefined}>{t.name}</button></h3>
                   <p>{t.line}</p>
                   <a className="more" href={at(lang, `/treatments/${t.slug}`)} onClick={(e) => e.stopPropagation()}>

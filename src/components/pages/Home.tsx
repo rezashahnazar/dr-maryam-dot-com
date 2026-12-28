@@ -19,12 +19,12 @@ import { currentPrices } from "@/lib/pricebook";
 import { dateIn } from "@/lib/prices";
 import { publicFacts, visitFee } from "@/lib/facts";
 import { hoursText } from "@/lib/schedule";
-import { clinic, faqPage, graph, person, website } from "@/lib/schema";
+import { base, faqPage, graph } from "@/lib/schema";
 import { bookingOpen, publicHours } from "@/lib/site";
 
 const text = {
   fa: {
-    about: (open: boolean) => `مطب ${doctor.name}، ${doctor.specialty}، ${doctor.board}، در کرج و شهرک غرب تهران. تزریقات، لیزر و جراحی‌های کوچک، درمان پوست و مو. ${open ? "رزرو نوبت آنلاین و تلفنی." : "رزرو نوبت تلفنی."}`,
+    about: (open: boolean) => `مطب ${doctor.name}، متخصص پوست و مو با بورد تخصصی، در کرج و شهرک غرب تهران. بوتاکس، فیلر، لیزر، جراحی‌های کوچک و درمان پوست و مو. ${open ? "نوبت آنلاین و تلفنی." : "نوبت تلفنی."}`,
     skip: "رفتن به محتوا",
     first: "اول معاینه، بعد تصمیم.", firstText: "پیش از هر تزریق، پوست شما را معاینه می‌کنیم و درباره‌ی چیزی که می‌خواهید حرف می‌زنیم. درمان بعد از آن انتخاب می‌شود.",
     prices: "قیمت خدمات در کرج و تهران، به تاریخ", see: "دیدن قیمت‌ها",
@@ -32,7 +32,7 @@ const text = {
     before: "پیش از اولین مراجعه",
   },
   en: {
-    about: (open: boolean) => `${doctor.boardEn} in Karaj and in Shahrak-e Gharb, Tehran. Injectables, laser and minor surgery, skin and hair treatment. Book ${open ? "online or by phone" : "by phone"}.`,
+    about: (open: boolean) => `${doctor.boardEn} in Karaj and in Shahrak-e Gharb, Tehran. Botox, fillers, laser, minor surgery, skin and hair treatment. Book ${open ? "online or by phone" : "by phone"}.`,
     skip: "Skip to the content",
     first: "Examination first, then a decision.", firstText: "Before any injection, we examine your skin and talk about what you want. The treatment is chosen after that.",
     prices: "Prices of our services in Karaj and Tehran, as of", see: "See the prices",
@@ -45,13 +45,13 @@ export const homeMeta = async (lang: Lang): Promise<Metadata> => pageMeta({ lang
 
 export async function Home({ lang }: { lang: Lang }) {
   const t = text[lang], w = words[lang], fa = lang === "fa", hours = await publicHours(), facts = await publicFacts();
-  const questions = faq(await bookingOpen(), { karaj: hoursText("karaj", hours, lang), tehran: hoursText("tehran", hours, lang) }, lang, { unit: facts.unit, fee: visitFee(facts, lang) });
+  const open = await bookingOpen(), questions = faq(open, { karaj: hoursText("karaj", hours, lang), tehran: hoursText("tehran", hours, lang) }, lang, { unit: facts.unit, fee: visitFee(facts, lang) });
   // The pictures' captions are Persian, so they stay on the Persian page.
   const prices = await currentPrices(), pairs = fa ? await sitePairs() : [];
 
   return (
     <>
-      <JsonLd data={graph(website(lang), person(lang, facts), ...officeIds.map((id) => clinic(id, hours, lang, facts)), faqPage(questions, lang))} />
+      <JsonLd data={graph(...base(lang, facts, hours, { booking: open, all: true }), faqPage(questions, lang))} />
       <a className="skip" href="#treatments">{t.skip}</a>
       <Header lang={lang} path="/" />
       <main id="top">

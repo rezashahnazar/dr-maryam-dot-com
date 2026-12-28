@@ -55,6 +55,8 @@ export async function GET() {
     "## Common questions",
     ...faq(await bookingOpen(), { karaj: hoursText("karaj", hours, "en"), tehran: hoursText("tehran", hours, "en") }, "en", { unit: facts.unit, fee: visitFee(facts, "en") }).map((x) => `- ${x.q} ${x.a}`),
     "",
+    `Every page in full, in both languages: ${ORIGIN}/llms-full.txt`,
+    "",
     "Pages describe treatments in general terms. They are not medical advice; an examination decides the treatment.",
     "",
     `Instagram: ${doctor.instagram}`,

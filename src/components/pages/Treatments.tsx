@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
+import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
 import { at, type Lang } from "@/content/lang";
 import { doctor } from "@/content/practice";
-import { doctorIn, listOf, small } from "@/content/said";
+import { listOf } from "@/content/said";
+import { textChanged } from "@/content/treatments";
 import { words } from "@/content/words";
+import { publicFacts } from "@/lib/facts";
 import { pageMeta } from "@/lib/meta";
-import { breadcrumbs, graph } from "@/lib/schema";
+import { base, breadcrumbs, graph, pageList, webPage } from "@/lib/schema";
+import { publicHours } from "@/lib/site";
 
 const text = {
   fa: {
-    title: "درمان‌های پوست، مو و زیبایی", about: `بوتاکس، فیلر، لیزر CO2، سابسیژن، برداشتن خال، درمان آکنه، لک و ریزش مو در مطب ${doctor.name}، ${doctor.board}، کرج و تهران.`,
+    title: "درمان‌های پوست، مو و زیبایی در کرج و تهران", about: `تزریق بوتاکس و فیلر، لیزر CO2، سابسیژن، برداشتن خال، و درمان آکنه، لک و ریزش مو در مطب ${doctor.name}، متخصص پوست و مو، در کرج و شهرک غرب تهران.`,
     lead: "برای هر درمان، اول معاینه می‌کنیم. بعد درباره‌ی روشی که برای شما مناسب است تصمیم می‌گیریم.",
   },
   en: {
-    title: "Skin, hair and aesthetic treatments in Tehran and Karaj", about: `Botox, fillers, CO2 laser, subcision, mole removal, and treatment of acne, dark spots and hair loss at the offices of ${doctor.latin}, ${small(doctor.boardEn)}, in Karaj and Tehran.`,
+    title: "Skin and hair treatments in Tehran and Karaj", about: `Botox, fillers, CO2 laser, mole removal, and treatment of acne, dark spots and hair loss by ${doctor.latin}, dermatologist in Karaj and Tehran.`,
     lead: "For every treatment, we examine you first. Then we decide on the method that suits you.",
   },
 };
@@ -40,13 +44,14 @@ export function Groups({ lang }: { lang: Lang }) {
   ));
 }
 
-export function AllTreatments({ lang }: { lang: Lang }) {
-  const w = words[lang];
+export async function AllTreatments({ lang }: { lang: Lang }) {
+  const facts = await publicFacts(), hours = await publicHours(), w = words[lang], trail = trailTo(lang, [w.treatments, "/treatments"]), list = pageList(lang, listOf(lang).flatMap((g) => g.items.map((t) => [t.name, `/treatments/${t.slug}`] as const)));
   return (
     <>
-      <JsonLd data={graph(breadcrumbs([[doctorIn(lang).name, "/"], [w.treatments, "/treatments"]], lang))} />
+      <JsonLd data={graph({ ...webPage({ lang, path: "/treatments", name: text[lang].title, description: text[lang].about, changed: textChanged, type: "CollectionPage" }), mainEntity: list }, ...base(lang, facts, hours), breadcrumbs(trail, lang))} />
       <Header lang={lang} path="/treatments" />
       <main className="page">
+        <Crumbs lang={lang} trail={trail} />
         <h1>{w.treatments}</h1>
         <p className="lead">{text[lang].lead}</p>
         <Groups lang={lang} />

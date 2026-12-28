@@ -195,7 +195,8 @@ describe("what an English page holds", () => {
     const { default: config } = await import("../next.config"), { default: robots } = await import("@/app/robots");
     const own = (await config.headers!()).filter((h) => h.headers.some((x) => x.key === "X-Robots-Tag" && x.value.includes("nofollow"))).map((h) => h.source);
     expect(own).toContain("/en/:private(visit|sooner)/:path*");
-    expect((robots().rules as { disallow: string[] }).disallow).toEqual(expect.arrayContaining(["/visit/", "/en/visit/", "/sooner/", "/en/sooner/"]));
+    // robots.txt must not keep crawlers from these: whoever may not open an address never reads that it says "noindex".
+    expect(JSON.stringify(robots().rules)).not.toMatch(/visit|sooner/);
   });
 });
 
