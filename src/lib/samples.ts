@@ -87,3 +87,11 @@ export function sample(kind: string, user: string, system: string): string | nul
   }
   return null;
 }
+
+/** The demo's stand-in for a model that only chooses. It goes by a few plain words, as the demo says. */
+export function sampleDecision(kind: string, state: string, questions: Record<string, { type: string; criteria?: Record<string, string> }>): Record<string, { choice?: string; sure: number; by?: Record<string, number> }> | null {
+  if (kind === "grounded") return { same: { sure: 1 } };
+  if (kind === "signs") { const bad = /می ?سوزه و|داره پخش|دنیا برام/.test(state); return { sign: { choice: bad ? "call" : "none", sure: 0.9, by: bad ? { call: 0.9, none: 0.1 } : { none: 0.95, call: 0.05 } } }; }
+  void questions;
+  return null;
+}

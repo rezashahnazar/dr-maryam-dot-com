@@ -13,13 +13,14 @@ import { faDigits, today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import { publicFacts, visitFee } from "./facts";
 import { clinicalOn } from "./mode";
-import { aiOn, complete, mayTellPatient, modelName, objectIn, onlyNumbersFrom } from "./model";
+import { aiOn, complete, mayTellPatient, modelName, nearest, objectIn, onlyNumbersFrom } from "./model";
 import { lastPass } from "./exam-gate";
 import { sitePieces } from "./pieces";
 import { currentPrices } from "./pricebook";
 import { faDate, priced } from "./prices";
 import { Refused } from "./refused";
 import { hoursText } from "./schedule";
+import { grounded, TELL, worry, worryText } from "./second";
 import { publicHours } from "./site";
 import { log, type Staff } from "./staff";
 import { alarmIn, alarmText } from "./warning";
@@ -77,6 +78,12 @@ export function check(raw: string | null, pages: readonly Page[]): { page: Page;
   return onlyNumbersFrom(text, `${page.title} ${page.text} ${officeIds.map((o) => offices[o].phone).join(" ")}`) ? { page, text } : null;
 }
 
+/** The offices and the person's own pages are always there. Of the rest, the ones nearest to the question, so the answer comes sooner. */
+export async function nearPages(question: string, own: readonly Page[], all: readonly Page[], top = 10): Promise<Page[]> {
+  const always = all.filter((p) => p.id.startsWith("office-")), rest = all.filter((p) => !p.id.startsWith("office-"));
+  const at = await nearest("near", question, rest.map((p) => `${p.title}: ${p.text.slice(0, 1200)}`), top).catch(() => null);
+  return [...own, ...always, ...(at ? at.map((i) => rest[i]!) : rest)];
+}
 /** Said only when some of the pages were written for the person who is asking. */
 const OWN = `Pages whose id starts with "mine-" were written by the doctor or the clinic for this very person. You may answer from them what they plainly say, in their own words, even though it is about this person. Anything about their body or treatment that those pages do not say is {"kind":"person"}.`;
 export const askPages = (question: string, pages: readonly Page[]) => complete("guide", `${RULES}${pages.some((p) => p.id.startsWith("mine-")) ? `\n${OWN}` : ""}\n\n<pages>\n${pages.map((p) => `[${p.id}] ${p.title}: ${p.text}`).join("\n")}\n</pages>`, `<question>\n${question}\n</question>`, { max: 400, wait: 20_000 });
@@ -90,9 +97,12 @@ export async function askGuide(db: Db, stage: "staff" | "patients", raw: string,
   let out: Answer, page: string | null = null;
   if (alarm) out = { kind: "warning", text: alarmText(alarm) };
   else {
-    const clean = anonymous(question), pages = [...own, ...(await approvedPages())], good = check(await askPages(clean, pages), pages);
-    out = good ? { kind: "answer", text: faDigits(good.text).replace(/(?<=[۰-۹]),(?=[۰-۹])/g, "٬"), page: { title: good.page.title, href: good.page.href } } : { kind: "person", text: personText };
-    page = good?.page.id ?? null;
+    const clean = anonymous(question), pages = await nearPages(clean, own, await approvedPages());
+    // Both read at the same time, so nobody waits longer for the second one.
+    const [second, raw] = await Promise.all([worry(clean), askPages(clean, pages)]), said = check(raw, pages);
+    const good = said && (await grounded(said.text, `${said.page.title}. ${said.page.text}`)) ? said : null;
+    out = second && second.sure >= TELL ? { kind: "warning", text: worryText(second) } : good ? { kind: "answer", text: faDigits(good.text).replace(/(?<=[۰-۹]),(?=[۰-۹])/g, "٬"), page: { title: good.page.title, href: good.page.href } } : { kind: "person", text: personText };
+    page = out.kind === "answer" ? good!.page.id : null;
   }
   // What a patient typed can say something about their health. It is kept only where health records may be kept.
   const kept = stage === "staff" || clinicalOn() ? anonymous(question) : "";
