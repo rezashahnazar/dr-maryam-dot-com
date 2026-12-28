@@ -93,16 +93,23 @@ export function Liquid(img, opts) {
     const l = api.spec?.lens;
     return l ? [box.ox + (l[0] / box.iw) * box.dw, box.oy + (l[1] / box.ih) * box.dh, (l[2] / box.iw) * box.dw] : null;
   }
+  /* The drop and its shadow stay whole: it may come up to an edge of the photograph, or to what lies over its foot, and never past it. */
+  const keep = (v, low, high) => (high < low ? (low + high) / 2 : Math.min(high, Math.max(low, v)));
+  const insideX = (x, r) => keep(x, r * 1.2, box.w - r * 1.55), insideY = (y, r) => keep(y, r * 1.2, box.foot - r * 1.68);
   function float(dt) {
     const home = box && rest();
     if (!home) return;
-    if (!lens.placed) { lens.x = home[0]; lens.y = home[1]; lens.placed = true; }
-    const tx = lens.held ? lens.tx : home[0] + Math.sin(time * 0.42) * home[2] * 0.14;
-    const ty = lens.held ? lens.ty : home[1] + Math.cos(time * 0.31) * home[2] * 0.11;
+    const R = home[2];
+    if (!lens.placed) { lens.x = insideX(home[0], R); lens.y = insideY(home[1], R); lens.placed = true; }
+    const tx = insideX(lens.held ? lens.tx : home[0] + Math.sin(time * 0.42) * R * 0.14, R);
+    const ty = insideY(lens.held ? lens.ty : home[1] + Math.cos(time * 0.31) * R * 0.11, R);
     const k = lens.held ? 110 : 26, c = lens.held ? 17 : 8.5;
     lens.vx += ((tx - lens.x) * k - lens.vx * c) * dt;
     lens.vy += ((ty - lens.y) * k - lens.vy * c) * dt;
-    lens.x += lens.vx * dt; lens.y += lens.vy * dt;
+    const x = lens.x + lens.vx * dt, y = lens.y + lens.vy * dt;
+    lens.x = insideX(x, R); lens.y = insideY(y, R);
+    if (lens.x !== x) lens.vx = 0;
+    if (lens.y !== y) lens.vy = 0;
     lens.a += ((time > 0.9 ? 1 : 0) - lens.a) * Math.min(1, dt * 4);
   }
 
@@ -130,7 +137,7 @@ export function Liquid(img, opts) {
     const st = getComputedStyle(img), iw = img.naturalWidth, ih = img.naturalHeight;
     const s = st.objectFit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih);
     const [px, py] = st.objectPosition.split(' ').map(v => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5));
-    box = { w, h, dw: iw * s, dh: ih * s, ox: (w - iw * s) * px, oy: (h - ih * s) * py, iw, ih };
+    box = { w, h, dw: iw * s, dh: ih * s, ox: (w - iw * s) * px, oy: (h - ih * s) * py, iw, ih, foot: h - Math.max(0, opts.over?.(img) ?? 0) };
     lens.placed = false;
     paint();
     cv.classList.add('on');

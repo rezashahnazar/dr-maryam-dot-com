@@ -6,7 +6,7 @@ const PT = 72 / 25.4, f = (n: number) => String(Math.round(n * 1000) / 1000);
 /** Ink for each color of the cards, mixed by hand so the burgundy does not print as red. */
 const INK: Record<string, string> = {
   "#651d32": "0.34 0.93 0.55 0.48", "#f3e3d8": "0.03 0.10 0.13 0", "#3c0f1d": "0.45 0.92 0.60 0.70", "#dfbe9b": "0.11 0.25 0.41 0.01",
-  "#f4efe9": "0.03 0.04 0.07 0", "#1c1618": "0.65 0.65 0.60 0.80", "#d8b48e": "0.14 0.29 0.47 0.01", "#ecd9c6": "0.06 0.13 0.21 0", "#000000": "0 0 0 1",
+  "#f3efea": "0.03 0.04 0.07 0", "#1c1618": "0.65 0.65 0.60 0.80", "#d8b48e": "0.14 0.29 0.47 0.01", "#ecd9c6": "0.06 0.13 0.21 0", "#000000": "0 0 0 1",
 };
 const ink = (fill: string) => INK[fill] ?? "0 0 0 1";
 /**

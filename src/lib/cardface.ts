@@ -12,7 +12,7 @@ export type Shape = { d: string; m: readonly [number, number, number, number, nu
 /** `tile` is the light ground a phone needs behind the code on a dark card. */
 const tones: Record<DesignId, { base: string; ink: string; tile: string; code: string }> = {
   wine: { base: "#651d32", ink: "#dfbe9b", tile: "#f3e3d8", code: "#3c0f1d" },
-  paper: { base: "#f4efe9", ink: "#651d32", tile: "", code: "#651d32" },
+  paper: { base: "#f3efea", ink: "#651d32", tile: "", code: "#651d32" },
   night: { base: "#1c1618", ink: "#d8b48e", tile: "#ecd9c6", code: "#1c1618" },
 };
 const known = (d: string): DesignId => designs.find((x) => x.id === d)?.id ?? "wine";

@@ -9,14 +9,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
  */
 const IN = "cubic-bezier(.32,.72,0,1)", OUT = "cubic-bezier(.4,0,.8,.4)";
 const phone = () => matchMedia("(max-width:900px)").matches, calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const away = () => (phone() ? "translate3d(0,100%,0)" : "translate3d(calc(-100% - 12px),0,0)");
+/** From below on a phone, else from the side where a line of text ends. In pixels, so it holds when what is in it grows on the way. */
+const away = (b: HTMLElement) => (phone() ? `translate3d(0,${b.offsetHeight}px,0)` : document.documentElement.dir === "ltr" ? "translate3d(calc(100% + 12px),0,0)" : "translate3d(calc(-100% - 12px),0,0)");
 
 const free = () => { if (!document.querySelector(".sheet[open]")) document.documentElement.classList.remove("held"); };
 
 export function useSheet() {
   const el = useRef<HTMLDialogElement>(null), [open, setOpen] = useState(false), leaving = useRef(false), hold = useRef<{ y: number; at: number; dy: number; v: number } | null>(null);
   const box = () => el.current?.firstElementChild as HTMLElement | null;
-  const veil = (from: number, to: number, ms: number) => el.current?.animate([{ backgroundColor: `rgb(24 18 20 / ${from})` }, { backgroundColor: `rgb(24 18 20 / ${to})` }], { duration: ms, easing: "linear", fill: "forwards" });
+  const veil = (from: number, to: number, ms: number) => el.current?.animate([{ backgroundColor: `rgb(33 22 26 / ${from})` }, { backgroundColor: `rgb(33 22 26 / ${to})` }], { duration: ms, easing: "linear", fill: "forwards" });
 
   // Also when the screen changes with the sheet still open.
   useEffect(() => free, []);
@@ -28,10 +29,27 @@ export function useSheet() {
     // The page behind stands still, but only where that takes no scrollbar away and moves nothing sideways.
     if (innerWidth === document.documentElement.clientWidth) document.documentElement.classList.add("held");
     b.focus({ preventScroll: true });
-    const still = calm(), ms = still ? 1 : phone() ? 340 : 260, a = still ? b.animate([{ opacity: 0 }, { opacity: 1 }], 120) : b.animate([{ transform: away() }, { transform: "none" }], { duration: ms, easing: IN });
+    const still = calm(), ms = still ? 1 : phone() ? 340 : 260, a = still ? b.animate([{ opacity: 0 }, { opacity: 1 }], 120) : b.animate([{ transform: away(b) }, { transform: "none" }], { duration: ms, easing: IN });
     veil(0, 0.44, Math.min(ms, 220));
     // On a phone the keyboard waits until someone touches a field.
     a.finished.then(() => { if (!leaving.current && !phone()) b.querySelector<HTMLElement>(".body :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea)")?.focus({ preventScroll: true }); }, () => {});
+  }, [open]);
+
+  // What is in it may arrive or change later. On a phone the sheet then grows or settles to its new height, and never jumps there.
+  useEffect(() => {
+    if (!open) return;
+    const b = box()!;
+    let was = b.offsetHeight;
+    const o = new ResizeObserver(() => {
+      const by = b.offsetHeight - was;
+      was = b.offsetHeight;
+      if (Math.abs(by) < 2 || !phone() || calm() || leaving.current || hold.current) return;
+      const from = new DOMMatrixReadOnly(getComputedStyle(b).transform).m42;
+      for (const a of b.getAnimations()) a.cancel();
+      b.animate([{ transform: `translate3d(0,${from + by}px,0)` }, { transform: "none" }], { duration: 300, easing: IN });
+    });
+    o.observe(b);
+    return () => o.disconnect();
   }, [open]);
 
   const close = useCallback(() => {
@@ -41,7 +59,7 @@ export function useSheet() {
     const now = getComputedStyle(b).transform, still = calm(), left = phone() ? 1 - Math.min(0.8, (hold.current?.dy ?? 0) / b.offsetHeight) : 1, ms = still ? 100 : Math.max(110, (phone() ? 240 : 170) * left);
     hold.current = null;
     for (const a of b.getAnimations()) a.cancel();
-    const a = b.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: now === "none" ? "translate3d(0,0,0)" : now }, { transform: away() }], { duration: ms, easing: OUT, fill: "forwards" });
+    const a = b.animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: now === "none" ? "translate3d(0,0,0)" : now }, { transform: away(b) }], { duration: ms, easing: OUT, fill: "forwards" });
     veil(0.44, 0, ms);
     a.finished.finally(() => { d.close(); setOpen(false); free(); });
   }, []);

@@ -186,7 +186,8 @@ export async function spendable(q: Q, patient: string, owed: number, day = today
 /** What a gift card holds was paid for, so it may pay all of a bill. Everything else stays inside the share, however many times it is pressed. */
 async function roomFor(q: Q, r: ClubRules, patient: string, owed: number, day: string, except: string | null) {
   const [open, used] = await Promise.all([lots(q, patient, day), one<{ n: number; lent: number }>(q, `select coalesce(sum(m.toman), 0)::bigint as n, coalesce(sum((select sum(u.toman) from clinic.credit_uses u join clinic.credits x on x.id = u.credit_id where u.payment_id = m.id and u.void_at is null and x.kind <> 'card')), 0)::bigint as lent
-    from clinic.payments m where m.patient_id = $1 and m.day = $2 and m.method = 'credit' and m.void_at is null and m.id is distinct from $3::uuid`, [patient, day, except])]);
+    from clinic.payments m where m.patient_id = $1 and m.day <= $2 and m.day > coalesce((select max(d.day) from (select day from clinic.charges where patient_id = $1 union select day from clinic.payments where patient_id = $1) d where d.day < $2
+      and (select coalesce(sum(toman), 0) from clinic.charges where patient_id = $1 and void_at is null and day <= d.day) <= (select coalesce(sum(toman), 0) from clinic.payments where patient_id = $1 and void_at is null and day <= d.day)), '2000-01-01') and m.method = 'credit' and m.void_at is null and m.id is distinct from $3::uuid`, [patient, day, except])]);
   return { gifts: open.filter((x) => x.kind === "card" && x.opens <= day).reduce((n, x) => n + x.rest, 0), room: Math.max(0, ((owed + used!.n) * r.share) / 100 - used!.lent) };
 }
 export async function spend(c: Q, p: Paid, owed: number) {
@@ -212,7 +213,7 @@ async function use(c: Q, patient: string, payment: string, toman: number, day: s
 export async function takeBack(c: Q, p: Paid) {
   if (!(await isMember(c, p.patient, true))) return 0;
   const from = await many<{ toman: number; credit: string | null; earned: number; rest: number }>(c, `select m.toman, x.id as credit, coalesce(x.toman, 0)::bigint as earned, coalesce(x.toman - (select coalesce(sum(u.toman), 0) from clinic.credit_uses u where u.credit_id = x.id and u.void_at is null), 0)::bigint as rest
-    from clinic.payments m left join clinic.credits x on x.payment_id = m.id and x.void_at is null where m.patient_id = $1 and m.toman > 0 and m.method <> 'credit' and m.void_at is null and ($2::uuid is null or m.visit_id = $2) order by m.at desc`, [p.patient, p.visit]);
+    from clinic.payments m left join clinic.credits x on x.payment_id = m.id and x.void_at is null where m.patient_id = $1 and coalesce(m.note, '') not like 'card:%' and m.toman > 0 and m.method <> 'credit' and m.void_at is null and ($2::uuid is null or m.visit_id = $2) order by m.at desc`, [p.patient, p.visit]);
   const paid = from.reduce((n, x) => n + x.toman, 0), earned = from.reduce((n, x) => n + x.earned, 0), want = paid ? down((earned * Math.min(paid, Math.abs(p.toman))) / paid) : 0;
   let left = want;
   for (const x of from) { const n = Math.min(left, x.rest); if (x.credit && n > 0) { await c.query("insert into clinic.credit_uses (credit_id, payment_id, toman) values ($1, $2, $3)", [x.credit, p.id, n]); left -= n; } }

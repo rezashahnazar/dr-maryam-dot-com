@@ -62,14 +62,20 @@ export async function addPayment(db: Db, s: Staff, f: For, method: string, toman
     return { earned };
   });
 }
+export const GIFT = "کارت هدیه";
 /** Payments are crossed out by the doctor, not by the person who took the money. */
 export async function voidLine(db: Db, s: Staff, table: "charges" | "payments" | "expenses", id: string, why: string) {
   if (s.role === "assistant" && table !== "charges") throw new Refused("خط زدن پرداخت با پزشک است.");
   if (why.trim().length < 3) throw new Refused("دلیل را بنویسید.");
   await transaction(db, async (c) => {
-    const row = (await crossOut(c, table, s, id, why)) as { office?: string | null; treatment_id?: string | null; note?: string | null };
+    const row = (await crossOut(c, table, s, id, why)) as { office?: string | null; treatment_id?: string | null; note?: string | null; label?: string; patient_id?: string; day?: string; toman?: number };
     if (row.office) mayWorkAt(s, row.office);
-    if (table === "payments" && row.note?.startsWith("card:") && !(await one(c, "update clinic.cards set state = 'ended', ended_at = now(), updated_at = now() where id = $1 and state = 'active' returning 1", [row.note.slice(5)]))) throw new Refused("این کارت هدیه استفاده شده است و فروشش خط نمی‌خورد.");
+    // A gift card is sold as one thing: its bill and its payment are crossed out together, and only while nobody has used it.
+    if (table === "charges" && row.label === GIFT) throw new Refused("فروش کارت هدیه با خط زدن پرداخت آن برمی‌گردد.");
+    if (table === "payments" && row.note?.startsWith("card:")) {
+      if (!(await one(c, "update clinic.cards set state = 'ended', ended_at = now(), updated_at = now() where id = $1 and state = 'active' returning 1", [row.note.slice(5)]))) throw new Refused("این کارت هدیه استفاده شده است و فروشش خط نمی‌خورد.");
+      await c.query("update clinic.charges set void_at = now(), void_by = $5, void_why = $6 where id = (select id from clinic.charges where patient_id = $1 and day = $2 and toman = $3 and label = $4 and void_at is null order by at desc limit 1)", [row.patient_id, row.day, row.toman, GIFT, s.id, why.trim()]);
+    }
     if (table === "payments") await undo(c, id, s.id, why.trim());
     if (row.treatment_id && s.role !== "doctor") throw new Refused("این هزینه به یک درمان وصل است و فقط پزشک می‌تواند آن را خط بزند.");
   });

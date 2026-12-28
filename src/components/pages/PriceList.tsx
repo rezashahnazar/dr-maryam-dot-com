@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
+import { Jump } from "@/components/Jump";
 import { PriceTable } from "@/components/PriceTable";
 import { at, type Lang } from "@/content/lang";
 import { doctor, officeIds } from "@/content/practice";
@@ -43,9 +44,7 @@ export async function PriceList({ lang }: { lang: Lang }) {
             : <>Prices are in Iranian tomans (1 toman is 10 rials), as of {day}. The method and the result differ from person to person and are determined after the examination.</>}
         </p>
         {fee && <p className="fee"><span>{lang === "fa" ? "ویزیت پزشک، هر دو مطب" : "Consultation, both offices"}</span><b>{fee}</b></p>}
-        <nav className="jump" aria-label={lang === "fa" ? "دسته‌ها" : "Groups"}>
-          {groups.map((g) => <a key={g.id} href={`#${g.id}`}>{g.name}</a>)}
-        </nav>
+        <Jump label={lang === "fa" ? "دسته‌ها" : "Groups"} items={groups.map(({ id, name }) => ({ id, name }))} />
         {groups.map((g) => (
           <section className="p-group" id={g.id} key={g.id} aria-labelledby={`${g.id}-h`}>
             <h2 id={`${g.id}-h`}>{g.name}</h2>

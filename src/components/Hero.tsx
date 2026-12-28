@@ -5,10 +5,10 @@ import { officeIds, officeOn, type Weekday } from "@/content/practice";
 import { doctorIn, officeIn, weekIn } from "@/content/said";
 import { words } from "@/content/words";
 
-/** The Iranian week, Saturday first. */
+/** The Iranian week, Saturday first. The short names are the ones people say. */
 const WEEK: readonly [Weekday, string, string][] = [
-  ["Sat", "شنبه", "ش"], ["Sun", "یکشنبه", "ی"], ["Mon", "دوشنبه", "د"], ["Tue", "سه‌شنبه", "س"],
-  ["Wed", "چهارشنبه", "چ"], ["Thu", "پنجشنبه", "پ"], ["Fri", "جمعه", "ج"],
+  ["Sat", "شنبه", "شنبه"], ["Sun", "یکشنبه", "یک"], ["Mon", "دوشنبه", "دو"], ["Tue", "سه‌شنبه", "سه"],
+  ["Wed", "چهارشنبه", "چهار"], ["Thu", "پنجشنبه", "پنج"], ["Fri", "جمعه", "جمعه"],
 ];
 
 export function Hero({ lang }: { lang: Lang }) {

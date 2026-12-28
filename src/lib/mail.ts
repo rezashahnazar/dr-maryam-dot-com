@@ -120,10 +120,10 @@ export function html(subject: string, body: string, lang: Lang = "fa") {
   const side = `${way[lang]}margin:0 0 16px`;
   // A letter with one named link exists for that link, so it is drawn as the thing to press.
   const only = (body.match(/^[^\n]*?:\nhttps:\/\/\S+$/gm) ?? []).length === 1 && (body.match(/https:\/\//g) ?? []).length === 1;
-  const link = (_: string, words: string | undefined, u: string) => `<a href="${u}" style="${only && words ? "display:inline-block;padding:9px 24px;border-radius:9px;background:#651d32;color:#fffdfc;text-decoration:none;font-weight:bold" : "color:#651d32"}">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`;
+  const link = (_: string, words: string | undefined, u: string) => `<a href="${u}" style="${only && words ? "display:inline-block;padding:9px 24px;border-radius:9px;background:#651d32;color:#fffdfb;text-decoration:none;font-weight:bold" : "color:#651d32"}">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`;
   const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, link).split("\n\n")
     .map((p) => (/^\d{6}$/.test(p) ? `<p ${side};font-size:30px;line-height:1.4;font-weight:bold;color:#651d32"><span dir="ltr" style="letter-spacing:6px">${p}</span></p>` : `<p ${side}">${p.replace(/\n/g, "<br>")}</p>`)).join("");
-  return `<!doctype html><html lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body dir="${lang === "fa" ? "rtl" : "ltr"}" style="margin:0;background:#fffdfc"><div ${way[lang]}max-width:520px;margin:0 auto;padding:32px 22px;font:16px/${lang === "fa" ? "2 Tahoma,Arial" : "1.65 Arial,Helvetica"},sans-serif;color:#2b1018"><p ${side};margin-bottom:24px;font-weight:bold;color:#651d32">${doctorIn(lang).name}</p>${text}</div></body></html>`;
+  return `<!doctype html><html lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body dir="${lang === "fa" ? "rtl" : "ltr"}" style="margin:0;background:#fffdfb"><div ${way[lang]}max-width:520px;margin:0 auto;padding:32px 22px;font:16px/${lang === "fa" ? "2 Tahoma,Arial" : "1.65 Arial,Helvetica"},sans-serif;color:#21161a"><p ${side};margin-bottom:24px;font-weight:bold;color:#651d32">${doctorIn(lang).name}</p>${text}</div></body></html>`;
 }
 const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 export function calendarFile(v: V) {

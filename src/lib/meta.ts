@@ -38,4 +38,4 @@ export const rootMeta = (lang: Lang): Metadata => ({
   authors: [{ name: doctor.latin }],
   formatDetection: { telephone: false },
 });
-export const rootViewport: Viewport = { themeColor: "#fffdfc", colorScheme: "light" };
+export const rootViewport: Viewport = { themeColor: "#fffdfb", colorScheme: "light" };

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Guide, GuideStep } from "@/content/guides";
 import type { Note, Shown, Start } from "@/lib/guides";
+import { SheetFrame } from "@/client/sheet-frame";
 import { useSheet } from "@/client/sheet";
 import { guideNote } from "../actions";
 import { PasskeyAdd } from "./passkey";
@@ -153,7 +154,7 @@ function Welcome({ name, role, guides }: { name: string; role: string; guides: r
 
 /** Always in reach: what this page can do, and every other guide. */
 export function GuideButton() {
-  const { guides, state, start, note, role } = useContext(Ctx)!, { open, show, close, end, dialog, head } = useSheet(), [find, setFind] = useState(""), id = useId();
+  const { guides, state, start, note, role } = useContext(Ctx)!, sheet = useSheet(), { show, close, end } = sheet, [find, setFind] = useState("");
   const path = usePathname(), query = useSearchParams().toString(), now = `${path}?${query}`;
   const go = (g: string) => { end(); start(g); };
   const flat = (s: string) => s.replace(/\u200c/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک"), word = flat(find.trim());
@@ -163,21 +164,14 @@ export function GuideButton() {
   return (
     <>
       <button type="button" className="help" onClick={() => { setFind(""); show(); }} aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.6a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.8" /><path d="M12 16.4v.1" /></svg><span>راهنما</span></button>
-      {open && (
-        <dialog {...dialog} className="sheet guide-list" aria-labelledby={id}>
-          <div tabIndex={-1}>
-            <header {...head}><h2 id={id}>راهنما</h2><button type="button" className="x" onClick={close} aria-label="بستن">{cross}</button></header>
-            <div className="body">
-              <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="مثلاً بستن حساب یا رضایت" aria-label="جست‌وجو در راهنما" />
-              {role !== "assistant" && !word && <ul><li><a href="/clinic/start" onClick={close}><span><b>شروع کار</b><small>پرسش‌ها و تصمیم‌های اول، هر وقت خواستید</small></span></a></li></ul>}
-              {here.length > 0 && <section><h3>همین صفحه</h3><ul>{here.map((g) => <Row key={g.id} g={g} />)}</ul></section>}
-              {groups.map((k) => <section key={k}><h3>{k}</h3><ul>{rest.filter((g) => g.group === k).map((g) => <Row key={g.id} g={g} />)}</ul></section>)}
-              {word && !rest.length && <p className="empty">چیزی پیدا نشد.</p>}
-              {state.hidden && <button type="button" className="text" onClick={() => { note({ hidden: false }); close(); }}>برگرداندن «شروع کار» به صفحه‌ی امروز</button>}
-            </div>
-          </div>
-        </dialog>
-      )}
+      <SheetFrame sheet={sheet} title="راهنما" className="guide-list">
+        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="مثلاً بستن حساب یا رضایت" aria-label="جست‌وجو در راهنما" />
+        {role !== "assistant" && !word && <ul><li><a href="/clinic/start" onClick={close}><span><b>شروع کار</b><small>پرسش‌ها و تصمیم‌های اول، هر وقت خواستید</small></span></a></li></ul>}
+        {here.length > 0 && <section><h3>همین صفحه</h3><ul>{here.map((g) => <Row key={g.id} g={g} />)}</ul></section>}
+        {groups.map((k) => <section key={k}><h3>{k}</h3><ul>{rest.filter((g) => g.group === k).map((g) => <Row key={g.id} g={g} />)}</ul></section>)}
+        {word && !rest.length && <p className="empty">چیزی پیدا نشد.</p>}
+        {state.hidden && <button type="button" className="text" onClick={() => { note({ hidden: false }); close(); }}>برگرداندن «شروع کار» به صفحه‌ی امروز</button>}
+      </SheetFrame>
     </>
   );
 }

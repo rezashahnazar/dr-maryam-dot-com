@@ -77,7 +77,7 @@ describe("locks", () => {
         await expect(answerAsk(db, doctor, shown.id, true)).rejects.toThrow("عوض شده");
         expect(await sent()).toEqual([]); expect((await campaignOf(db, id))!.state).toBe("draft");
         expect(await useTool(db, a, "check_request", { request_id: shown.id })).toMatchObject({ value: { status: "approved_but_failed" } });
-      } finally { await db.query("delete from clinic.outbox"); await db.query("delete from clinic.campaign_people"); await db.query("delete from clinic.credits"); }
+      } finally { await db.query("delete from clinic.outbox"); await db.query("delete from clinic.campaign_people"); }
     });
     it("of an older text never carries a newer one, even when the agent has asked again in between", async () => {
       const id = await newPiece(db, doctor, "حرف‌های دکتر درباره‌ی مراقبت از پوست در زمستان", null), old = "متن درست. ".repeat(40).trim();
@@ -168,12 +168,15 @@ describe("locks", () => {
     await loseCard(db, desk, (await cardBy(db, cards[0]!.number))!.id); expect(await mineBy(db, one_)).toBeUndefined();
     const two = await enter(1); expect(await mineBy(db, two)).toBeTruthy(); await leave(db, desk, p); expect(await mineBy(db, two)).toBeUndefined(); expect(await mineBy(db, own)).toMatchObject({ scope: "full" });
   });
-  it("names, emails and mobiles are covered before a text goes to a model, however the mobile is written", async () => {
-    for (const m of ["0912.111.2233", "۰۹۱۲.۱۱۱.۲۲۳۳", "0912 111 22 33", "+98-912-111-2233", "09121112233", "0912/111/2233"]) expect(anonymous(`شماره‌ام ${m} است`), m).toBe("شماره‌ام [شماره] است");
+  it("names, emails and mobiles are covered before a text goes to a model, dots and Persian digits included", async () => {
+    for (const m of ["0912.111.2233", "۰۹۱۲.۱۱۱.۲۲۳۳", "0912 111 22 33", "+989121112233", "09121112233", "0912/111/2233"]) expect(anonymous(`شماره‌ام ${m} است`), m).toBe("شماره‌ام [شماره] است");
     expect(anonymous("ایمیلم Sara.R+1@mail.example.com است")).toBe("ایمیلم [ایمیل] است"); expect(anonymous("۳۰ واحد، ۱۴ روز بعد"), "amounts stay").toBe("30 واحد، 14 روز بعد");
     const text = "سلام، سارا رستگار هستم، شماره‌ام ۰۹۱۲.۱۱۱.۲۲۳۳ و ایمیلم sara@mail.example است. قیمت لیزر چند است؟";
     await sortMessage(db, await addMessage(db, desk, { office: null, channel: "phone", who: "سارا رستگار", body: text, need: "assistant" })); await draftReply(db, desk, text, "سارا رستگار").catch(() => {});
     expect(asked).toHaveLength(2); for (const x of asked) { expect(x).toContain("قیمت لیزر"); expect(x).not.toMatch(/sara@|0912|۰۹۱۲|2233|۲۲۳۳|رستگار/); }
+  });
+  it("a mobile written with the country's code apart is covered to its last digit", () => {
+    for (const m of ["+98 912 111 2233", "+98-912-111-2233", "0098 912 111 2233", "۹۸ ۹۱۲ ۱۱۱ ۲۲۳۳"]) expect(anonymous(`شماره‌ام ${m} است`), m).not.toMatch(/\d/);
   });
   it("only the desk hears that a friend's number is unknown, so the club's own form answers nobody's question", async () => {
     const p = await person("کنجکاو یکی"), q = await person("کنجکاو دو"), stranger = "09151112233";

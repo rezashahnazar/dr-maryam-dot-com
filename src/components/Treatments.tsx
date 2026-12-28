@@ -1,24 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { at, type Lang } from "@/content/lang";
 import { listOf } from "@/content/said";
 import { words } from "@/content/words";
 import { Atlas } from "./Atlas";
 
-/** A list you read, and a cross-section of skin that follows it. */
+/** A list you read, and a cross-section of skin that shows the chosen one: beside the list on a wide screen, inside it on a phone. */
 export function Treatments({ lang }: { lang: Lang }) {
   const groups = listOf(lang), w = words[lang];
   const [tab, setTab] = useState(0);
   const [scene, setScene] = useState(groups[0]!.items[0]!.scene);
   const section = useRef<HTMLElement>(null);
-  const lists = useRef<HTMLDivElement>(null);
   const tablist = useRef<HTMLDivElement>(null);
   const clone = useRef<HTMLDivElement>(null);
-  /** A tapped row stays chosen until the page is scrolled on. */
-  const held = useRef<{ y: number; until: number } | null>(null);
-  const atlasBox = () => section.current?.querySelector<HTMLElement>(".atlas") ?? null;
-  const stickyTop = (el: HTMLElement) => parseFloat(getComputedStyle(el).top) || 0;
+  /** On a phone, where every row stood before the drawing moved to the touched one. */
+  const stood = useRef<Map<Element, number> | null>(null);
 
   /* the pill behind the chosen tab */
   useEffect(() => {
@@ -27,7 +24,7 @@ export function Treatments({ lang }: { lang: Lang }) {
     const mark = () => {
       const b = list.children[tab] as HTMLElement;
       const left = b.offsetLeft, right = list.offsetWidth - left - b.offsetWidth;
-      over.style.clipPath = `inset(${b.offsetTop}px ${right}px ${list.offsetHeight - b.offsetTop - b.offsetHeight}px ${left}px round 999px)`;
+      over.style.clipPath = `inset(${b.offsetTop}px ${right}px ${list.offsetHeight - b.offsetTop - b.offsetHeight}px ${left}px round 8px)`;
     };
     mark();
     const observer = new ResizeObserver(mark);
@@ -36,46 +33,28 @@ export function Treatments({ lang }: { lang: Lang }) {
     return () => observer.disconnect();
   }, [tab]);
 
-  /* Narrow screens only: rows pass under the drawing, and the one just below it wins.
-     On wide screens the drawing sits beside the list, and a row is chosen by pressing it. */
-  useEffect(() => {
-    const narrow = matchMedia("(max-width:900px)");
-    let queued = 0;
-    const follow = () => {
-      queued = 0;
-      if (!narrow.matches) return;
-      if (held.current) {
-        if (performance.now() < held.current.until) return void (held.current.y = scrollY);
-        if (Math.abs(scrollY - held.current.y) < 48) return;
-        held.current = null;
-      }
-      const panel = lists.current?.querySelector<HTMLElement>(".rows:not([hidden])"), atlas = atlasBox();
-      if (!panel || !atlas) return;
-      const box = panel.getBoundingClientRect();
-      if (box.bottom < 0 || box.top > innerHeight) return;
-      const line = atlas.getBoundingClientRect().bottom + 48;
-      let wanted: HTMLElement | undefined, gap = Infinity;
-      for (const li of Array.from(panel.children) as HTMLElement[]) {
-        const r = li.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - line);
-        if (d < gap) { gap = d; wanted = li; }
-      }
-      if (wanted?.dataset.scene) setScene(wanted.dataset.scene);
-    };
-    const ask = () => { if (!queued) queued = requestAnimationFrame(follow); };
-    addEventListener("scroll", ask, { passive: true });
-    addEventListener("resize", ask);
-    return () => {
-      removeEventListener("scroll", ask);
-      removeEventListener("resize", ask);
-      cancelAnimationFrame(queued);
-    };
-  }, []);
+  /* On a phone the drawing opens inside the touched row. That row stays under the finger, the others make room for it,
+     and only then the page moves, as little as it takes to show all of the drawing. */
+  useLayoutEffect(() => {
+    const was = stood.current, body = section.current?.querySelector(".t-body");
+    stood.current = null;
+    if (!was || !body) return;
+    const on = body.querySelector<HTMLElement>(".rows:not([hidden]) li.on"), atlas = body.querySelector<HTMLElement>(".atlas"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!on || !atlas) return;
+    scrollBy({ top: on.getBoundingClientRect().top - was.get(on)!, behavior: "instant" });
+    if (!calm) {
+      const ease = getComputedStyle(document.documentElement).getPropertyValue("--drawer").trim() || "ease-out";
+      for (const [li, y] of was) { const by = y - li.getBoundingClientRect().top; if (by) li.animate([{ transform: `translate3d(0,${by}px,0)` }, { transform: "none" }], { duration: 420, easing: ease }); }
+      atlas.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0)" }], { duration: 420, easing: ease });
+    }
+    const top = on.getBoundingClientRect().top - 76, under = atlas.getBoundingClientRect().bottom + 16 - innerHeight, by = top < 0 ? top : Math.min(top, Math.max(0, under));
+    if (by) scrollBy({ top: by, behavior: calm ? "instant" : "smooth" });
+  }, [scene]);
 
   const choose = (i: number) => {
     if (i === tab) return;
     setTab(i);
     setScene(groups[i]!.items[0]!.scene);
-    held.current = { y: scrollY, until: 0 };
   };
   const onKey = (e: KeyboardEvent, i: number) => {
     const onward = lang === "fa" ? "ArrowLeft" : "ArrowRight", back = lang === "fa" ? "ArrowRight" : "ArrowLeft", step = e.key === onward ? 1 : e.key === back ? -1 : 0;
@@ -85,14 +64,12 @@ export function Treatments({ lang }: { lang: Lang }) {
     choose(n);
     (tablist.current?.children[n] as HTMLElement | undefined)?.focus();
   };
-  const pick = (next: string, li: HTMLElement) => {
+  const pick = (next: string) => {
+    if (next === scene) return;
+    if (matchMedia("(max-width:900px)").matches) stood.current = new Map(Array.from(section.current!.querySelectorAll(".rows:not([hidden]) li"), (li) => [li, li.getBoundingClientRect().top]));
     setScene(next);
-    const narrow = matchMedia("(max-width:900px)").matches, atlas = atlasBox();
-    held.current = { y: scrollY, until: performance.now() + 900 };
-    if (!narrow || !atlas) return;
-    const r = li.getBoundingClientRect(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scrollBy({ top: r.top + r.height / 2 - (stickyTop(atlas) + atlas.offsetHeight + 48), behavior: calm ? "auto" : "smooth" });
   };
+  const at_ = groups[tab]!.items.findIndex((t) => t.scene === scene);
 
   return (
     <section className="treatments wrap" id="treatments" aria-labelledby="th" ref={section}>
@@ -113,12 +90,12 @@ export function Treatments({ lang }: { lang: Lang }) {
       </div>
 
       <div className="t-body">
-        <Atlas lang={lang} scene={scene} className="follow" />
-        <div className="t-lists" ref={lists}>
+        <Atlas lang={lang} scene={scene} className="follow" order={at_ * 2 + 1} />
+        <div className="t-lists">
           {groups.map((g, i) => (
             <ul key={g.id} className="rows" role="tabpanel" id={`panel-${g.id}`} aria-labelledby={`tab-${g.id}`} hidden={i !== tab}>
-              {g.items.map((t) => (
-                <li key={t.slug} data-scene={t.scene} className={t.scene === scene ? "on" : ""} onClick={(e) => pick(t.scene, e.currentTarget)}>
+              {g.items.map((t, n) => (
+                <li key={t.slug} className={t.scene === scene ? "on" : ""} style={{ ["--o" as string]: n * 2 }} onClick={() => pick(t.scene)}>
                   <h3><button type="button" aria-current={t.scene === scene ? "true" : undefined}>{t.name}</button></h3>
                   <p>{t.line}</p>
                   <a className="more" href={at(lang, `/treatments/${t.slug}`)} onClick={(e) => e.stopPropagation()}>

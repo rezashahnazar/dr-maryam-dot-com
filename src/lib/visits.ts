@@ -104,7 +104,7 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
     mayWorkAt(s, v.office);
     if (v.status === to && to !== "confirmed") return v.patient_id;
     if (!moves[v.status].includes(to)) throw new Refused("وضعیت این نوبت همین حالا عوض شده است. صفحه را تازه کنید.");
-    const at = to === "confirmed" ? clock ?? v.clock : v.clock;
+    let at = to === "confirmed" ? clock ?? v.clock : v.clock;
     if (to === "confirmed" && !(at && isClock(at))) throw new Refused("ساعت نوبت را وارد کنید.");
     if (to === "confirmed") {
       await c.query("select pg_advisory_xact_lock(hashtext($1))", [`${v.office} ${v.day}`]);
@@ -112,6 +112,8 @@ export async function move(db: Db, s: Staff, id: string, to: Status, clock: stri
       const other = !clock && ["cancelled", "missed"].includes(v.status) && (await takenBy(c, v.office, v.day, at!, id, (await bookingRules(c)).minutes));
       if (other) throw new Refused(`این ساعت حالا برای ${other.name} است. ساعت دیگری بدهید.`);
     }
+    // Reopened as a request: its old hour comes back only if nobody has it now.
+    if (to === "new" && v.clock && (await takenBy(c, v.office, v.day, v.clock, id, (await bookingRules(c)).minutes))) at = null;
     let patient = v.patient_id;
     if (to === "arrived" && !patient) {
       // Someone new, or someone whose number is known under another name: the desk joins those by hand.

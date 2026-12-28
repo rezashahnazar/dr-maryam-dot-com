@@ -30,7 +30,9 @@ export function HomeEffects({ lang }: { lang: Lang }) {
 
     const img = document.querySelector<HTMLImageElement>(".hero .photo img")!;
     const host = img.closest<HTMLElement>(".hero")!;
-    const hero = Liquid(img, { host, mirrored: lang === "en", spec: () => (img.naturalWidth > img.naturalHeight ? WIDE : TALL) });
+    // On a wide screen the week lies over the foot of the photograph.
+    const over = () => { const w = host.querySelector(".week")?.getBoundingClientRect(); return w ? img.getBoundingClientRect().bottom - w.top : 0; };
+    const hero = Liquid(img, { host, over, mirrored: lang === "en", spec: () => (img.naturalWidth > img.naturalHeight ? WIDE : TALL) });
     water.current = hero;
     const seen = new IntersectionObserver(([e]) => hero?.see(e!.isIntersecting));
     seen.observe(host);

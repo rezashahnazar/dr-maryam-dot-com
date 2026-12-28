@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fastLinks, fetchWhole } from "@/client/fast";
+import { useTop } from "@/client/top";
 
 /**
  * What makes the clinic feel like an app on the device and not like pages on the internet: a link opens its screen without
@@ -14,7 +15,7 @@ const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messag
 const QUICK = 9_000, SLOW = 40_000, IDLE = 120_000;
 
 export function Live() {
-  const router = useRouter(), path = usePathname(), query = useSearchParams().toString(), [going, go] = useTransition(), [off, setOff] = useState(false);
+  const top = useTop(), router = useRouter(), path = usePathname(), query = useSearchParams().toString(), [going, go] = useTransition(), [off, setOff] = useState(false);
   const warm = useRef(new Map<string, string>()), pressed = useRef<HTMLAnchorElement | null>(null), seen = useRef<{ n: string; v: string } | null>(null), asked = useRef<string | null>(null), due = useRef(false), check = useRef<() => void>(() => {});
 
   // Links.
@@ -30,6 +31,7 @@ export function Live() {
         pressed.current?.removeAttribute("data-going");
         a.setAttribute("data-going", ""); pressed.current = a;
         asked.current = warm.current.get(href.split("#")[0]!) ?? null;
+        top();
         go(() => router.push(href));
       },
     });
@@ -41,7 +43,7 @@ export function Live() {
       clearTimeout(t); clearTimeout(later);
       stop(); document.removeEventListener("pointermove", main); document.removeEventListener("touchstart", main);
     };
-  }, [router]);
+  }, [router, top]);
   // A screen that was waiting here is shown at once. It is read again behind it only if something has changed since it was fetched.
   useEffect(() => {
     pressed.current?.removeAttribute("data-going"); pressed.current = null;

@@ -17,7 +17,7 @@ const layers = [
 const parts = [[0, 0.28], [0.28, 0.66], [0.66, 1]] as const;
 
 /** The schematic cross-section of skin, playing the scene of one treatment. */
-export function Atlas({ lang, scene, className = "" }: { lang: Lang; scene: string; className?: string }) {
+export function Atlas({ lang, scene, className = "", order }: { lang: Lang; scene: string; className?: string; order?: number }) {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const caption = useRef<HTMLParagraphElement>(null);
@@ -71,7 +71,7 @@ export function Atlas({ lang, scene, className = "" }: { lang: Lang; scene: stri
   }, [moving]);
 
   return (
-    <figure className={`atlas ${className}`} ref={root}>
+    <figure className={`atlas ${className}`} ref={root} style={{ ["--o" as string]: order }}>
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label={w.label(about(scene)?.inline ?? "")} />
         <ul className="depth" ref={depth} aria-hidden="true">

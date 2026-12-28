@@ -1,8 +1,9 @@
 "use client";
 
 import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from "next/navigation";
-import { createContext, useActionState, useContext, useEffect, useId, useOptimistic, useRef, useState, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { useForm } from "@/client/form";
+import { SheetFrame } from "@/client/sheet-frame";
 import { useSheet } from "@/client/sheet";
 import type { State } from "../actions";
 
@@ -95,21 +96,11 @@ export function Copy({ text, children, className = "btn small" }: { text: string
 
 /** A panel from the side, or from the bottom on a phone. */
 export function Sheet({ label, title, children, className = "btn ghost", icon }: { label: ReactNode; title: string; children: ReactNode; className?: string; icon?: boolean }) {
-  const { open, show, close, dialog, head } = useSheet(), id = useId();
+  const sheet = useSheet();
   return (
     <>
-      <button type="button" className={className} onClick={show} aria-haspopup="dialog" aria-label={icon ? title : undefined}>{label}</button>
-      {open && (
-        <dialog {...dialog} className="sheet" aria-labelledby={id}>
-          <div tabIndex={-1}>
-            <header {...head}>
-              <h2 id={id}>{title}</h2>
-              <button type="button" className="x" onClick={close} aria-label="بستن"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>
-            </header>
-            <div className="body"><Close.Provider value={close}>{children}</Close.Provider></div>
-          </div>
-        </dialog>
-      )}
+      <button type="button" className={className} onClick={sheet.show} aria-haspopup="dialog" aria-label={icon ? title : undefined}>{label}</button>
+      <SheetFrame sheet={sheet} title={title}><Close.Provider value={sheet.close}>{children}</Close.Provider></SheetFrame>
     </>
   );
 }

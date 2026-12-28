@@ -1,12 +1,25 @@
-/* One family, a small scale, and a narrow measure. Nothing is large for its own sake. */
+/*
+ * The foundation of everything with her name on it: the website, the clinic app, the patient's own page, the card.
+ * Four rules:
+ *   burgundy is for the one thing to press and for what is happening now; ink is for what is chosen;
+ *   peacock is only ever what a model prepared; surfaces are one flat sand, told apart by fill and space, never by lines.
+ */
 :root{
-  --wine:#651d32; --ink:#2b1018; --soft:#6d535b; --paper:#fffdfc; --blush:#f5ebe7; --hero:#eed5c9;
-  --line:rgba(101,29,50,.14);
-  /* the clinic: white cards on a deeper ground, and one fill for whatever is set into a card */
-  --ground:#f0e6e3; --card:#fff; --fill:#f6efed; --press:#eedfdb;
-  /* What a model prepared, and nothing else. Peacock: the opposite of the peach in the opening, far from the burgundy. */
-  --ai:#14708c; --ai-deep:#0f5a71; --ai-wash:#e4f0f3; --ai-tint:#cfe4ea; --ai-line:#9cc6d2;
-  --out:cubic-bezier(.23,1,.32,1); --drawer:cubic-bezier(.32,.72,0,1);
+  /* the brand */
+  --wine:#651d32; --wine-deep:#4e1426; --ink:#21161a; --champagne:#dfbe9b;
+  /* paper and sand, from light to deep */
+  --card:#fff; --paper:#fffdfb; --fill:#f7f4f0; --sand:#f3efea; --press:#e9e3dc; --line:#dcd4cb; --mute:#b5aaa3; --soft:#695e61;
+  --hero:#eed5c9;
+  /* what a model prepared, and nothing else */
+  --ai:#14708c; --ai-deep:#0f5a71; --ai-wash:#e6f0f2; --ai-tint:#cfe4ea; --ai-line:#9cc6d2;
+  /* what needs care, what is owed, what is done */
+  --red:#b3261e; --red-deep:#8f1d17; --red-wash:#fbeae7; --amber:#8a4b12; --green:#2f6a50; --green-wash:#e5efea;
+  /* eight sizes, three weights: 400 to read, 500 to stress, 600 to lead */
+  --t1:12px; --t2:13px; --t3:14px; --t4:15px; --t5:17px; --t6:20px; --t7:24px; --t8:28px;
+  /* three corners, each one the outer less the gap: a frame, a panel in it, a control in that */
+  --r1:8px; --r2:12px; --r3:20px;
+  /* three speeds: a touch, a change of state, something arriving */
+  --fast:.16s; --mid:.24s; --slow:.42s; --out:cubic-bezier(.23,1,.32,1); --drawer:cubic-bezier(.32,.72,0,1);
   --g:clamp(20px,4vw,32px);
   --w:1040px;
   --text:var(--font-estedad-arabic),var(--font-estedad-latin),Tahoma,sans-serif;
@@ -14,19 +27,19 @@
 }
 html.font-licensed{--text:var(--font-licensed),Tahoma,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
 body{background:var(--paper);color:var(--ink);font:400 15px/1.9 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
 img{display:block;max-width:100%}
 button,input,select{font:inherit;color:inherit}
 /* a long text scrolls inside its own box; nobody drags a corner */
-textarea{resize:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d9c2bd transparent}
+textarea{resize:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 button{background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 ul,ol{list-style:none}
-h1,h2,h3{font-weight:700;line-height:1.55;text-wrap:balance}
-h1{font-size:28px;color:var(--wine)}
-h2{font-size:20px;color:var(--wine)}
-h3{font-size:16px}
+h1,h2,h3{font-weight:600;line-height:1.55;text-wrap:balance}
+h1{font-size:var(--t8)}
+h2{font-size:var(--t6)}
+h3{font-size:var(--t4)}
 .wrap{width:min(var(--w),100% - var(--g) * 2);margin-inline:auto}
 :focus-visible{outline:2px solid var(--wine);outline-offset:3px}
 ::selection{background:var(--wine);color:var(--paper)}
@@ -35,17 +48,38 @@ h3{font-size:16px}
 [hidden]{display:none!important}
 
 /* buttons and links */
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border-radius:999px;background:var(--wine);color:var(--paper);font-size:14px;font-weight:600;white-space:nowrap;transition:transform .16s var(--out),background-color .2s ease}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 24px;border-radius:var(--r2);background:var(--wine);color:var(--paper);font-size:var(--t3);font-weight:600;white-space:nowrap;transition:transform var(--fast) var(--out),background-color var(--mid) ease}
 .btn:active{transform:scale(.97)}
 .btn.wide{width:100%}
 .btn:disabled{opacity:.6;cursor:default}
-@media (hover:hover) and (pointer:fine){.btn:hover{background:#4e1426}}
-.link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--wine)}
+@media (hover:hover) and (pointer:fine){.btn:hover{background:var(--wine-deep)}}
+.link{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t3);font-weight:600;color:var(--wine)}
 .acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
 
-/* the model's sign: two discs and what they share. Flat, like everything else here: no gradients anywhere. */
+/* the model's sign: two discs and what they share. Flat, like everything else here. */
 .aim{display:inline-block;flex:none;vertical-align:-2px;color:var(--ai);fill:currentColor;fill-opacity:.24;stroke:currentColor;stroke-width:1.15;overflow:visible}
 .aim[data-busy] circle{animation:meet 1.7s cubic-bezier(.65,0,.35,1) infinite alternate}
 .aim[data-busy] circle+circle{--to:-2.6px}
 @keyframes meet{from{transform:translateX(calc(var(--to,2.6px)*-.5))}to{transform:translateX(var(--to,2.6px))}}
 @media (prefers-reduced-motion:reduce){.aim[data-busy] circle{animation:none}}
+
+/* the sheet: one frame everywhere. `clip` and not `hidden`: nothing may scroll this layer, so the browser cannot pull the
+   sheet in before it moves, which was a jump and a bounce. How it moves is in client/sheet.ts. */
+.sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:transparent;overflow:clip;color:var(--ink)}
+.sheet::backdrop{background:none}
+.sheet>div{position:absolute;inset-block:8px;inset-inline-end:8px;width:min(420px,100% - 16px);display:flex;flex-direction:column;border-radius:var(--r3);background:var(--card);outline:0;will-change:transform}
+.sheet header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 10px}
+.sheet header h2{font-size:var(--t4)}
+.sheet .x{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r1);background:var(--fill);color:var(--soft);transition:background-color var(--fast) ease}
+@media (hover:hover) and (pointer:fine){.sheet .x:hover{background:var(--press);color:var(--ink)}}
+.sheet .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 16px 20px}
+.sheet .body>*+*{margin-top:12px}
+html.held{overflow:hidden}
+@media (max-width:900px){
+  /* what lies under its foot, so a sheet that settles lower never shows the page below it */
+  .sheet>div{inset:auto 0 0;width:100%;max-height:min(90dvh,100dvh - 24px);border-radius:var(--r3) var(--r3) 0 0;box-shadow:0 30vh 0 0 var(--card)}
+  .sheet header{position:relative;padding-top:24px;touch-action:none}
+  .sheet header::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;translate:-50% 0;border-radius:4px;background:var(--press)}
+  .sheet .x{width:36px;height:36px}
+  .sheet .body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}

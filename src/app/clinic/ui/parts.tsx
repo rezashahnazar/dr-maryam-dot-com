@@ -118,7 +118,7 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
             {v.status === "arrived" && v.patient_id && <Step to="done" className="btn ghost wide">ویزیت تمام شد</Step>}
             {v.status === "arrived" && <Step to="confirmed" className="btn ghost wide" clock={v.clock}>هنوز نیامده</Step>}
             {v.status === "done" && <Step to="arrived" className="btn ghost wide">باز کردن دوباره‌ی ویزیت</Step>}
-            {v.status === "missed" && <Step to="confirmed" className="btn ghost wide" clock={v.clock}>برگرداندن</Step>}
+            {v.status === "missed" && <Step to="confirmed" className="btn ghost wide">برگرداندن</Step>}
             {v.status === "confirmed" && <Step to="missed" className="btn ghost wide">نیامد</Step>}
           </div>
           {(v.status === "confirmed" || v.status === "missed") && (
