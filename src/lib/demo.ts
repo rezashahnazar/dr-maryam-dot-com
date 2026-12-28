@@ -113,7 +113,7 @@ export async function demoDb(): Promise<Db> {
   await note(3, null, "کرم روشن‌کننده را مرتب می‌زند. قرار شد دفعه‌ی بعد درباره‌ی لیزر حرف بزنیم.", 41);
   await note(12, null, "ریزش مو کمتر شده. قرار شد جواب آزمایش آهن را بیاورد.", 33);
   // Others who are due back
-  const more: [number, OfficeId, string, string, number, number, number][] = [[2, "tehran", "filler-innofill", tPast[2]!, 1, 14, 270], [3, "karaj", "botox-area", kPast[6]!, 12, 14, 120], [4, "karaj", "mesogel-luxiva", kPast[5]!, 1, 0, 28], [6, "karaj", "prp-scalp", kPast[8]!, 0, 0, 25], [5, "tehran", "botox-face", tPast[3]!, 34, 14, 120], [9, "karaj", "filler-innofill", kPast[3]!, 1, 14, 270]];
+  const more: [number, OfficeId, string, string, number, number, number][] = [[2, "tehran", "filler-innofill", tPast[2]!, 1, 14, 270], [3, "karaj", "botox-area", kPast[6]!, 12, 14, 120], [4, "karaj", "mesogel-luxiva", kPast[5]!, 1, 0, 28], [6, "karaj", "prp-scalp", kPast[8]!, 0, 0, 25], [5, "tehran", "botox-face", tPast[3]!, 34, 14, 120], [9, "karaj", "filler-innofill", kPast[3]!, 1, 14, 270], [6, "karaj", "filler-juvax", kPast[10]!, 1, 14, 270], [5, "tehran", "filler-pluryal", tPast[8]!, 1, 14, 270], [12, "karaj", "botox-area", kPast[1]!, 10, 14, 120], [2, "tehran", "botox-face", tPast[1]!, 32, 14, 120]];
   for (const [n, office, item, day, amount, review, repeat] of more) {
     const vid = await visit(n, office, day, "17:20", "done");
     const batch = item.startsWith("botox") ? (office === "karaj" ? 0 : 1) : item.startsWith("filler") ? (office === "karaj" ? 2 : 3) : item.startsWith("mesogel") ? 4 : null;

@@ -9,7 +9,9 @@ import type { Client, Db } from "./db";
 
 const PREFIX = "demo/";
 const FRESH = 1200;
-const writes = (sql: string) => /^\s*(insert|update|delete|with)\b/i.test(sql);
+/** Conversations with the assistant and counted tries belong to one copy: they come many times a second, and nobody else misses them. */
+const OWN = /clinic\.(?:threads|turns|turn_parts|turn_cards|attempts)\b/;
+const writes = (sql: string) => /^\s*(insert|update|delete|with)\b/i.test(sql) && !OWN.test(sql);
 
 export async function sharedDemo(seed: () => Promise<Db>): Promise<Db> {
   const { del, get, list, put } = await import("@vercel/blob");

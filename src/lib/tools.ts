@@ -94,6 +94,7 @@ async function booking(c: Ctx, x: Booking) {
   if (x.email && !p && !email) throw new Refused("نشانی ایمیل درست نیست.");
   if (d < today()) throw new Refused("این روز گذشته است.");
   if (!offices[x.office].days.includes(weekdayOf(d))) throw new Refused(`مطب ${offices[x.office].name} در ${longDay(d)} باز نیست. روزهای کاری: ${offices[x.office].daysText}.`);
+  if (await one(c.db, "select 1 from clinic.visits where mobile = $1 and name = $2 and office = $3 and day = $4 and status in ('new', 'confirmed', 'arrived')", [mobile, name, x.office, d])) throw new Refused("این بیمار برای همین روز یک نوبت باز دارد.");
   return { p, name, mobile, email, d, clock, ...(await holder(c, x.office, d, clock)) };
 }
 type Moving = { visit_id: string; day: string; time: string; even_if_taken?: boolean };
@@ -131,7 +132,6 @@ export const tools: readonly Tool[] = [
     mustBeFree({ taken }, x);
     const made = await createRequest(db, { office: x.office, day: d, name, mobile, email }, "phone", new Date(), { patient: p?.id ?? null, staff: s.id });
     if (!made.ok) throw new Refused("نوبت ثبت نشد.");
-    if (made.repeat) throw new Refused("این بیمار برای همین روز یک نوبت باز دارد.");
     await move(db, s, made.id, "confirmed", clock);
     return { booked: visitOut((await visitOf(db, s, made.id))!) };
   } }),

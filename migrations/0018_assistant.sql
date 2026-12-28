@@ -56,6 +56,8 @@ create table clinic.turn_cards (
   -- Exactly what the person read. It is made again at the moment of pressing, and has to be the same.
   lines jsonb not null,
   mark text not null,
+  -- The step it was made in. A step that is done again makes its cards again.
+  step int not null,
   state text not null default 'open' check (state in ('open', 'doing', 'done', 'gone', 'failed')),
   said text,
   href text,
@@ -64,3 +66,5 @@ create table clinic.turn_cards (
   closed_at timestamptz,
   unique (turn_id, mark)
 );
+-- The part that turned one sentence into a form is now a part of this. Whoever had switched it off keeps this off too.
+update clinic.settings set value = replace(value::text, '"command"', '"assistant"')::jsonb where key = 'ai' and value::text like '%"command"%';

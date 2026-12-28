@@ -6,7 +6,7 @@ export const NAME = "همکار هوشمند";
 /* what an answer is made of, in the order it arrives */
 export type From = { href: string; name: string };
 export type Block =
-  | { k: "people"; rows: { id?: string; name: string; line: string; late?: true }[]; more: number; from: From }
+  | { k: "people"; rows: { id?: string; name: string; line: string; /** What has waited too long, said after the line. */ late?: string }[]; more: number; from: From }
   | { k: "numbers"; items: { name: string; value: string; unit?: string }[]; from: From }
   | { k: "bars"; rows: { name: string; n: number; value: string }[]; from: From }
   | { k: "table"; cols: string[]; rows: string[][]; more: number; from: From }
@@ -19,8 +19,9 @@ export type Part =
   | { t: "step"; i: number }
   /** Everything from this step on is said again. */
   | { t: "back"; i: number }
-  | { t: "look"; id: string; words: string }
-  | { t: "saw"; id: string }
+  /** The sentence of this step spoke of a card that could not be made. */
+  | { t: "unsay"; i: number }
+  | { t: "look"; words: string }
   | { t: "text"; s: Piece[]; br?: true }
   | { t: "block"; b: Block }
   | { t: "card"; c: Card }
@@ -49,7 +50,7 @@ export const why: Record<Why, { words: string; next: Next }> = {
   lost: { words: "این گفت‌وگو دیگر در دسترس نیست. دوباره بپرسید.", next: "fresh" },
   mixed: { words: "منظور را درست نفهمیدم. ساده‌تر و کامل‌تر بنویسید.", next: null },
 };
-export const nextWord: Record<Exclude<Next, null>, string> = { again: "دوباره", on: "ادامه بده", in: "ورود", fresh: "گفت‌وگوی تازه", wait: "دیدن همان جواب" };
+export const nextWord: Record<Exclude<Next, null>, string> = { again: "دوباره بپرس", on: "ادامه بده", in: "ورود", fresh: "گفت‌وگوی تازه", wait: "دیدن همان جواب" };
 export const stoppedWord = "متوقف شد.";
 /** For a figure that no tool gave. The sentence that held it is not shown. */
 export const unsure = "یک عدد را در اطلاعات مطب پیدا نکردم و ننوشتم.";

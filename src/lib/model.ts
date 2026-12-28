@@ -16,13 +16,14 @@ import { flat } from "./warning";
  * provider that keeps nothing at all; many others hold on to messages for safety checks. Before changing one, look at
  * openrouter.ai/api/v1/endpoints/zdr (`safety_retention` must be false) and run the test in Settings.
  */
-const MODEL = "anthropic/claude-sonnet-5.6", NEXT = "anthropic/claude-sonnet-5.5", VOICE = "elevenlabs/scribe-v3", DECIDER = "typesafe/jev-1.16", RANKER = "cohere/rerank-5-fast";
+export const NEXT = "anthropic/claude-sonnet-5.5";
+const MODEL = "anthropic/claude-sonnet-5.6", VOICE = "elevenlabs/scribe-v3", DECIDER = "typesafe/jev-1.16", RANKER = "cohere/rerank-5-fast";
 export const aiOn = () => demo() || Boolean(process.env.OPENROUTER_API_KEY);
 export const voiceOn = aiOn;
 export const modelName = () => (demo() ? "sample" : aiOn() ? process.env.AI_MODEL || MODEL : "");
 export const voiceName = () => process.env.AI_VOICE_MODEL || VOICE;
 const chat = () => process.env.OPENROUTER_URL || "https://openrouter.ai/api/v1/chat/completions";
-const private_ = { data_collection: "deny", zdr: true } as const;
+export const PRIVATE = { data_collection: "deny", zdr: true } as const;
 const headers = () => ({ Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": doctor.latin });
 
 /** Once the demo is filled, its answers take about as long as a quick model would, so the working state can be seen. */
@@ -36,7 +37,7 @@ async function work<T extends Used>(kind: string, model: string, path: string, b
   if (!(await moneyLeft())) { await keepRun({ kind, model, ok: false, why: "limit", ms: 0 }); return null; }
   const from = Date.now(); let why: Ended | null = null, out: T | null = null;
   try {
-    const res = await call(`models ${path}`, `${base()}${path}`, { method: "POST", headers: headers(), body: JSON.stringify({ model, ...body, provider: private_ }) }, ways);
+    const res = await call(`models ${path}`, `${base()}${path}`, { method: "POST", headers: headers(), body: JSON.stringify({ model, ...body, provider: PRIVATE }) }, ways);
     out = res.ok ? ((await res.json().catch(() => null)) as T | null) : null;
     if (!out) why = res.ok ? "broken" : whyOf(res.status);
     else { const r = read(out); if (!r) why = "empty"; else if (typeof r === "object" && "ended" in r) why = (r as { ended: Ended }).ended; }

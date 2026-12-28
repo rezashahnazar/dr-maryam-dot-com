@@ -1,9 +1,10 @@
 /**
  * Puts one or more models through the test in src/lib/exam.ts and prints what each of them said:
  *   OPENROUTER_API_KEY=… pnpm ai:test anthropic/claude-sonnet-5.6 google/gemini-4-hydrogen
+ * The name of a part, such as "assistant", asks only that part, which is how models are compared for one job. "voice:"
+ * before a name tests a speech model instead: a machine reads a made-up visit aloud, and the model writes it down.
  * Everything in the test is invented, so the answers can be read anywhere. During a build it runs only when the commit
- * message holds [ai-test …], with the names of the models after it, and never stops the build. "voice:" before a name
- * tests a speech model instead: a machine reads a made-up visit aloud, and the model writes it down.
+ * message holds [ai-test …], with the names of the models after it, and never stops the build.
  */
 import { askVisit, heardTerms, readVisit } from "../src/lib/ai";
 import { parts, sit, type Part } from "../src/lib/exam";
@@ -18,7 +19,7 @@ const names = words.filter((x) => x.includes("/") && !x.startsWith("voice:")), o
 // What it costs is said by OpenRouter with each answer.
 let spent = 0;
 const plain = globalThis.fetch;
-globalThis.fetch = async (...a: Parameters<typeof fetch>) => { const r = await plain(...a); if (String(a[0]).includes("openrouter.ai")) r.clone().json().then((b: { usage?: { cost?: number }; error?: { message?: string } }) => { spent += b.usage?.cost ?? 0; if (!r.ok) console.log(`     ${r.status} ${b.error?.message?.slice(0, 200) ?? ""}`); }, () => {}); return r; };
+globalThis.fetch = async (...a: Parameters<typeof fetch>) => { const r = await plain(...a); if (String(a[0]).includes("openrouter.ai")) r.clone().text().then((t) => { spent += Number([...t.matchAll(/"cost":\s*([\d.e-]+)/g)].at(-1)?.[1] ?? 0); if (!r.ok) console.log(`     ${r.status} ${t.slice(0, 200)}`); }, () => {}); return r; };
 
 const flatWords = (s: string) => wordsIn(s).map((w) => w.w);
 /** Share of the words that came back, in order. */

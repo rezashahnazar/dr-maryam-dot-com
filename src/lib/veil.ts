@@ -73,8 +73,9 @@ export class Veil {
   }
   /** Whoever a run of words can only mean, if this person may see them; otherwise a name that means nobody in particular. */
   private who(run: string[], said: string, known: Known[]) {
-    const fit = known.filter((k) => k.words.some((_, i) => run.every((w, j) => k.words[i + j] === w))), ids = [...new Set(fit.map((k) => k.id))];
-    return ids.length === 1 && ids[0] && fit[0]!.mine ? this.person(ids[0], fit[0]!.name) : this.put("N", { text: said });
+    const fit = known.filter((k) => k.words.some((_, i) => run.every((w, j) => k.words[i + j] === w))), one = fit.find((k) => k.id);
+    // The same full name on a message or a request is taken for the same person; any other is not.
+    return one?.mine && fit.every((k) => k.id === one.id || (!k.id && k.words.join(" ") === one.words.join(" "))) ? this.person(one.id!, one.name) : this.put("N", { text: said });
   }
   /** `typed` is what a person wrote here: every word nobody knows is hidden. In the clinic's own texts only what may be a name is. */
   private cover(raw: string, known: Known[], typed: boolean) {
@@ -89,7 +90,7 @@ export class Veil {
     const marked = [...text.matchAll(TAG)].map((m) => [m.index, m.index + m[0].length] as const), list = wordsIn(text).filter((w) => !marked.some(([a, b]) => w.from >= a && w.to <= b));
     const parts = new Set(known.flatMap((k) => k.words)), hidden: (string | null)[] = list.map(() => null), said = (i: number, j: number) => text.slice(list[i]!.from, list[j]!.to);
     // Next to each other: nothing between them but a space or a half space.
-    const joined = (i: number) => i > 0 && /^[\s\u200c]*$/.test(text.slice(list[i - 1]!.to, list[i]!.from));
+    const joined = (i: number) => i > 0 && i < list.length && /^[\s\u200c]*$/.test(text.slice(list[i - 1]!.to, list[i]!.from));
     // Two words or more that stand together in somebody's name, the longest first.
     for (let i = 0; i < list.length; i++) for (let j = Math.min(list.length - 1, i + 4); j > i; j--) {
       const run = list.slice(i, j + 1).map((w) => w.w);
@@ -98,11 +99,22 @@ export class Veil {
       for (let k = i; k <= j; k++) hidden[k] = k === i ? tag : "";
       i = j; break;
     }
-    for (let i = 0; i < list.length; i++) {
+    // Then every word by itself: a name for sure, a word nobody knows, or neither.
+    const kind = list.map((): "name" | "odd" | null => null);
+    for (const [i, { w }] of list.entries()) {
       if (hidden[i] !== null) continue;
-      const w = list[i]!.w, near = joined(i) && hidden[i - 1] !== null && hidden[i - 1] !== undefined, titled = joined(i) && TITLES.has(list[i - 1]!.w), odd = !exact(w) && !bent(w);
-      const named = GIVEN.has(w) || (parts.has(w) && (odd || near)) || (near && !exact(w) && familyEnd.test(w));
-      if (named || (odd && (typed || titled || (joined(i + 1) && ["هستم", "ام"].includes(list[i + 1]?.w ?? ""))))) hidden[i] = typed && parts.has(w) ? this.who([w], said(i, i), known) : this.put(GIVEN.has(w) || titled ? "N" : "W", { text: said(i, i) });
+      const near = joined(i) && (hidden[i - 1] !== null || kind[i - 1] !== null), titled = joined(i) && TITLES.has(list[i - 1]!.w), odd = !exact(w) && !bent(w);
+      if (GIVEN.has(w) || (parts.has(w) && (odd || near)) || (near && !exact(w) && familyEnd.test(w)) || (odd && titled)) kind[i] = "name";
+      else if (odd && (typed || (joined(i + 1) && ["هستم", "ام"].includes(list[i + 1]!.w)))) kind[i] = "odd";
+    }
+    // Neighbours are one name: "گلناز افشاری‌نیا" is not the Golnaz who is known here.
+    for (let i = 0; i < list.length; i++) {
+      if (kind[i] === null) continue;
+      let j = i; while (j - i < 3 && joined(j + 1) && kind[j + 1] != null) j++;
+      const names = kind.slice(i, j + 1).includes("name");
+      hidden[i] = typed && i === j && parts.has(list[i]!.w) ? this.who([list[i]!.w], said(i, i), known) : this.put(names || !typed ? "N" : "W", { text: said(i, j) });
+      for (let k = i + 1; k <= j; k++) hidden[k] = "";
+      i = j;
     }
     let out = "", at = 0;
     for (const [i, w] of list.entries()) if (hidden[i] !== null) { if (hidden[i]) { out += text.slice(at, w.from) + hidden[i]; } at = w.to; }
