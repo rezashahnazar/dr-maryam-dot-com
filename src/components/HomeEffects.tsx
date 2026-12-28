@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { useMoving } from "@/client/motion";
 import { Liquid } from "@/client/liquid.js";
+import type { Lang } from "@/content/lang";
+import { words } from "@/content/words";
 import { today, weekdayOf } from "@/lib/days";
 
 type Water = ReturnType<typeof Liquid>;
@@ -12,7 +14,7 @@ const WIDE = { discs: [[546, 688, 397], [915, 683, 401]], k: 0.99, drops: [[727,
 const TALL = { discs: [[366, 508, 268], [615, 505, 271]], k: 0.67, drops: [[488, 573], [707, 583], [722, 645], [430, 430]], lens: [838, 752, 74] };
 
 /** The home page's one living photograph, and today's place in the week. */
-export function HomeEffects() {
+export function HomeEffects({ lang }: { lang: Lang }) {
   const moving = useMoving();
   const water = useRef<Water | null>(null);
 
@@ -22,13 +24,13 @@ export function HomeEffects() {
     const quiet = setTimeout(() => void fetch("/api/times").then((r) => r.json()).then(({ closed }: { closed: { day: string; office: string | null }[] }) => {
       for (const c of closed) {
         const li = document.querySelector<HTMLElement>(`.week li[data-day="${weekdayOf(c.day)}"][data-office]`), b = li?.querySelector("b");
-        if (li && b && (!c.office || c.office === li.dataset.office)) { li.classList.add("shut"); b.textContent = "تعطیل"; }
+        if (li && b && (!c.office || c.office === li.dataset.office)) { li.classList.add("shut"); b.textContent = words[lang].closed; }
       }
     }).catch(() => {}), 1200);
 
     const img = document.querySelector<HTMLImageElement>(".hero .photo img")!;
     const host = img.closest<HTMLElement>(".hero")!;
-    const hero = Liquid(img, { host, spec: () => (img.naturalWidth > img.naturalHeight ? WIDE : TALL) });
+    const hero = Liquid(img, { host, mirrored: lang === "en", spec: () => (img.naturalWidth > img.naturalHeight ? WIDE : TALL) });
     water.current = hero;
     const seen = new IntersectionObserver(([e]) => hero?.see(e!.isIntersecting));
     seen.observe(host);
@@ -38,7 +40,7 @@ export function HomeEffects() {
       hero?.destroy();
       water.current = null;
     };
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     water.current?.play(moving);

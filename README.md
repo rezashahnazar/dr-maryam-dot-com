@@ -1,6 +1,6 @@
 # dr-maryam.com
 
-The website of Dr. Maryam Hajibabaei, dermatologist, with offices in Karaj and Tehran. Persian, right to left.
+The website of Dr. Maryam Hajibabaei, dermatologist, with offices in Karaj and Tehran. Persian, right to left, with its public pages in English too.
 
 Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 
@@ -15,6 +15,7 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/book` | Request a visit. Real free times once the hours are written in the app, otherwise a day; the office phones to confirm |
 | `/visit/…` | One visit, from the link in its email: time, place, and a way to cancel |
 | `/sooner/…` | An earlier time that opened, for someone who asked to hear about one |
+| `/en/…` | The pages above in English, one for one. See “Two languages” |
 | `/before-after` | Pairs of photos the doctor published. The page and its links exist only when there is at least one |
 | `/r/…` | Short links for reels. They count openings and mark a later booking with the reel |
 | `/my/…` | A patient's private page: treatments, lot numbers, next visit, aftercare, warning signs |
@@ -27,6 +28,16 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 
 Facts about the practice are in `src/content/practice.ts`, treatment text in `src/content/treatments.ts`,
 common questions in `src/content/faq.ts`.
+
+### Two languages
+
+Each public page is one component in `src/components/pages`, drawn in Persian at its own address and in English under `/en`.
+English facts, treatments and the names of the price rows are in `src/content/en.ts`, and `src/content/said.ts` picks the
+language. A treatment, a question or a price row without its English fails `tests/english.test.ts`.
+
+- `/before-after` and `/read` stay Persian: the doctor writes their words herself. So do `/me`, the question guide and the clinic app.
+- The language has to be right in the HTML, so every part of the app has its own root layout around `src/components/Root.tsx`.
+- A visit remembers the language it was asked for in. Its letters, its calendar entry and the page they lead to follow it.
 
 ## The clinic app
 

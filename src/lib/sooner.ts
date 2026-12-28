@@ -2,20 +2,20 @@
  * When a time opens because someone else cannot come, the people who asked to come sooner are told at once.
  * The first to press the link gets it, and the visit they already had becomes free for the next person.
  */
-import { offices, type OfficeId } from "@/content/practice";
+import type { Lang } from "@/content/lang";
+import type { OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
-import { faDigits, longDay, today } from "./days";
+import { today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { normalMobile, readEmail, tidyName, validName } from "./input";
-import { letters, mailOn, moment, tellOffice } from "./mail";
-import { ORIGIN } from "./origin";
+import { letters, mailOn, moment, soonerLetter, tellOffice } from "./mail";
 import { Refused } from "./refused";
 import { bookingRules, isFree } from "./schedule";
 import type { Staff } from "./staff";
 import { createRequest, type Status } from "./visits";
 
-export type Wait = { id: string; office: OfficeId; name: string; mobile: string; email: string | null; patient_id: string | null; created_at: Date; day: string | null; clock: string | null };
-const cols = "w.id, w.office, w.name, w.mobile, w.email, w.patient_id, w.created_at, v.day, v.clock";
+export type Wait = { id: string; office: OfficeId; name: string; mobile: string; email: string | null; patient_id: string | null; created_at: Date; day: string | null; clock: string | null; /** Of the visit they already have. */ lang: Lang | null };
+const cols = "w.id, w.office, w.name, w.mobile, w.email, w.patient_id, w.created_at, v.day, v.clock, v.lang";
 // Someone whose own visit has come, or was cancelled, is no longer waiting.
 const live = "w.status = 'open' and (w.visit_id is null or (v.status in ('new', 'confirmed') and v.day >= $1))";
 export const waitlist = (q: Q, s: Staff, now = today()) => many<Wait>(q, `select ${cols} from clinic.waitlist w left join clinic.visits v on v.id = w.visit_id where ${live} and w.office = any($2) order by w.created_at limit 200`, [now, s.offices]);
@@ -42,8 +42,7 @@ export async function timeFreed(q: Q, f: { office: OfficeId; day: string; clock:
   const who = (await many<Wait>(q, `select ${cols} from clinic.waitlist w left join clinic.visits v on v.id = w.visit_id where ${live} and w.office = $2 and (v.day is null or v.day > $3 or (v.day = $3 and v.clock > $4)) order by w.created_at limit ${AT_ONCE}`, [today(now), f.office, f.day, f.clock]));
   if (!who.length || !(await isFree(q, f.office, f.day, f.clock, now))) return;
   const { id } = (await one<{ id: string }>(q, "insert into clinic.freed (office, day, clock) values ($1, $2, $3) returning id", [f.office, f.day, f.clock]))!;
-  if (mailOn()) for (const w of who) if (w.email) await q.query("insert into clinic.outbox (kind, email, subject, body) values ('sooner', $1, $2, $3)", [w.email, `یک وقت زودتر خالی شد: ${longDay(f.day)}`,
-    `سلام ${w.name}،\n\nدر مطب ${offices[f.office].name} یک وقت خالی شد: ${longDay(f.day)}، ساعت ${faDigits(f.clock)}.\n\nبرای گرفتن آن:\n${ORIGIN}/sooner/${w.id}?time=${id}\n\nاین وقت به اولین نفری می‌رسد که آن را بگیرد.${w.day ? " تا آن را نگیرید، نوبت قبلی شما سر جایش هست." : ""}`]);
+  if (mailOn()) for (const w of who) if (w.email) await soonerLetter(q, { email: w.email, name: w.name, lang: w.lang, has: Boolean(w.day) }, { office: f.office, day: f.day, clock: f.clock }, `/sooner/${w.id}?time=${id}`);
 }
 /** Times that opened and are still free, with how many people are waiting to hear by phone. */
 export async function freedTimes(q: Q, mine: readonly OfficeId[], now = new Date()) {

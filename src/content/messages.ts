@@ -1,5 +1,7 @@
-/** What the booking form says when something is not right. */
-export const problems: Record<string, string> = {
+import type { Lang } from "./lang";
+
+/** What the booking form says when something is not right. The server answers with these keys, never with a sentence. */
+const fa: Record<string, string> = {
   office: "مطب را انتخاب کنید.",
   day: "یک روز را انتخاب کنید.",
   clock: "یکی از ساعت‌های خالی را انتخاب کنید.",
@@ -12,4 +14,18 @@ export const problems: Record<string, string> = {
   closed: "رزرو آنلاین فعلاً فعال نیست. با مطب تماس بگیرید.",
   server: "درخواست ثبت نشد. دوباره امتحان کنید یا با مطب تماس بگیرید.",
 };
-export const problem = (why: unknown) => problems[typeof why === "string" ? why : ""] ?? problems.server!;
+const en: Record<string, string> = {
+  office: "Choose an office.",
+  day: "Choose a day.",
+  clock: "Choose one of the free times.",
+  taken: "Someone has just taken this time. Choose another one.",
+  email: "This email address is not right. You can leave it empty.",
+  name: "Write your first and last name.",
+  mobile: "Write a complete Iranian mobile number, such as 0912 123 4567. If you do not have one, phone the office.",
+  too_many: "This number already has several open requests. To change them, phone the office.",
+  rate: "Too many requests have arrived. Try again a little later, or phone the office.",
+  closed: "Online booking is closed for now. Phone the office.",
+  server: "The request was not saved. Try again, or phone the office.",
+};
+export const problems: Record<Lang, Record<string, string>> = { fa, en };
+export const problem = (why: unknown, lang: Lang = "fa") => problems[lang][typeof why === "string" ? why : ""] ?? problems[lang].server!;

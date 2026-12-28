@@ -19,7 +19,7 @@ export default async function BeforeAfter() {
   return (
     <>
       <JsonLd data={graph(person(), breadcrumbs([[doctor.name, "/"], ["قبل و بعد", "/before-after"]]))} />
-      <Header />
+      <Header path="/before-after" />
       <main className="page">
         <h1>قبل و بعد</h1>
         <p className="lead">{pairNote()}</p>
@@ -31,7 +31,7 @@ export default async function BeforeAfter() {
         ))}
         <div className="p-cta"><a className="btn" href="/book" data-book="">رزرو نوبت</a></div>
       </main>
-      <Footer />
+      <Footer path="/before-after" />
     </>
   );
 }

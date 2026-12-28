@@ -1,6 +1,9 @@
 import heroTall from "@/assets/img/hero-tall.webp";
 import heroWide from "@/assets/img/hero-wide.webp";
-import { doctor, officeIds, officeOn, offices, type Weekday } from "@/content/practice";
+import { at, type Lang } from "@/content/lang";
+import { officeIds, officeOn, type Weekday } from "@/content/practice";
+import { doctorIn, officeIn, weekIn } from "@/content/said";
+import { words } from "@/content/words";
 
 /** The Iranian week, Saturday first. */
 const WEEK: readonly [Weekday, string, string][] = [
@@ -8,7 +11,8 @@ const WEEK: readonly [Weekday, string, string][] = [
   ["Wed", "چهارشنبه", "چ"], ["Thu", "پنجشنبه", "پ"], ["Fri", "جمعه", "ج"],
 ];
 
-export function Hero() {
+export function Hero({ lang }: { lang: Lang }) {
+  const fa = lang === "fa", w = words[lang], doctor = doctorIn(lang), strip = fa ? WEEK : weekIn(lang).map((x) => [x.day, x.full, x.short] as const);
   return (
     <section className="hero" aria-labelledby="name">
       <link rel="preload" as="image" href={heroWide.src} media="(min-width:901px)" fetchPriority="high" />
@@ -23,40 +27,40 @@ export function Hero() {
 
       <div className="intro">
         <h1 id="name">{doctor.name}</h1>
-        <p>{doctor.specialty}.<br />دانش‌آموخته‌ی {doctor.school}.</p>
+        <p><span>{doctor.title}.</span> <span>{doctor.training}.</span></p>
         <div className="acts">
-          <a className="btn" href="/book" data-book="">رزرو نوبت</a>
-          <a className="btn quiet" href="#treatments">درمان‌ها</a>
+          <a className="btn" href={at(lang, "/book")} data-book="">{w.book}</a>
+          <a className="btn quiet" href="#treatments">{w.treatments}</a>
         </div>
       </div>
 
       <div className="week">
-        <ol aria-label="برنامه‌ی هفتگی مطب‌ها">
-          {WEEK.map(([day, long, short], i) => {
+        <ol aria-label={w.weekly}>
+          {strip.map(([day, long, short], i) => {
             const office = officeOn(day);
             const label = (
               <>
                 <span className="d"><span className="long">{long}</span><abbr title={long} aria-hidden="true">{short}</abbr></span>
-                <span className="now">امروز</span>
+                <span className="now">{w.today}</span>
               </>
             );
             return (
               <li key={day} data-day={day} data-office={office ?? undefined} style={{ ["--i" as string]: i }}>
                 {office ? (
-                  <a href={`/book?office=${office}`} data-book={office}>{label}<b>{offices[office].name}</b></a>
+                  <a href={at(lang, `/book?office=${office}`)} data-book={office}>{label}<b>{officeIn(lang, office).name}</b></a>
                 ) : (
-                  <span>{label}<b aria-label="مطب ندارد">تعطیل</b></span>
+                  <span>{label}<b {...(fa && { "aria-label": "مطب ندارد" })}>{w.closed}</b></span>
                 )}
               </li>
             );
           })}
         </ol>
         <ul>
-          {officeIds.map((id) => (
-            <li key={id} data-office={id}>
-              <a href={`tel:${offices[id].tel}`}>
-                <span>مطب {offices[id].name}</span>
-                <bdi dir="ltr">{offices[id].phone}</bdi>
+          {officeIds.map((id) => officeIn(lang, id)).map((o) => (
+            <li key={o.id} data-office={o.id}>
+              <a href={`tel:${o.tel}`}>
+                <span>{o.label}</span>
+                <bdi dir="ltr">{o.phone}</bdi>
               </a>
             </li>
           ))}

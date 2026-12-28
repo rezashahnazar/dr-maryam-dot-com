@@ -1,4 +1,5 @@
 /** What a request for a visit must look like. The form and the server use the same rules. */
+import { isLang, type Lang } from "@/content/lang";
 import { isOfficeId, type OfficeId } from "@/content/practice";
 import { DAYS_OFFERED, latinDigits, nextDays } from "./days";
 
@@ -14,7 +15,7 @@ export function normalMobile(raw: string) {
 /** One plain address, or null. */
 export const readEmail = (raw: string) => { const e = raw.trim().toLowerCase(); return e.length <= 120 && /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(e) ? e : null; };
 
-export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string; clock?: string | null; email?: string | null; news?: boolean };
+export type NewRequest = { office: OfficeId; day: string; name: string; mobile: string; clock?: string | null; email?: string | null; news?: boolean; /** The language of the form. Left out when the clinic writes the visit down itself. */ lang?: Lang };
 export type Problem = "office" | "day" | "clock" | "name" | "mobile" | "email";
 /** The days and times on offer when the request arrived. */
 export type OnOffer = { day: string; times: string[] | null }[];
@@ -36,7 +37,7 @@ export function readRequest(data: Record<string, unknown>, now = new Date(), off
   if (!mobile) return { ok: false, why: "mobile" };
   const email = text("email").trim() ? readEmail(text("email")) : null;
   if (text("email").trim() && !email) return { ok: false, why: "email" };
-  return { ok: true, value: { office, day, name, mobile, ...(offer?.times ? { clock } : {}), ...(email ? { email, ...(data.news ? { news: true } : {}) } : {}) } };
+  return { ok: true, value: { office, day, name, mobile, ...(offer?.times ? { clock } : {}), ...(email ? { email, ...(data.news ? { news: true } : {}) } : {}), ...(isLang(data.lang) ? { lang: data.lang } : {}) } };
 }
 
 /** Whole tomans from "۳٬۹۰۰٬۰۰۰" or "3900000". Null when it is not a number. */

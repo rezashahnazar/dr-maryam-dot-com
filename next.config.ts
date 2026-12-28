@@ -26,11 +26,19 @@ const csp = [
 /** The box reader in the clinic app is WebAssembly. No public page may run any. */
 const clinicCsp = csp.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
 
+/** Addresses that belong to one person. */
+const secret = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+];
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ["pg", "@electric-sql/pglite"],
-  experimental: { serverActions: { bodySizeLimit: "1mb" } },
+  // Several root layouts, one for each language and part, leave no single one to hold a 404 for unknown addresses.
+  experimental: { serverActions: { bodySizeLimit: "1mb" }, globalNotFound: true },
   // The embedded database is only for the demo and the tests.
   ...(demo
     ? { outputFileTracingIncludes: { "/*": ["./migrations/*.sql", "./src/assets/demo/*.jpg", "./node_modules/@electric-sql/pglite/dist/*.{wasm,data,js}"] } }
@@ -57,17 +65,14 @@ const config: NextConfig = {
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     {
       source: "/:private(clinic|me|my|c|g|n|how|visit|sooner)/:path*",
-      headers: [
-        { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        { key: "Cache-Control", value: "private, no-store" },
-        { key: "Referrer-Policy", value: "no-referrer" },
-      ],
+      headers: secret,
     },
+    { source: "/en/:private(visit|sooner)/:path*", headers: secret },
   ],
   // Addresses from the earlier sites.
   redirects: async () => [
     // An office computer serves the clinic app only.
-    ...(process.env.CLINIC_HUB === "1" ? ["/", "/book", "/prices", "/treatments/:path*", "/offices/:path*"].map((source) => ({ source, destination: "/clinic", permanent: false })) : []),
+    ...(process.env.CLINIC_HUB === "1" ? ["/", "/book", "/prices", "/treatments/:path*", "/offices/:path*", "/en/:path*"].map((source) => ({ source, destination: "/clinic", permanent: false })) : []),
     { source: "/desk/:path*", destination: "/clinic", permanent: false },
     { source: "/gallery", destination: "/treatments", permanent: true },
     { source: "/auth/:path*", destination: "/book", permanent: false },

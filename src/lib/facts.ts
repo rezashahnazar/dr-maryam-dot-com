@@ -8,6 +8,8 @@ import { log, type Staff } from "./staff";
 
 export type Facts = { unit: Partial<Record<OfficeId, string>>; visit: number | null; council: string | null; english: boolean };
 const none: Facts = { unit: {}, visit: null, council: null, english: false };
+/** What a visit costs, written out, or nothing while she has not said. */
+export const visitFee = (f: Facts, lang: "fa" | "en") => (f.visit ? (lang === "fa" ? `${f.visit.toLocaleString("fa-IR")} تومان` : `${f.visit.toLocaleString("en-US")} tomans`) : null);
 export const factsOf = async (q: Q): Promise<Facts> => ({ ...none, ...(await one<{ value: Partial<Facts> }>(q, "select value from clinic.settings where key = 'facts'"))?.value });
 /** Read once for each page built, and never in the way of one. */
 export const publicFacts = cache(async (): Promise<Facts> => (hasDb() ? factsOf(pool()).catch(() => none) : none));

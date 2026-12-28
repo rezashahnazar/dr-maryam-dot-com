@@ -147,7 +147,7 @@ describe("letters", () => {
   it("keeps a letter that was refused, and gives up after five tries", async () => {
     await db.query("insert into clinic.outbox (kind, email, subject, body) values ('office', 'x@example.com', 's', 'b')");
     answer = () => new Response("bad key", { status: 401 });
-    for (let i = 0; i < 6; i++) { await db.query("update clinic.outbox set created_at = now() - interval '2 hours' where status = 'waiting'"); await flush(db); }
+    for (let i = 0; i < 6; i++) { await db.query("update clinic.outbox set created_at = now() - interval '2 hours', handed_at = handed_at - interval '2 hours' where status = 'waiting'"); await flush(db); }
     expect(await one(db, "select status, tries, problem from clinic.outbox where email = 'x@example.com'")).toEqual({ status: "failed", tries: 5, problem: "401 bad key" });
   });
   it("sends one summary a day, with numbers and no names", async () => {

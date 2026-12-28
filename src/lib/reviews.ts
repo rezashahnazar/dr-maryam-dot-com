@@ -1,5 +1,7 @@
 /** One letter after a visit, the same words to everyone, whether they were pleased or not. Nothing is offered for writing. */
-import { officeIds, offices, type OfficeId } from "@/content/practice";
+import type { Lang } from "@/content/lang";
+import { officeIds, type OfficeId } from "@/content/practice";
+import { officeIn } from "@/content/said";
 import { doctorOnly } from "./access";
 import { addDays, today } from "./days";
 import { many, one, transaction, type Db, type Q } from "./db";
@@ -27,13 +29,13 @@ export async function askReviews(db: Db, day = today()) {
   if (!mailOn()) return 0;
   const r = await reviewRules(db), open = officeIds.filter((o) => r[o]);
   if (!open.length) return 0;
-  const due = await many<{ id: string; name: string; email: string; office: OfficeId }>(db, `select distinct on (p.id) p.id, p.name, coalesce(p.email, v.email) as email, v.office from clinic.visits v join clinic.patients p on p.id = v.patient_id
+  const due = await many<{ id: string; name: string; email: string; office: OfficeId; lang: Lang }>(db, `select distinct on (p.id) p.id, p.name, coalesce(p.email, v.email) as email, v.office, v.lang from clinic.visits v join clinic.patients p on p.id = v.patient_id
     where v.status = 'done' and v.office = any($1) and v.day between $2 and $3 and coalesce(p.email, v.email) is not null and (p.review_asked_at is null or p.review_asked_at < now() - interval '1 year')
       and not exists (select 1 from clinic.checkins c where c.patient_id = p.id and c.feeling = 'warning' and c.seen_at is null) order by p.id, v.day desc limit 200`, [open, addDays(day, -r.days - 4), addDays(day, -r.days)]);
   let n = 0;
   for (const p of due) await transaction(db, async (c) => {
     if (!(await one(c, "update clinic.patients set review_asked_at = now() where id = $1 and (review_asked_at is null or review_asked_at < now() - interval '1 year') returning id", [p.id]))) return;
-    await reviewLetter(c, p, offices[p.office].phone, r[p.office]!);
+    await reviewLetter(c, p, officeIn(p.lang, p.office).phone, r[p.office]!);
     n++;
   });
   return n;

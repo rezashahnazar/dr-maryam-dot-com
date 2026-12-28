@@ -3,11 +3,14 @@
  * A reminder is handed over as soon as the visit is confirmed, so it goes out even if nothing here is running then.
  * No letter says why someone is coming.
  */
+import { at, type Lang } from "@/content/lang";
 import { doctor, offices, type OfficeId } from "@/content/practice";
-import { addDays, faDigits, longDay, shortDay, today } from "./days";
+import { doctorIn, officeIn } from "@/content/said";
+import { addDays, dayIn, faDigits, longDay, shortDay, today } from "./days";
 import { many, one, transaction, type Db, type Q } from "./db";
 import { signs } from "@/content/signs";
 import { demo } from "./mode";
+import { factsOf } from "./facts";
 import { ORIGIN } from "./origin";
 import type { Alert } from "./staff";
 
@@ -19,12 +22,26 @@ const API = process.env.RESEND_URL || "https://api.resend.com";
 export const moment = (day: string, clock: string) => new Date(`${day}T${clock}:00+03:30`);
 const REMIND_AT = "18:00";
 
-type V = { id: string; office: OfficeId; day: string; clock: string | null; minutes: number; name: string; status: string; email: string | null; known: boolean };
-const visitFor = (q: Q, id: string) => one<V>(q, "select v.id, v.office, v.day, v.clock, v.minutes, v.name, v.status, coalesce(v.email, p.email) as email, p.email is not null as known from clinic.visits v left join clinic.patients p on p.id = v.patient_id where v.id = $1", [id]);
+type V = { id: string; office: OfficeId; day: string; clock: string | null; minutes: number; name: string; status: string; lang: Lang; email: string | null; known: boolean };
+const visitFor = (q: Q, id: string) => one<V>(q, "select v.id, v.office, v.day, v.clock, v.minutes, v.name, v.status, v.lang, coalesce(v.email, p.email) as email, p.email is not null as known from clinic.visits v left join clinic.patients p on p.id = v.patient_id where v.id = $1", [id]);
 
-const place = (o: OfficeId) => `مطب ${offices[o].name}: ${offices[o].address}\nنقشه: ${offices[o].map}\nتلفن: ${offices[o].phone}`;
-const slot = (v: V) => `${longDay(v.day)}${v.clock ? `، ساعت ${faDigits(v.clock)}` : ""}`;
-const change = (v: V) => `اگر نمی‌توانید بیایید، از اینجا خبر بدهید تا وقت به کس دیگری برسد:\n${ORIGIN}/visit/${v.id}`;
+/** Every sentence of the letters about a visit, in the language it was asked for in. */
+const place = (l: Lang, office: OfficeId, unit?: string) => { const o = officeIn(l, office, unit); return l === "fa" ? `${o.label}: ${o.address}\nنقشه: ${o.map}\nتلفن: ${o.phone}` : `${o.label}: ${o.address}\nMap: ${o.map}\nPhone: ${o.phone}`; };
+export const slot = (l: Lang, v: { day: string; clock: string | null }) => `${dayIn.long(l, v.day)}${v.clock ? (l === "fa" ? `، ساعت ${faDigits(v.clock)}` : `, ${v.clock}`) : ""}`;
+const visitWords = {
+  fa: {
+    change: (id: string) => `اگر نمی‌توانید بیایید، از اینجا خبر بدهید تا وقت به کس دیگری برسد:\n${ORIGIN}/visit/${id}`,
+    confirm: (v: V, moved: boolean, slot: string, rest: string) => [moved ? `زمان نوبت شما تغییر کرد: ${slot}` : `نوبت شما: ${slot}`, `سلام ${v.name}،\n\nنوبت شما در مطب ${doctor.name} برای ${slot} ثبت شد.\n\n${rest}${v.known ? `\n\nنوبت‌ها و برنامه‌ی شما: ${ORIGIN}/me` : ""}`],
+    remind: (v: V, slot: string, rest: string) => [`یادآوری نوبت: ${slot}`, `سلام ${v.name}،\n\nفردا، ${slot}، در مطب ${doctor.name} منتظر شما هستیم.\n\n${rest}`],
+    cancel: (v: V, slot: string) => [`نوبت شما لغو شد: ${slot}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot} لغو شد.\nبرای گرفتن نوبت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`],
+  },
+  en: {
+    change: (id: string) => `If you cannot come, let us know here so the time can go to someone else:\n${ORIGIN}/en/visit/${id}`,
+    confirm: (v: V, moved: boolean, slot: string, rest: string) => [moved ? `The time of your visit has changed: ${slot}` : `Your visit: ${slot}`, `Hello ${v.name},\n\nYour visit at the office of ${doctor.latin} is set for ${slot}.\n\n${rest}${v.known ? `\n\nYour visits and plan, in Persian: ${ORIGIN}/me` : ""}`],
+    remind: (v: V, slot: string, rest: string) => [`Reminder of your visit: ${slot}`, `Hello ${v.name},\n\nWe expect you tomorrow, ${slot}, at the office of ${doctor.latin}.\n\n${rest}`],
+    cancel: (v: V, slot: string) => [`Your visit is cancelled: ${slot}`, `Hello ${v.name},\n\nYour visit on ${slot} is cancelled.\nTo book another time: ${ORIGIN}/en/book?office=${v.office}\nPhone of the ${offices[v.office].nameEn} office: ${offices[v.office].phoneEn}`],
+  },
+} as const satisfies Record<Lang, unknown>;
 
 /** Brings a visit's letters in line with the visit. Call inside the transaction that changed it. */
 export async function letters(q: Q, id: string, now = new Date()) {
@@ -34,12 +51,22 @@ export async function letters(q: Q, id: string, now = new Date()) {
   const told = await one<{ n: number }>(q, "select count(*)::int as n from clinic.outbox where visit_id = $1 and kind = 'confirm' and status in ('waiting', 'handed')", [id]);
   await q.query("update clinic.outbox set status = 'dropped' where visit_id = $1 and kind in ('confirm', 'remind') and (status = 'waiting' or (status = 'handed' and send_at > $2))", [id, now]);
   if (!v.email || v.day < today(now)) return;
-  const put = (kind: string, subject: string, body: string, at = now) => q.query("insert into clinic.outbox (kind, visit_id, email, subject, body, send_at) values ($1, $2, $3, $4, $5, $6)", [kind, id, v.email, subject, body, at]);
+  const w = visitWords[v.lang], when = slot(v.lang, v), rest = `${place(v.lang, v.office, (await factsOf(q)).unit[v.office])}\n\n${w.change(v.id)}`;
+  const put = (kind: string, [subject, body]: readonly string[], at = now) => q.query("insert into clinic.outbox (kind, visit_id, email, subject, body, send_at, lang) values ($1, $2, $3, $4, $5, $6, $7)", [kind, id, v.email, subject, body, at, v.lang]);
   if (v.status === "confirmed") {
-    await put("confirm", told?.n ? `زمان نوبت شما تغییر کرد: ${slot(v)}` : `نوبت شما: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما در مطب ${doctor.name} برای ${slot(v)} ثبت شد.\n\n${place(v.office)}\n\n${change(v)}${v.known ? `\n\nنوبت‌ها و برنامه‌ی شما: ${ORIGIN}/me` : ""}`);
+    await put("confirm", w.confirm(v, Boolean(told?.n), when, rest));
     const at = moment(addDays(v.day, -1), REMIND_AT);
-    if (at.getTime() - now.getTime() > 2 * 36e5) await put("remind", `یادآوری نوبت: ${slot(v)}`, `سلام ${v.name}،\n\nفردا، ${slot(v)}، در مطب ${doctor.name} منتظر شما هستیم.\n\n${place(v.office)}\n\n${change(v)}`, at);
-  } else if (v.status === "cancelled" && told?.n) await put("cancel", `نوبت شما لغو شد: ${slot(v)}`, `سلام ${v.name}،\n\nنوبت شما برای ${slot(v)} لغو شد.\nبرای گرفتن نوبت دیگر: ${ORIGIN}/book?office=${v.office}\nتلفن مطب ${offices[v.office].name}: ${offices[v.office].phone}`);
+    if (at.getTime() - now.getTime() > 2 * 36e5) await put("remind", w.remind(v, when, rest), at);
+  } else if (v.status === "cancelled" && told?.n) await put("cancel", w.cancel(v, when));
+}
+
+/** A time opened for someone who asked to come sooner. */
+export async function soonerLetter(q: Q, to: { email: string; name: string; lang: Lang | null; /** They already have a later visit. */ has: boolean }, f: { office: OfficeId; day: string; clock: string }, path: string) {
+  const l = to.lang ?? "fa", o = officeIn(l, f.office), link = `${ORIGIN}${at(l, path)}`;
+  const [subject, body] = l === "fa"
+    ? [`یک وقت زودتر خالی شد: ${longDay(f.day)}`, `سلام ${to.name}،\n\nدر ${o.label} یک وقت خالی شد: ${slot(l, f)}.\n\nبرای گرفتن آن:\n${link}\n\nاین وقت به اولین نفری می‌رسد که آن را بگیرد.${to.has ? " تا آن را نگیرید، نوبت قبلی شما سر جایش هست." : ""}`]
+    : [`An earlier time has opened: ${dayIn.long(l, f.day)}`, `Hello ${to.name},\n\nA time has opened at the ${o.label}: ${slot(l, f)}.\n\nTo take it:\n${link}\n\nIt goes to the first person who takes it.${to.has ? " Until you take it, your present visit stays as it is." : ""}`];
+  await q.query("insert into clinic.outbox (kind, email, subject, body, lang) values ('sooner', $1, $2, $3, $4)", [to.email, subject, body, l]);
 }
 
 /** Asks how someone is. It names no treatment, and says at once what should not wait for an answer. */
@@ -48,9 +75,11 @@ export async function followupLetter(q: Q, f: { id: string; name: string; email:
     `سلام ${f.name}،\n\nمی‌خواهیم بدانیم بعد از آخرین مراجعه حالتان چطور است.\n\nبه ما بگویید:\n${ORIGIN}/how/${f.id}\n\nاگر یکی از این‌ها را دارید، منتظر جواب نمانید و همین حالا تماس بگیرید: ${Object.values(signs).join("، ")}.\nکرج: ${offices.karaj.phone}\nتهران: ${offices.tehran.phone}\nاورژانس: ۱۱۵`]);
 }
 
-export async function reviewLetter(q: Q, p: { name: string; email: string }, phone: string, link: string) {
-  await q.query("insert into clinic.outbox (kind, email, subject, body) values ('review', $1, $2, $3)", [p.email, `تجربه‌ی شما از مطب ${doctor.name}`,
-    `سلام ${p.name}،\n\nاز اینکه به مطب آمدید ممنونیم. اگر دوست داشتید، تجربه‌ی خودتان را بنویسید. نظر صادقانه، خوب یا بد، به کسی که دنبال پزشک می‌گردد کمک می‌کند.\n\n${link}\n\nاگر چیزی هست که باید بدانیم، به خود مطب بگویید: ${phone}`]);
+export async function reviewLetter(q: Q, p: { name: string; email: string; lang: Lang }, phone: string, link: string) {
+  const [subject, body] = p.lang === "fa"
+    ? [`تجربه‌ی شما از مطب ${doctor.name}`, `سلام ${p.name}،\n\nاز اینکه به مطب آمدید ممنونیم. اگر دوست داشتید، تجربه‌ی خودتان را بنویسید. نظر صادقانه، خوب یا بد، به کسی که دنبال پزشک می‌گردد کمک می‌کند.\n\n${link}\n\nاگر چیزی هست که باید بدانیم، به خود مطب بگویید: ${phone}`]
+    : [`Your experience at the office of ${doctor.latin}`, `Hello ${p.name},\n\nThank you for coming to the office. If you like, write about your experience. An honest review, good or bad, helps someone who is looking for a doctor.\n\n${link}\n\nIf there is something we should know, tell the office itself: ${phone}`];
+  await q.query("insert into clinic.outbox (kind, email, subject, body, lang) values ('review', $1, $2, $3, $4)", [p.email, subject, body, p.lang]);
 }
 
 /* to the people who work here: no names, only that there is something to look at */
@@ -60,7 +89,8 @@ const put = (q: Q, kind: string, to: string, subject: string, body: string) => q
 async function tell(q: Q, who: Alert, subject: string, body: string) {
   if (mailOn()) for (const to of await alertsTo(q, who)) await put(q, who === "doctor" ? "doctor" : "office", to, subject, body);
 }
-export const tellOffice = (q: Q, office: OfficeId, day: string) => tell(q, office, `درخواست نوبت تازه، مطب ${offices[office].name}`, `یک درخواست نوبت برای ${longDay(day)} ثبت شد.`);
+/** Whoever phones back should know beforehand that the form was filled in English. */
+export const tellOffice = (q: Q, office: OfficeId, day: string, lang: Lang = "fa") => tell(q, office, `درخواست نوبت تازه، مطب ${offices[office].name}`, `یک درخواست نوبت برای ${longDay(day)} ثبت شد.${lang === "en" ? " از صفحه‌ی انگلیسی سایت آمده است." : ""}`);
 export const tellCancelled = (q: Q, office: OfficeId, day: string, clock: string | null) => tell(q, office, `یک نوبت لغو شد، مطب ${offices[office].name}`, `بیمار نوبت ${longDay(day)}${clock ? ` ساعت ${faDigits(clock)}` : ""} را لغو کرد. این وقت خالی است.`);
 export const tellDoctor = (q: Q) => tell(q, "doctor", "یک بیمار علامت هشدار ثبت کرد", "برنامه‌ی مطب را باز کنید. به بیمار گفته شده که همین حالا تماس بگیرد.");
 /** A note from the doctor for whoever looks after the system. It is about a text on the site or in the app, never about a patient. */
@@ -85,21 +115,22 @@ export async function digest(q: Q, day = today()) {
 /* handing them over */
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Gmail and others keep only what is inside the body, so the direction is written on every part that holds words. */
-const RTL = 'dir="rtl" style="direction:rtl;text-align:right;margin:0 0 16px';
-export function html(subject: string, body: string) {
+const way = { fa: 'dir="rtl" style="direction:rtl;text-align:right;', en: 'dir="ltr" style="direction:ltr;text-align:left;' } as const;
+export function html(subject: string, body: string, lang: Lang = "fa") {
+  const side = `${way[lang]}margin:0 0 16px`;
   // A letter with one named link exists for that link, so it is drawn as the thing to press.
   const only = (body.match(/^[^\n]*?:\nhttps:\/\/\S+$/gm) ?? []).length === 1 && (body.match(/https:\/\//g) ?? []).length === 1;
   const link = (_: string, words: string | undefined, u: string) => `<a href="${u}" style="${only && words ? "display:inline-block;padding:9px 24px;border-radius:9px;background:#651d32;color:#fffdfc;text-decoration:none;font-weight:bold" : "color:#651d32"}">${words ?? u.replace(/^https:\/\/(www\.)?/, "")}</a>`;
   const text = escape(body).replace(/^(?:([^\n]*?):[ \n])?(https:\/\/[^\s<]+)$/gm, link).split("\n\n")
-    .map((p) => (/^\d{6}$/.test(p) ? `<p ${RTL};font-size:30px;line-height:1.4;font-weight:bold;color:#651d32"><span dir="ltr" style="letter-spacing:6px">${p}</span></p>` : `<p ${RTL}">${p.replace(/\n/g, "<br>")}</p>`)).join("");
-  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body dir="rtl" style="margin:0;background:#fffdfc"><div dir="rtl" style="direction:rtl;text-align:right;max-width:520px;margin:0 auto;padding:32px 22px;font:16px/2 Tahoma,Arial,sans-serif;color:#2b1018"><p ${RTL};margin-bottom:24px;font-weight:bold;color:#651d32">${doctor.name}</p>${text}</div></body></html>`;
+    .map((p) => (/^\d{6}$/.test(p) ? `<p ${side};font-size:30px;line-height:1.4;font-weight:bold;color:#651d32"><span dir="ltr" style="letter-spacing:6px">${p}</span></p>` : `<p ${side}">${p.replace(/\n/g, "<br>")}</p>`)).join("");
+  return `<!doctype html><html lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body dir="${lang === "fa" ? "rtl" : "ltr"}" style="margin:0;background:#fffdfc"><div ${way[lang]}max-width:520px;margin:0 auto;padding:32px 22px;font:16px/${lang === "fa" ? "2 Tahoma,Arial" : "1.65 Arial,Helvetica"},sans-serif;color:#2b1018"><p ${side};margin-bottom:24px;font-weight:bold;color:#651d32">${doctorIn(lang).name}</p>${text}</div></body></html>`;
 }
 const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 export function calendarFile(v: V) {
   const from = moment(v.day, v.clock!), to = new Date(from.getTime() + v.minutes * 60_000);
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//dr-maryam.com//FA", "BEGIN:VEVENT", `UID:${v.id}@dr-maryam.com`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(from)}`, `DTEND:${utc(to)}`, `SUMMARY:نوبت ${doctor.name}`, `LOCATION:${offices[v.office].address.replace(/([,;])/g, "\\$1")}`, `URL:${offices[v.office].map}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//dr-maryam.com//${v.lang.toUpperCase()}`, "BEGIN:VEVENT", `UID:${v.id}@dr-maryam.com`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(from)}`, `DTEND:${utc(to)}`, `SUMMARY:${v.lang === "fa" ? `نوبت ${doctor.name}` : `Visit to ${doctor.latin}`}`, `LOCATION:${`${officeIn(v.lang, v.office).address}${v.lang === "fa" ? "" : `, ${offices[v.office].nameEn}`}`.replace(/([,;])/g, "\\$1")}`, `URL:${offices[v.office].map}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
-type Letter = { id: string; kind: string; visit_id: string | null; email: string; subject: string; body: string; send_at: Date; tries: number; provider_id: string | null };
+type Letter = { id: string; kind: string; lang: Lang; visit_id: string | null; email: string; subject: string; body: string; send_at: Date; tries: number; provider_id: string | null };
 export const resend = (path: string, init: RequestInit) => fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...init.headers }, signal: AbortSignal.timeout(15_000) });
 
 /** A letter that cannot wait and must not be written down, such as one with a code in it. */
@@ -124,11 +155,11 @@ export async function flush(db: Db, now = new Date()) {
   for (let i = 0; i < 40; i++) {
     const more = await transaction(db, async (c) => {
       // Resend takes letters for up to thirty days ahead. Later ones wait here for the daily run.
-      const l = await one<Letter>(c, "select id, kind, visit_id, email, subject, body, send_at, tries, provider_id from clinic.outbox where status = 'waiting' and send_at < $1::timestamptz + interval '29 days' and (tries = 0 or coalesce(handed_at, created_at) < now() - make_interval(mins => tries * 5)) order by send_at limit 1 for update skip locked", [now]);
+      const l = await one<Letter>(c, "select id, kind, lang, visit_id, email, subject, body, send_at, tries, provider_id from clinic.outbox where status = 'waiting' and send_at < $1::timestamptz + interval '29 days' and (tries = 0 or coalesce(handed_at, created_at) < now() - make_interval(mins => tries * 5)) order by send_at limit 1 for update skip locked", [now]);
       if (!l) return false;
       const v = l.kind === "confirm" && l.visit_id ? await visitFor(c, l.visit_id) : undefined;
       const res = await resend("/emails", { method: "POST", headers: { "Idempotency-Key": l.id }, body: JSON.stringify({
-        from: process.env.MAIL_FROM, to: [l.email], subject: l.subject, text: l.body, html: html(l.subject, l.body),
+        from: process.env.MAIL_FROM, to: [l.email], subject: l.subject, text: l.body, html: html(l.subject, l.body, l.lang),
         ...(l.send_at.getTime() > now.getTime() + 60_000 ? { scheduled_at: l.send_at.toISOString() } : {}),
         ...stopHeaders(l),
         ...(v?.clock ? { attachments: [{ filename: "visit.ics", content: Buffer.from(calendarFile(v)).toString("base64") }] } : {}),

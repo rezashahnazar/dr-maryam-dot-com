@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { groups, inGroup } from "@/content/treatments";
+import { at, type Lang } from "@/content/lang";
+import { listOf } from "@/content/said";
+import { words } from "@/content/words";
 import { Atlas } from "./Atlas";
 
 /** A list you read, and a cross-section of skin that follows it. */
-export function Treatments() {
+export function Treatments({ lang }: { lang: Lang }) {
+  const groups = listOf(lang), w = words[lang];
   const [tab, setTab] = useState(0);
-  const [scene, setScene] = useState(inGroup(groups[0]!.id)[0]!.scene);
+  const [scene, setScene] = useState(groups[0]!.items[0]!.scene);
   const section = useRef<HTMLElement>(null);
   const lists = useRef<HTMLDivElement>(null);
   const tablist = useRef<HTMLDivElement>(null);
@@ -71,11 +74,11 @@ export function Treatments() {
   const choose = (i: number) => {
     if (i === tab) return;
     setTab(i);
-    setScene(inGroup(groups[i]!.id)[0]!.scene);
+    setScene(groups[i]!.items[0]!.scene);
     held.current = { y: scrollY, until: 0 };
   };
   const onKey = (e: KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
+    const onward = lang === "fa" ? "ArrowLeft" : "ArrowRight", back = lang === "fa" ? "ArrowRight" : "ArrowLeft", step = e.key === onward ? 1 : e.key === back ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const n = (i + step + groups.length) % groups.length;
@@ -94,9 +97,9 @@ export function Treatments() {
   return (
     <section className="treatments wrap" id="treatments" aria-labelledby="th" ref={section}>
       <div className="t-head">
-        <h2 id="th">درمان‌ها</h2>
+        <h2 id="th">{w.treatments}</h2>
         <div className="tabs">
-          <div className="tablist" role="tablist" aria-label="دسته‌ی درمان" ref={tablist}>
+          <div className="tablist" role="tablist" aria-label={w.kinds} ref={tablist}>
             {groups.map((g, i) => (
               <button key={g.id} role="tab" type="button" id={`tab-${g.id}`} aria-controls={`panel-${g.id}`} aria-selected={i === tab} tabIndex={i === tab ? 0 : -1} onClick={() => choose(i)} onKeyDown={(e) => onKey(e, i)}>
                 {g.name}
@@ -110,16 +113,16 @@ export function Treatments() {
       </div>
 
       <div className="t-body">
-        <Atlas scene={scene} className="follow" />
+        <Atlas lang={lang} scene={scene} className="follow" />
         <div className="t-lists" ref={lists}>
           {groups.map((g, i) => (
             <ul key={g.id} className="rows" role="tabpanel" id={`panel-${g.id}`} aria-labelledby={`tab-${g.id}`} hidden={i !== tab}>
-              {inGroup(g.id).map((t) => (
+              {g.items.map((t) => (
                 <li key={t.slug} data-scene={t.scene} className={t.scene === scene ? "on" : ""} onClick={(e) => pick(t.scene, e.currentTarget)}>
                   <h3><button type="button" aria-current={t.scene === scene ? "true" : undefined}>{t.name}</button></h3>
                   <p>{t.line}</p>
-                  <a className="more" href={`/treatments/${t.slug}`} onClick={(e) => e.stopPropagation()}>
-                    بیشتر درباره‌ی {t.name}
+                  <a className="more" href={at(lang, `/treatments/${t.slug}`)} onClick={(e) => e.stopPropagation()}>
+                    {w.more(t.inline)}
                   </a>
                 </li>
               ))}
