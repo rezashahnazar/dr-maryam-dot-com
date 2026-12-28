@@ -17,9 +17,11 @@
     "db:migrate": "tsx src/lib/migrate.ts"
   },
   "dependencies": {
+    "@openrouter/ai-sdk-provider": "^3.1.0",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "@vercel/blob": "3.0.1",
+    "ai": "^7.1.21",
     "next": "16.5.3",
     "pg": "8.23.1",
     "qrcode-generator": "^2.0.4",
@@ -27,6 +29,7 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "tsx": "^4",
+    "zod": "^4.6.7",
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
