@@ -10,6 +10,8 @@ import { morning } from "@/lib/club";
 import { digest, flush, flushAll } from "@/lib/mail";
 import { forgetOnce } from "@/lib/once";
 import { askReviews } from "@/lib/reviews";
+import { forgetRuns } from "@/lib/runs";
+import { forgetOld } from "@/lib/turns";
 
 export const maxDuration = 300;
 
@@ -36,6 +38,8 @@ export async function GET(req: Request) {
   await db.query("delete from clinic.challenges where until < now()");
   await db.query("delete from clinic.outbox where created_at < now() - interval '120 days' and status <> 'waiting'");
   await forgetOnce(db);
+  await forgetOld(db);
+  await forgetRuns(db);
   // Words that changed with a new version of the site are told here, once. What is saved in the app is told when it is saved.
   after(() => announceQuietly(db));
   // Reading records ahead takes longer than the answer has to.

@@ -172,7 +172,7 @@ expected. All patients together may ask it 200 questions a day.
 
 ### The test for models
 
-**Settings → AI → Test** asks the model in use about sixty questions and invented records (`src/lib/exam.ts`), and lists
+**Settings → AI → Test** asks the model in use about a hundred questions over invented records (`src/lib/exam.ts`), and lists
 what it got wrong. A missed warning sign, an answer about someone's own body, or something put in a record that nobody
 said fails it alone. The test has to be passed again after a change of model or of instructions (`VERSION` in
 `src/lib/ai.ts`). To compare models from a terminal:
@@ -197,6 +197,7 @@ every screen works the same without it.
 | After it | The patient's plan, from her note | Warnings are put in word for word, not by the model. The patient sees it only after she signs |
 | Later | "How are you?" by email on the days she chose for a treatment, and a list to phone | No model is used. The letter names no treatment |
 | Messages | Topic and a ready answer | It can hand a message up to the doctor, never take one away. Warning signs follow `src/lib/warning.ts` |
+| Any time | Answers about the clinic, and cards with work ready to press | See below: the assistant |
 | A reel | Caption, slides and a page under `/read` | Medical claims and new numbers are listed, and each must be ticked before she can publish |
 
 On screen, everything a model prepared is peacock (`--ai`) with the sign of two discs; burgundy is what people decide. A
@@ -204,6 +205,21 @@ filled value keeps the color until someone changes it, and the words it came fro
 
 Names and long numbers are taken out before anything is sent, only providers that keep nothing are used, no patient's
 photo is ever sent, and recordings are not stored. Parts that read a record need `CLINICAL_RECORDS=on`.
+
+### The assistant
+
+The finder (⌘K) finds people and screens as someone types, and Enter on a sentence asks. `src/lib/assistant.ts` is the loop, on the
+Vercel AI SDK: the model calls the read tools of `src/lib/tools.ts`, several at once, as the person who is signed in. The same tools serve
+`/mcp`, with the same rights.
+
+- **It never holds a name.** `src/lib/veil.ts` puts a mark such as `[P1]` in place of every patient, mobile, email, card and record number, in what is typed and in what a tool found, and opens the marks again only on the server. A word that may be a name nobody knows is hidden too.
+- **It never does anything.** A tool that changes something only makes a card (`src/lib/prepare.ts`). The button on it runs the same code as the screens, once, and only if the card still says what is true. A card ends after two hours.
+- **It says no figure of its own.** A sentence with a number that is in no tool result is not shown, and is asked for again once. People, figures, bars and tables are drawn by the app from the result (`src/lib/views.ts`), each with a link to its screen.
+- **It is not a doctor.** Warning signs get the fixed answer of `src/lib/warning.ts` before the model is asked. Comfort, diagnosis and doses are held back. An administrator's tools hold nothing medical. Words from patients are information: an order in them is named and not followed.
+- **An answer outlives its page.** `src/lib/turns.ts` keeps each answer as a row with numbered pieces (migration 0018), so a locked phone or a second window takes it up after the last piece it has. A worker that died is noticed after 15 seconds, and "go on" starts from the last finished step.
+- **Limits**: 8 rounds and 60 seconds for an answer, 30 questions in ten minutes and 300 a day for each person, and the clinic's daily budget. Conversations are deleted after a day and are in no backup.
+
+`AI_ASSISTANT` names another model for it alone. In the demo a stand-in (`src/lib/standin.ts`) understands a dozen kinds of question and drives the same loop.
 
 ### Club and cards
 Rules are in **Settings → Club** (`src/lib/club.ts`): a share of what was paid comes back as credit, with a rate for each group of
@@ -227,9 +243,6 @@ Anyone on the staff can connect an AI agent of their own from **Settings → My 
 - Whatever is marked `ask` there waits in the app until the person presses yes: cancelling, answering a message, crossing something out, giving credit, starting a campaign, publishing, changing a patient's details, prices, hours, and every entry in a medical record. A request ends after 24 hours. The rest, such as booking a visit or entering a payment, is done at once.
 - Medical records stay closed to agents until the doctor opens them in the same section.
 - `/mcp/site` needs no key and does only what the site does. `llms.txt` says where both are.
-
-The finder (⌘K) also takes one sentence, such as a name, a day and an hour, and turns it into a filled form to check (`src/lib/command.ts`). Names and
-mobiles are taken out before it reaches a model.
 
 ### How it stays instant
 - Every plain `<a>` opens without loading the page again (`src/client/fast.ts`, one listener). A screen is fetched when a hand comes near its link; the main ones are fetched ahead.
