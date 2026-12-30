@@ -3,7 +3,10 @@ import { sees } from "@/lib/access";
 import { addDays, dayName, dayDate, faDigits, longDay, monthName, shortDay, today, weekdayOf } from "@/lib/days";
 import { many, pool } from "@/lib/db";
 import { closedOn, closuresFrom } from "@/lib/schedule";
+import { mayOffer } from "@/lib/fill";
+import { isHub } from "@/lib/hub";
 import { freedTimes, waitlist } from "@/lib/sooner";
+import { Fill } from "../../ui/growth/fill";
 import { clashes, dayVisits, perDay, sameNumber, visitOf, waiting, type Visit } from "@/lib/visits";
 import { need } from "../../session";
 import { waitAdd, waitEnd } from "../../actions";
@@ -28,7 +31,8 @@ export default async function Calendar({ searchParams }: Props) {
     const clash = clashes(vs), known = new Map(await Promise.all(vs.filter((v) => v.status === "arrived" && !v.patient_id).map(async (v) => [v.id, await sameNumber(db, v.mobile)] as const)));
     return vs.map((v) => <VisitRow key={v.id} v={v} mine={s.offices} clash={clash.has(v.id)} record={sees.record(s)} known={known.get(v.id)} />);
   };
-  const office = officeOn(weekdayOf(day));
+  const office = officeOn(weekdayOf(day)), offers = !isHub() && (await mayOffer(db, s));
+  if (q.view === "fill" && offers) return <><Top title="پر کردن وقت خالی"><a className="btn ghost" href="/clinic/calendar">تقویم</a></Top><Fill s={s} /></>;
 
   return (
     <>
@@ -69,6 +73,7 @@ export default async function Calendar({ searchParams }: Props) {
           </Act></Sheet>} className="early">
           {opened.map((f) => <p key={f.id} className="notice">{longDay(f.day)}، ساعت {faDigits(f.clock)}، {offices[f.office].name} خالی است.</p>)}
           {early.length > 0 && <ul className="plain">{early.map((w) => <li key={w.id}><span>{w.name}<small>{offices[w.office].name}{w.day && `، نوبتش ${shortDay(w.day)}`}</small></span><Phone mobile={w.mobile} /><Act action={waitEnd} now="gone"><Hidden id={w.id} /><button className="text" type="submit">برداشتن</button></Act></li>)}</ul>}
+{offers && <a className="text to-fill" href={s.role === "assistant" ? "/clinic/calendar?view=fill" : "/clinic/growth?view=fill"}>چه کسی مناسب وقت‌های خالی است؟</a>}
 {!opened.length && !early.length && <Empty>کسی وقت زودتر نخواسته است. با دکمه‌ی + اضافه کنید.</Empty>}
         </Panel>
         </div>

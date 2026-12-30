@@ -53,10 +53,10 @@ export function suits(x: Sense, o: { office: OfficeId; day: string; clock: strin
   const day = x.usual.weekday === weekdayOf(o.day), part = x.usual.part !== null && (o.clock === null || x.usual.part === partOf(o.clock));
   return (day ? 2 : 0) + (part && (o.clock !== null || day) ? 2 : part ? 1 : 0);
 }
-function people(o: { office: OfficeId; day: string; clock: string | null }, free: readonly string[], all: readonly Sense[], waits: readonly Wait[], resting: ReadonlySet<string>, now: string): Fit[] {
+function people(o: { office: OfficeId; day: string; clock: string | null }, free: readonly string[], all: readonly Sense[], waits: readonly Wait[], resting: ReadonlySet<string>, now: string, chosen: Set<string>): Fit[] {
   const out: Fit[] = [], taken = new Map<string, number>(), most = o.clock ? PER_TIME : PER_DAY;
   const timeFor = (wish: string) => (o.clock ? (taken.get(o.clock) ?? 0) < PER_TIME ? o.clock : undefined : near(free, wish).find((t) => (taken.get(t) ?? 0) < 1) ?? near(free, wish).find((t) => (taken.get(t) ?? 0) < PER_TIME));
-  const add = (f: Omit<Fit, "clock">, wish: string) => { const clock = timeFor(wish); if (!clock || out.length >= most || out.some((y) => y.id === f.id)) return; taken.set(clock, (taken.get(clock) ?? 0) + 1); out.push({ ...f, clock }); };
+  const add = (f: Omit<Fit, "clock">, wish: string) => { const clock = timeFor(wish); if (!clock || out.length >= most || chosen.has(f.id)) return; chosen.add(f.id); taken.set(clock, (taken.get(clock) ?? 0) + 1); out.push({ ...f, clock }); };
   // First those who asked, in the order they asked.
   for (const w of waits) if (w.office === o.office && (!w.day || w.day > o.day || (w.day === o.day && o.clock && (w.clock ?? "99") > o.clock))) {
     const x = all.find((y) => y.id === w.patient_id);
@@ -65,7 +65,8 @@ function people(o: { office: OfficeId; day: string; clock: string | null }, free
   }
   const fit = all.filter((x) => !resting.has(x.id)).map((x) => ({ x, n: suits(x, o) })).filter((y) => y.n > 0).sort((a, b) => b.n - a.n || ((a.x.expected ?? "9") < (b.x.expected ?? "9") ? -1 : 1));
   for (const { x } of fit) add({ id: x.id, wait: null, name: x.name, mobile: x.mobile, why: `${[x.usual!.weekday === weekdayOf(o.day) && `${dayName(o.day)}‌ها`, x.usual!.part && partName[x.usual!.part]].filter(Boolean).join(" ")} می‌آید؛ ${why(x, now).split("؛ ").at(-1)}`, by: reachable(x) ? "letter" : "phone" }, x.usual!.clock ?? o.clock ?? "16:00");
-  return out;
+  // Whoever a letter reaches first, by the hour; then the ones to phone.
+  return out.sort((a, b) => Number(a.by === "phone") - Number(b.by === "phone") || (a.clock < b.clock ? -1 : 1));
 }
 const waitsNow = (q: Q, mine: readonly OfficeId[], now: string) => many<Wait>(q, "select w.id, w.patient_id, w.name, w.mobile, w.email, w.office, w.visit_id, v.day, v.clock, v.lang from clinic.waitlist w left join clinic.visits v on v.id = w.visit_id where w.status = 'open' and w.only_for is null and w.office = any($2) and (w.visit_id is null or (v.status in ('new', 'confirmed') and v.day >= $1)) order by w.created_at limit 200", [now, mine]);
 const restingNow = async (q: Q, now: string) => new Set((await many<{ id: string }>(q, `select distinct patient_id as id from clinic.notices where event = 'visit.offer' and patient_id is not null and made_at > $1::date - ${REST}`, [now])).map((x) => x.id));
@@ -77,14 +78,15 @@ const sentTo = (q: Q, now: string) => many<{ office: OfficeId; day: string; cloc
 /** Every empty time worth filling in the next ten days, the soonest first, with who fits it. */
 export async function openings(q: Q, s: Pick<Staff, "offices">, now = new Date(), given?: readonly Sense[]): Promise<Opening[]> {
   const day = today(now), [all, days, freed, free, waits, resting, sent] = await Promise.all([given ?? senses(q, day), fullness(q, s.offices, day, AHEAD + 1), many<{ id: string; office: OfficeId; day: string; clock: string }>(q, "select id, office, day, clock from clinic.freed where taken_at is null and not offered and day between $1 and $1::date + 14 and office = any($2) order by day, clock", [day, s.offices]), offers(q, now), waitsNow(q, s.offices, day), restingNow(q, day), sentTo(q, day)]);
-  const out: Opening[] = [], at = (o: OfficeId, d: string) => free[o].find((x) => x.day === d)?.times ?? [];
+  // Nobody is named for two times: one good reason to come is worth more than two.
+  const out: Opening[] = [], chosen = new Set<string>(), at = (o: OfficeId, d: string) => free[o].find((x) => x.day === d)?.times ?? [];
   for (const d of days) {
     const times = at(d.office, d.day);
     if (d.day <= day || d.full === null || d.full >= QUIET || times.length < 3) continue;
-    out.push({ key: `${d.office}.${d.day}`, office: d.office, day: d.day, clock: null, full: d.full, people: people({ office: d.office, day: d.day, clock: null }, times, all, waits, resting, day), sent: sent.filter((x) => x.office === d.office && x.day === d.day).reduce((n, x) => n + x.n, 0) });
+    out.push({ key: `${d.office}.${d.day}`, office: d.office, day: d.day, clock: null, full: d.full, people: people({ office: d.office, day: d.day, clock: null }, times, all, waits, resting, day, chosen), sent: sent.filter((x) => x.office === d.office && x.day === d.day).reduce((n, x) => n + x.n, 0) });
   }
   // A time that opened on a day that is empty anyway is part of that day.
-  for (const f of freed) if (at(f.office, f.day).includes(f.clock) && !out.some((o) => o.office === f.office && o.day === f.day)) out.push({ key: `${f.office}.${f.day}.${f.clock.replace(":", "")}`, office: f.office, day: f.day, clock: f.clock, full: days.find((d) => d.office === f.office && d.day === f.day)?.full ?? null, people: people(f, [f.clock], all, waits, resting, day), sent: sent.find((x) => x.office === f.office && x.day === f.day && x.clock === f.clock)?.n ?? 0 });
+  for (const f of freed) if (at(f.office, f.day).includes(f.clock) && !out.some((o) => o.office === f.office && o.day === f.day)) out.push({ key: `${f.office}.${f.day}.${f.clock.replace(":", "")}`, office: f.office, day: f.day, clock: f.clock, full: days.find((d) => d.office === f.office && d.day === f.day)?.full ?? null, people: people(f, [f.clock], all, waits, resting, day, chosen), sent: sent.find((x) => x.office === f.office && x.day === f.day && x.clock === f.clock)?.n ?? 0 });
   return out.sort((a, b) => (`${a.day}${a.clock ?? ""}` < `${b.day}${b.clock ?? ""}` ? -1 : 1));
 }
 

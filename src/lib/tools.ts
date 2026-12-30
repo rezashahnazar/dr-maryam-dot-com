@@ -7,7 +7,7 @@
  *   write  changes something inside the clinic that can be put right by hand
  *   ask    reaches a patient or the public, moves money back, or changes a rule: a person approves it in the app first
  */
-import { campaignKinds, seasons } from "@/content/campaigns";
+import { campaignKinds, isJourney, seasons } from "@/content/campaigns";
 import { guides } from "@/content/guides";
 import { eventIds, events, reasons, wordsOf, type EventId, type Why } from "@/content/notices";
 import { priceGroups } from "@/content/price-list";
@@ -16,12 +16,13 @@ import { mayOpen, patientScope } from "./access";
 import { planOf, signPlan } from "./ai";
 import { attention } from "./attention";
 import { board } from "./board";
-import { allCampaigns, campaignOf, ideas, newCampaign, reach, results, saveCampaign, startCampaign, stopCampaign, troubles } from "./campaigns";
+import { allCampaigns, campaignOf, ideas, newCampaign, openJourney, reach, results, saveCampaign, startCampaign, stopCampaign, troubles } from "./campaigns";
 import { addReturn, areas, closeReturn, recordTreatment, returnKind, returnsDue, returnsOf, rules as careRules, treatmentsOf } from "./care";
 import { cardBy, clubNumbers, clubRules, giveCredit, handCard, join, memberOf, membersList, saveRules, spendable } from "./club";
 import { addDays, daysBetween, faDigits, fromPersian, latinDigits, longDay, near, shortDay, today, weekdayOf } from "./days";
 import { isId, many, one, type Db } from "./db";
 import { financeTools } from "./finance-tools";
+import { growthTools } from "./growth-tools";
 import { incomeBetween, owing, pricesLike, spanOf, suppliesFor, treatedPatients, treatmentCounts, visitCounts, type Recall } from "./figures";
 import { addLink, addMessage, channels, closeMessage, handMessage, links, messages, talks } from "./inbox";
 import { normalMobile, readEmail, tidyName, validName } from "./input";
@@ -32,6 +33,7 @@ import { addNote, addPatient, editPatient, findPatients, notesOf, patientOf, rea
 import { intakeOf, intakeQuestions, checkinsOf, markSeen, signs, unseen } from "./passes";
 import { allPieces, newPiece, pieceOf, publishPiece, savePiece } from "./pieces";
 import { media, mediumName } from "./media";
+import { habit, senseBy, stageName, why } from "./patient-sense";
 import { answerPage, failures, numbers, saveLimits, saveMedia, saveWords, seeAll, sendAgain, timeline, toldStaff } from "./notice-room";
 import { deliver, practiceOf, viaOf, type Practice } from "./notify";
 import { isItem, itemName, savedPrices, savePrices } from "./pricebook";
@@ -150,9 +152,9 @@ export const tools: readonly Tool[] = [
   tool({ name: "cancel_visit", title: "لغو نوبت", area: "desk", kind: "ask", about: "Cancels a visit. The patient is told by email and the time is offered to whoever is waiting.", input: shape({ visit_id: str("From list_visits", 40) }, ["visit_id"]), say: async (c, x: { visit_id: string }) => visitSay(await theVisit(c, x.visit_id)), run: async (c, x: { visit_id: string }) => { await move(c.db, c.s, x.visit_id, "cancelled"); return { cancelled: true }; } }),
   tool({ name: "find_patients", title: "پیدا کردن بیمار", area: "desk", kind: "read", about: "Finds patients by part of a name, the end of a mobile, or the number on their club card. Empty words gives the most recent ones.", input: shape({ words: str("Name, digits of the mobile, or card number", 80), limit: int("1 to 40", 1, 40) }), run: async ({ db, s }, x: { words?: string; limit?: number }) => ({ patients: (await findPatients(db, s, x.words ?? "", x.limit ?? 12)).map((p) => ({ patient_id: p.id, name: p.name, mobile: p.mobile, has_email: Boolean(p.email), visits: p.visits, last_visit: p.last, next_visit: p.next })) }) }),
   tool({ name: "get_patient", title: "مشخصات بیمار", area: "desk", kind: "read", about: "One patient's contact details, visits, what they owe, club credit and planned returns. Nothing about their treatment.", input: shape({ patient_id }, ["patient_id"]), run: async (c, x: { patient_id: string }) => {
-    const p = await who(c, x.patient_id), [v, owed, club, back] = await Promise.all([visitsOf(c.db, c.s, p.id), owedBy(c.db, p.id), memberOf(c.db, p.id), returnsOf(c.db, p.id)]);
+    const p = await who(c, x.patient_id), [v, owed, club, back, sense] = await Promise.all([visitsOf(c.db, c.s, p.id), owedBy(c.db, p.id), memberOf(c.db, p.id), returnsOf(c.db, p.id), senseBy(c.db, p.id)]);
     await log(c.db, c.s.id, "patient.open", { patient: p.id });
-    return { patient_id: p.id, name: p.name, mobile: p.mobile, email: p.email, birth_year_persian: p.birth_year, wants_news: Boolean(p.news), owes_toman: owed, visits: v.slice(0, 12).map(visitOut), returns: back.map((r) => ({ return_id: r.id, kind: r.kind, kind_fa: returnKind[r.kind], ...when(r.due), booked: r.booked })), club: club && { credit_toman: club.ready, level: club.level.name, card_number: club.cards.find((k) => k.kind === "member")?.number ?? null }, page: `${ORIGIN}/clinic/patients/${p.id}` };
+    return { patient_id: p.id, name: p.name, mobile: p.mobile, email: p.email, birth_year_persian: p.birth_year, wants_news: Boolean(p.news), ...(sense && { standing: stageName[sense.stage], why: why(sense), usually: habit(sense.usual) }), owes_toman: owed, visits: v.slice(0, 12).map(visitOut), returns: back.map((r) => ({ return_id: r.id, kind: r.kind, kind_fa: returnKind[r.kind], ...when(r.due), booked: r.booked })), club: club && { credit_toman: club.ready, level: club.level.name, card_number: club.cards.find((k) => k.kind === "member")?.number ?? null }, page: `${ORIGIN}/clinic/patients/${p.id}` };
   } }),
   tool({ name: "add_patient", title: "پرونده‌ی تازه", area: "desk", kind: "write", about: "Opens a record for someone. Usually not needed: a record opens by itself when a booked person arrives.", input: shape({ name: str("Full name in Persian", 80), mobile: str("Iranian mobile", 20), email: str("Optional", 120), birth_year: str("Persian year, four digits, optional", 4), office }, ["name", "mobile", "office"]), run: async ({ db, s }, x: { name: string; mobile: string; email?: string; birth_year?: string; office: string }) => ({ patient_id: await addPatient(db, s, x.office, readDetails(x.name, x.mobile, x.birth_year ?? "", x.email ?? "")) }) }),
   tool({ name: "edit_patient", title: "اصلاح مشخصات", area: "desk", kind: "ask", about: "Corrects a patient's name, mobile, email or birth year. Only the fields you give change.", input: shape({ patient_id, name: str("Full name", 80), mobile: str("Iranian mobile", 20), email: str("Email", 120), birth_year: str("Persian year", 4) }, ["patient_id"]), say: async (c, x: { patient_id: string; name?: string; mobile?: string; email?: string; birth_year?: string }) => { const p = await who(c, x.patient_id); return [["بیمار", p.name], ...([["نام", p.name, x.name], ["موبایل", p.mobile, x.mobile], ["ایمیل", p.email, x.email], ["سال تولد", p.birth_year, x.birth_year]] as const).flatMap(([k, a, b]): [string, string][] => (b === undefined ? [] : [[k, `${a ?? "ندارد"} ← ${b || "ندارد"}`]]))]; }, run: async (c, x: { patient_id: string; name?: string; mobile?: string; email?: string; birth_year?: string }) => { const p = await who(c, x.patient_id); await editPatient(c.db, c.s, p.id, readDetails(x.name ?? p.name, x.mobile ?? p.mobile, x.birth_year ?? (p.birth_year ? String(p.birth_year) : ""), x.email ?? p.email ?? "")); return { saved: true }; } }),
@@ -207,9 +209,9 @@ export const tools: readonly Tool[] = [
 
   /* growth */
   tool({ name: "campaign_ideas", title: "پیشنهاد کمپین", area: "growth", kind: "read", about: "Whom it is worth writing to now, read from the clinic's own books, and the campaigns there are with what came of them.", input: shape({}), run: async ({ db }) => { const [i, all, r] = await Promise.all([ideas(db), allCampaigns(db), results(db)]); return { ideas: i.map((x) => ({ kind: x.kind, ...x.about, title: x.title, can_be_written_to: x.fit })), campaigns: all.map((c) => ({ campaign_id: c.id, name: c.name, kind: c.kind, state: c.state, result: r.find((y) => y.id === c.id) })), kinds: campaignKinds.map((k) => ({ kind: k.id, name: k.name, for: k.line, keeps_going_each_morning: k.standing })), seasons: seasons.map((x) => x.id) }; } }),
-  tool({ name: "write_campaign", title: "نوشتن کمپین", area: "growth", kind: "write", about: "Makes a draft (give kind, and office and day for quiet, slug for read, season for season) or rewrites one (give campaign_id, subject and body). Nothing is sent. The body has no greeting, signature or link: those are added. A letter chosen from records may not name a treatment. Returns what still has to change.", input: shape({ campaign_id: str("To rewrite a draft", 40), kind: oneOf(campaignKinds.map((k) => k.id), "For a new one"), office, day, slug: str("Of a published article", 60), season: oneOf(seasons.map((x) => x.id), "For kind=season"), subject: str("At most seven words", 120), body: str("Two or three short paragraphs in Persian", 3000), gift_toman: int("Club credit that comes with it, members only", 0, 20_000_000), gift_days: int("How long the gift lasts", 3, 365), hold_percent: int("Held back by chance to measure the effect", 0, 50) }), run: async ({ db, s }, x: { campaign_id?: string; kind?: string; office?: OfficeId; day?: string; slug?: string; season?: string; subject?: string; body?: string; gift_toman?: number; gift_days?: number; hold_percent?: number }) => {
+  tool({ name: "write_campaign", title: "نوشتن کمپین", area: "growth", kind: "write", about: "Makes a draft (give kind, and group for group, office and day for quiet, slug for read, season for season) or rewrites one (give campaign_id, subject and body). Nothing is sent. The body has no greeting, signature or link: those are added. A letter chosen from records may not name a treatment. Returns what still has to change.", input: shape({ campaign_id: str("To rewrite a draft", 40), kind: oneOf(campaignKinds.map((k) => k.id), "For a new one"), office, day, slug: str("Of a published article", 60), season: oneOf(seasons.map((x) => x.id), "For kind=season"), group: str("For kind=group, from list_groups", 40), subject: str("At most seven words", 120), body: str("Two or three short paragraphs in Persian", 3000), gift_toman: int("Club credit that comes with it, members only", 0, 20_000_000), gift_days: int("How long the gift lasts", 3, 365), hold_percent: int("Held back by chance to measure the effect", 0, 50) }), run: async ({ db, s }, x: { campaign_id?: string; kind?: string; office?: OfficeId; day?: string; slug?: string; season?: string; group?: string; subject?: string; body?: string; gift_toman?: number; gift_days?: number; hold_percent?: number }) => {
     if (!x.campaign_id && !x.kind) throw new Refused("Give campaign_id to rewrite a draft, or kind for a new one.");
-    const id = x.campaign_id ?? (await newCampaign(db, s, x.kind!, { office: x.office, day: x.day ? dayIn(x.day) : undefined, slug: x.slug, season: x.season })), c = await campaignOf(db, id);
+    const id = x.campaign_id ?? (isJourney(x.kind) ? await openJourney(db, s, x.kind) : await newCampaign(db, s, x.kind!, { office: x.office, day: x.day ? dayIn(x.day) : undefined, slug: x.slug, season: x.season, group: x.group })), c = await campaignOf(db, id);
     if (!c) throw new Refused("پیدا نشد.");
     if (x.subject || x.body || x.gift_toman !== undefined || x.hold_percent !== undefined) await saveCampaign(db, s, id, { subject: x.subject ?? c.subject, body: x.body ?? c.body, gift: x.gift_toman === undefined ? c.gift : x.gift_toman || null, giftDays: x.gift_days ?? c.gift_days ?? 30, hold: x.hold_percent ?? c.hold });
     const now = (await campaignOf(db, id))!, r = await reach(db, now);
@@ -252,6 +254,7 @@ export const tools: readonly Tool[] = [
   tool({ name: "write_plan", title: "برنامه برای بیمار", area: "record", kind: "ask", about: "Puts a plan on the patient's own page, signed by the doctor: simple Persian, only what the doctor said. No diagnosis, medicine or dose of your own.", input: shape({ patient_id, text: str("One instruction on each line", 3000) }, ["patient_id", "text"]), say: async (c, x: { patient_id: string; text: string }) => [["بیمار", (await who(c, x.patient_id)).name], ["برنامه", x.text]], run: async ({ db, s }, x: { patient_id: string; text: string }) => { await signPlan(db, s, x.patient_id, null, x.text); return { signed: true }; } }),
   /* the books */
   ...financeTools,
+  ...growthTools,
 
   /* what people are told (notify.ts) */
   tool({ name: "my_notices", title: "خبرهای من", area: "any", kind: "read", about: "What the app has told the person you work for: requests, messages, warnings and results, newest first, each with the page it leads to. Unread ones are marked.", input: shape({}), run: async ({ db, s }) => { const t = await toldStaff(db, s); return { unread: t.unread, notices: t.items.map((x) => ({ notice_id: x.id, title: x.title, detail: x.line, at: x.at, unread: x.fresh, how_many: x.n, page: `${ORIGIN}${x.href}` })) }; } }),
@@ -281,7 +284,7 @@ const fits = (t: Tool, role: Role) => { const roles = t.roles ?? (t.area === "an
 /** What this person's agent may use, out of the parts it was given. */
 export const toolsFor = (s: Pick<Staff, "role">, given: readonly string[], write: boolean) => tools.filter((t) => (t.area === "any" || given.includes(t.area)) && fits(t, s.role) && (write || t.kind === "read") && (t.area !== "record" || clinicalOn()));
 /** Drafts and rules that have a screen of their own, where the whole of them is in view. The assistant opens that screen instead. */
-const ELSEWHERE = ["write_article", "write_campaign", "receive_stock", "set_club_rules"];
+const ELSEWHERE = ["write_article", "write_campaign", "write_journey", "receive_stock", "set_club_rules"];
 /** What the assistant inside the app may use for this person: everything their own screens do. */
 export const toolsHere = (s: Pick<Staff, "role">) => tools.filter((t) => fits(t, s.role) && !ELSEWHERE.includes(t.name) && (t.area !== "record" || clinicalOn()));
 export { patientScope, shortDay };

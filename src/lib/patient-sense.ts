@@ -52,7 +52,7 @@ export type Sense = {
 export type Row = {
   id: string; name: string; mobile: string; office: OfficeId; email: boolean; push: boolean; news: boolean; asked: boolean;
   seen: [day: string, office: OfficeId, clock: string | null][]; next: string | null; missed: number; came: number;
-  did: [item: string, day: string][]; due: string | null;
+  did: [item: string, day: string][]; /** Days the doctor set for coming back that nobody has closed. */ dues: string[];
   found: string | null; came_by: string | null; link: string | null; by_friend: boolean; joined: string | null; friends: number; friend_at: string | null; paid: number;
   warning: boolean; question: boolean; message: boolean; debt: boolean;
 };
@@ -101,7 +101,9 @@ export function senseOf(r: Row, day: string, rules: readonly Rule[] = []): Sense
   }
   const lively = hopes.filter((h) => daysBetween(h.expected, day) <= h.gap!);
   let hope: Hope | null = (lively.length ? lively : hopes).sort((a, b) => (a.expected < b.expected ? -1 : 1))[lively.length ? 0 : hopes.length - 1] ?? null;
-  if (!hope && r.due) hope = { gap: null, own: false, expected: r.due, family: null };
+  // They came around that day or after it. That nobody ticked it off is the desk's matter, and no reason to call them late.
+  const due = [...r.dues].sort().find((d) => !last || last < addDays(d, -RULES.before));
+  if (!hope && due) hope = { gap: null, own: false, expected: due, family: null };
   if (!hope) {
     // The clinic's own rule for the last thing that was done, where she has set one.
     const latest = r.did.filter(([, d]) => d <= day).sort((a, b) => (a[1] < b[1] ? 1 : -1)).map(([item, d]) => ({ item, d, days: rules.find((x) => x.item === item)?.repeat_days })).find((x) => x.days);
@@ -143,7 +145,7 @@ export async function senses(q: Q, day = today(), only: readonly string[] | null
         (array_agg(v.found order by v.created_at) filter (where v.found is not null))[1] as found, bool_or(v.friend is not null) as friend
       from clinic.visits v where v.patient_id is not null and ($2::uuid[] is null or v.patient_id = any($2)) group by 1
     ), t as (select patient_id, jsonb_agg(jsonb_build_array(item, day) order by day) as did from clinic.treatments where void_at is null and day <= $1 and ($2::uuid[] is null or patient_id = any($2)) group by 1
-    ), r as (select patient_id, min(due) as due from clinic.returns where kind in ('review', 'repeat') and created_at < $1::date + 1 and (status = 'open' or closed_at >= $1::date + 1) and ($2::uuid[] is null or patient_id = any($2)) group by 1
+    ), r as (select patient_id, jsonb_agg(due) as dues from clinic.returns where kind in ('review', 'repeat') and created_at < $1::date + 1 and (status = 'open' or closed_at >= $1::date + 1) and ($2::uuid[] is null or patient_id = any($2)) group by 1
     ), m as (select patient_id, sum(toman) filter (where method <> 'credit' and day between $1::date - 365 and $1) as paid, sum(toman) as all_paid from clinic.payments where void_at is null and ($2::uuid[] is null or patient_id = any($2)) group by 1
     ), c as (select patient_id, sum(toman) as billed from clinic.charges where void_at is null and ($2::uuid[] is null or patient_id = any($2)) group by 1
     ), f as (select x.by, count(*)::int as n, max(x.first) as at from (select v.friend as by, v.patient_id, min(v.day) as first from clinic.visits v where v.friend is not null and v.status = 'done' and v.day <= $1 group by 1, 2) x group by 1
@@ -153,7 +155,7 @@ export async function senses(q: Q, day = today(), only: readonly string[] | null
     ), b as (select distinct o.email from clinic.outbox o join clinic.notice_sends s on s.id = o.id where s.why in ('bounced', 'spam') and s.at > now() - interval '120 days'
     ), u as (select distinct patient_id from clinic.pushes where patient_id is not null and ended_at is null)
     select p.id, p.name, p.mobile, p.office, p.email is not null and b.email is null as email, u.patient_id is not null as push, p.news, p.news or p.news_at is not null as asked,
-      coalesce(v.seen, '[]') as seen, v.next, coalesce(v.missed, 0) as missed, coalesce(v.came, 0) as came, coalesce(t.did, '[]') as did, r.due, p.found, v.found as came_by, l.title as link, coalesce(v.friend, false) or g.friend_of is not null as by_friend,
+      coalesce(v.seen, '[]') as seen, v.next, coalesce(v.missed, 0) as missed, coalesce(v.came, 0) as came, coalesce(t.did, '[]') as did, coalesce(r.dues, '[]') as dues, p.found, v.found as came_by, l.title as link, coalesce(v.friend, false) or g.friend_of is not null as by_friend,
       case when g.left_at is null then (g.joined_at at time zone 'Asia/Tehran')::date end as joined, coalesce(f.n, 0) as friends, f.at as friend_at, coalesce(m.paid, 0)::bigint as paid,
       coalesce(k.warning, false) as warning, coalesce(k.question, false) as question, w.patient_id is not null as message, a.patient_id is not null and coalesce(c.billed, 0) > coalesce(m.all_paid, 0) as debt
     from clinic.patients p left join v on v.patient_id = p.id left join t on t.patient_id = p.id left join r on r.patient_id = p.id left join m on m.patient_id = p.id left join c on c.patient_id = p.id left join f on f.by = p.id left join k on k.patient_id = p.id

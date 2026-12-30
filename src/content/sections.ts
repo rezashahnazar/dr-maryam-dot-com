@@ -12,12 +12,18 @@ export const settings: readonly { group: string; items: readonly Section[] }[] =
 ];
 export const screens: readonly (Section & { href: string })[] = [
   { id: "today", name: "امروز", href: "/clinic" }, { id: "calendar", name: "تقویم", also: "نوبت درخواست منتظر تماس", href: "/clinic/calendar" }, { id: "patients", name: "بیماران", also: "پرونده", href: "/clinic/patients" },
-  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "پیگیری‌ها", also: "برگشت", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "campaigns", name: "کمپین‌ها", also: "بازاریابی ایمیل پیشنهاد خبر", roles: boss, href: "/clinic/campaigns" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز قسط بدهی رسید بانک گزارش سود", href: "/clinic/money" },
-  { id: "stock", name: "انبار", also: "بسته کالا موجودی", href: "/clinic/stock" }, { id: "content", name: "محتوا", also: "ریل کپشن مقاله", roles: boss, href: "/clinic/content" }, { id: "settings", name: "تنظیمات", href: "/clinic/settings" }, { id: "start", name: "شروع کار", also: "تصمیم پرسش اولین قدم", roles: boss, href: "/clinic/start" },
+  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "پیگیری‌ها", also: "برگشت", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز قسط بدهی رسید بانک گزارش سود", href: "/clinic/money" },
+  { id: "stock", name: "انبار", also: "بسته کالا موجودی", href: "/clinic/stock" }, { id: "growth", name: "رشد", also: "بازاریابی این هفته بیمار تازه", roles: boss, href: "/clinic/growth" }, { id: "settings", name: "تنظیمات", href: "/clinic/settings" }, { id: "start", name: "شروع کار", also: "تصمیم پرسش اولین قدم", roles: boss, href: "/clinic/start" },
+];
+/** Parts of the room for growth, for the box that finds things. */
+export const growth: readonly Section[] = [
+  { id: "groups", name: "گروه‌های بیماران", also: "وقتش رسیده دیر کرده منظم معرف دسته" }, { id: "letters", name: "کمپین و ایمیل خودکار", also: "کمپین‌ها بازاریابی پیشنهاد خبر خوش‌آمد" }, { id: "fill", name: "پر کردن وقت خالی", also: "روز خلوت لغو" },
+  { id: "sources", name: "منبع بیماران", also: "لینک ریل گوگل اینستاگرام بازدید سایت" }, { id: "plan", name: "تقویم محتوا", also: "ریل کپشن مقاله نوشته استوری" }, { id: "control", name: "کنترل خبر و پیشنهاد", also: "توقف سقف ایمیل" },
 ];
 export const may = (x: Section, role: Role) => !x.roles || x.roles.includes(role);
 /** What the finder offers someone in this role. */
 export const placesFor = (role: Role) => [
   ...screens.filter((x) => may(x, role)).map((x) => ({ name: x.name, also: x.also, href: x.href })),
+  ...(role === "assistant" ? [] : growth.map((x) => ({ name: x.name, also: x.also, href: `/clinic/growth?view=${x.id}`, line: "رشد" }))),
   ...settings.flatMap((g) => g.items.filter((x) => may(x, role)).map((x) => ({ name: x.name, also: x.also, href: `/clinic/settings?view=${x.id}`, line: "تنظیمات" }))),
 ];

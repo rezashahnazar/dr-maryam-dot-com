@@ -15,7 +15,7 @@ import { NextStep } from "./client";
  */
 const SCREEN = /^\/clinic(?:\/(?:calendar|patients|returns|stock|money|messages|content|settings|club|card)(?:\/[^/]+)?)?$/;
 const CARD = /(?:^|\/c\/)([a-z0-9]{12})$/;
-const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messages"], MORE = ["/clinic/returns", "/clinic/club", "/clinic/money", "/clinic/stock", "/clinic/content", "/clinic/settings"];
+const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messages"], MORE = ["/clinic/returns", "/clinic/club", "/clinic/money", "/clinic/stock", "/clinic/growth", "/clinic/settings"];
 const QUICK = 9_000, SLOW = 40_000, IDLE = 120_000;
 /** With an open line, asking is only for making sure. A screen nobody has touched for so long gives its line back. */
 const SURE = 60_000, AWAY = 30 * 60_000;

@@ -12,6 +12,7 @@ import { addDays, today, weekdayOf } from "./days";
 import { many, one, type Db } from "./db";
 import { embeddedDb } from "./embedded";
 import { financeDemo } from "./finance-demo";
+import { growthDemo } from "./growth-demo";
 import { personText } from "./guide";
 import { demoNotices } from "./demo-notices";
 import { applyMigrations } from "./migrate";
@@ -220,6 +221,7 @@ export async function demoDb(): Promise<Db> {
   }
   // The books of the last year, last, because they are counted from everything above
   await financeDemo(db, demoStaff);
+  await growthDemo(db, demoStaff);
   // What everyone was told, and what became of it
   await q("delete from clinic.notices");
   await demoNotices(db, { doctor: doctor.id, karaj: assistant.id, tehran: tehran.id, admin: demoStaff.admin.id, patients: people.map((_, n) => id(3, n)) });

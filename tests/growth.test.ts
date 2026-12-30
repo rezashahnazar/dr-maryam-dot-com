@@ -23,7 +23,7 @@ import type { Staff } from "@/lib/staff";
 import { createRequest } from "@/lib/visits";
 
 const day = today(), ago = (n: number) => addDays(day, -n);
-const blank: Row = { id: "x", name: "مینا", mobile: "09120000000", office: "karaj", email: true, push: false, news: true, asked: true, seen: [], next: null, missed: 0, came: 0, did: [], due: null, found: null, came_by: null, link: null, by_friend: false, joined: null, friends: 0, friend_at: null, paid: 0, warning: false, question: false, message: false, debt: false };
+const blank: Row = { id: "x", name: "مینا", mobile: "09120000000", office: "karaj", email: true, push: false, news: true, asked: true, seen: [], next: null, missed: 0, came: 0, did: [], dues: [], found: null, came_by: null, link: null, by_friend: false, joined: null, friends: 0, friend_at: null, paid: 0, warning: false, question: false, message: false, debt: false };
 const at = (...days: number[]): Row["seen"] => days.map((d) => [ago(d), "karaj", "18:20"]);
 
 describe("what the books say about one person", () => {
@@ -43,7 +43,9 @@ describe("what the books say about one person", () => {
     expect(x).toMatchObject({ family: "botox", gap: 120, expected: addDays(day, 60), early: true, stage: "regular" });
   });
   it("falls back to the date the doctor set, then to the clinic's rule, then to nothing", () => {
-    expect(s({ seen: at(100), did: [["filler-juvax", ago(100)]], due: addDays(day, 3) })).toMatchObject({ expected: addDays(day, 3), own: false, stage: "due" });
+    expect(s({ seen: at(100), did: [["filler-juvax", ago(100)]], dues: [addDays(day, 3)] })).toMatchObject({ expected: addDays(day, 3), own: false, stage: "due" });
+    // They came around the day that was set. Nobody closed it, and still they are not late.
+    expect(s({ seen: at(30, 14), dues: [ago(16)] })).toMatchObject({ expected: null, stage: "regular" });
     expect(s({ seen: at(100), did: [["filler-juvax", ago(100)]] }, [{ item: "filler-juvax", review_days: 14, repeat_days: 270 }])).toMatchObject({ gap: 270, own: false, expected: addDays(day, 170), early: true, family: "filler", stage: "once" });
     expect(s({ seen: at(100) })).toMatchObject({ expected: null, stage: "once", early: false });
   });
