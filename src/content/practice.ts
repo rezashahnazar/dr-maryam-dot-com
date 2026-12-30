@@ -96,4 +96,4 @@ export const officeOn = (day: Weekday): OfficeId | null => officeIds.find((id) =
 /** The day the facts above were last confirmed. The sitemap reports it. */
 export const factsChecked = "2026-12-26";
 /** The day the words of the privacy page last changed. */
-export const privacyChanged = "2026-12-28";
+export const privacyChanged = "2026-12-30";

@@ -139,7 +139,7 @@ form[data-busy]{cursor:progress}
 
 /* sheet */
 .sheet .body h3{margin-top:20px}
-.sheet .line{display:flex;justify-content:space-between;color:var(--soft)}
+.sheet .line,.panel p.line{display:flex;justify-content:space-between;color:var(--soft)}
 .sheet blockquote{padding:12px 14px;border-radius:var(--r2);background:var(--tint)}
 .said{position:fixed;inset-inline:0;bottom:24px;z-index:60;display:grid;place-items:center;pointer-events:none}
 .said p{display:flex;align-items:center;gap:10px;max-width:min(460px,calc(100vw - 32px));padding:12px 20px;border-radius:var(--r3);background:var(--ink);color:#fff;font-size:var(--t2);animation:pop .32s var(--out)}
