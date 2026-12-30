@@ -90,7 +90,7 @@ async function keep(db: Db, text: string, email: string | null) {
   });
 }
 /** Only for what the word list does not know. Unsure means the widest subject. */
-async function topicBy(text: string): Promise<Topic> {
+export async function topicBy(text: string): Promise<Topic> {
   if (/(?:^| )مو(?:ها|هام|ی|یم|م)?(?= |$)|ابرو|ریش/u.test(flat(text))) return "hair";
   const got = aiOn() ? (await decide("topic", text, { topic: { type: "choice", instructions: "A person asks a dermatologist in Iran this question, in Persian. Which subject is it about?", criteria: { acne: "Acne, pimples or acne scars", hair: "Hair, hair loss, eyebrows", filler: "Filler, gel, volume, lips, collagen stimulators", botox: "Botox, wrinkles of movement, sweating", laser: "Laser, moles, skin tags", spots: "Dark spots, melasma, pigmentation", skin: "Skin care, dryness, or anything else" } } }).catch(() => null))?.topic : null;
   return got?.choice && isTopic(got.choice) && got.sure >= 0.5 ? got.choice : "skin";
