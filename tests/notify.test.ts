@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { asksFor, eventIds, events, patientBell, reasons, wordsOf, wrongWith, type EventId } from "@/content/notices";
 import { TREATMENT } from "@/content/campaigns";
 import { endPlan, signPlan } from "@/lib/ai";
-import { exportAll, importAll } from "@/lib/backup";
+import { exportAll, restore } from "@/lib/backup";
 import { addDays, nextOpen, today } from "@/lib/days";
 import { many, one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
@@ -139,6 +139,8 @@ const browser = (host = "fcm.googleapis.com/fcm/send"): Sub => { const e = creat
 const soon = (minutes = 0) => new Date(Date.now() + minutes * 60_000 + 5);
 const always = { from: "03:00", to: "03:00" };
 
+/** What someone reported from their page, and which row it became. */
+const reported = async (...x: Parameters<typeof checkIn>) => { await checkIn(...x); return (await one<{ id: string }>(x[0], "select id from clinic.checkins where patient_id = $1 order by at desc limit 1", [x[1]]))!; };
 describe("telling people", () => {
   let db: Db, doctor: Staff, desk: Staff, other: Staff, admin: Staff, k = 0;
   const day = nextOpen("karaj", addDays(today(), 3));
@@ -267,7 +269,7 @@ describe("telling people", () => {
   });
 
   it("goes to the next person when nobody opens a warning, and stops the moment someone does", async () => {
-    const p = await person(), told = await checkIn(db, p, "", ["pain"], ""), about = `checkin:${told.id}`, now = new Date();
+    const p = await person(), told = await reported(db, p, "", ["pain"], ""), about = `checkin:${told.id}`, now = new Date();
     const steps = await many<{ event: string; role: string; wait: number }>(db, "select n.event, s.role, round(extract(epoch from n.at - n.made_at) / 60)::int as wait from clinic.notices n join clinic.staff s on s.id = n.staff_id where n.about = $1 order by n.at", [about]);
     expect(steps).toEqual([{ event: "warning", role: "doctor", wait: 0 }, { event: "warning.unopened", role: "assistant", wait: 10 }, { event: "warning.waits", role: "admin", wait: 20 }]);
     await deliver(db);
@@ -461,7 +463,7 @@ describe("telling people", () => {
   it("sends nothing old from a copy that was put back", async () => {
     await notify(db, "agent.ask", { staff: desk.id, key: "old", facts: { what: "کار" } });
     const copy = JSON.parse(JSON.stringify(await exportAll(db))), two = await embeddedDb(); await applyMigrations(two);
-    await importAll(two, copy); sent = [];
+    await restore(two, copy); sent = [];
     await deliver(two, new Date(Date.now() + 864e5)); await deliver(two, new Date(Date.now() + 3 * 864e5));
     expect([mails(), rings()]).toEqual([[], []]);
     expect(await one(two, "select count(*)::int as n from clinic.notice_sends where state in ('waiting', 'held', 'sending') and why is distinct from 'handed'")).toEqual({ n: 0 });

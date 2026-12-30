@@ -45,6 +45,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); for (const k of [
 const browser = () => { const e = createECDH("prime256v1"); e.generateKeys(); return { endpoint: `https://fcm.googleapis.com/fcm/send/${randomBytes(12).toString("hex")}`, keys: { p256dh: e.getPublicKey("base64url"), auth: randomBytes(16).toString("base64url") } }; };
 const ask = (url: string, body: object, h: Record<string, string> = {}) => new Request(`https://x.example${url}`, { method: "POST", headers: { "Content-Type": "application/json", ...h }, body: JSON.stringify(body) });
 
+/** What someone reported from their page, and which row it became. */
+const reported = async (...x: Parameters<typeof checkIn>) => { await checkIn(...x); return (await one<{ id: string }>(x[0], "select id from clinic.checkins where patient_id = $1 order by at desc limit 1", [x[1]]))!; };
 describe("what people see of it", () => {
   let db: Db, doctor: Staff, desk: Staff, other: Staff, admin: Staff, k = 0;
   const day = nextOpen("karaj", addDays(today(), 3));
@@ -84,7 +86,7 @@ describe("what people see of it", () => {
   });
 
   it("answers a question from a patient's page once, on that page, and tells the phone only that there is an answer", async () => {
-    const p = await person(), q = await checkIn(db, p, "question", [], "بعد از ژل ورم دارم، طبیعی است؟");
+    const p = await person(), q = await reported(db, p, "question", [], "بعد از ژل ورم دارم، طبیعی است؟");
     await expect(answerPage(db, other, q.id, "بله، تا سه روز")).rejects.toThrow(); await expect(answerPage(db, admin, q.id, "بله، تا سه روز")).rejects.toThrow();
     await answerPage(db, desk, q.id, "بله، تا سه روز. اگر بیشتر شد زنگ بزنید.");
     await expect(answerPage(db, desk, q.id, "بله")).rejects.toThrow("همین حالا");
@@ -97,7 +99,7 @@ describe("what people see of it", () => {
     expect(`${letter!.subject} ${letter!.body}`).not.toMatch(/ورم|ژل|سه روز/);
     // The office's own notice went with it.
     expect((await toldStaff(db, desk)).items.filter((x) => x.event === "page.question")).toEqual([]);
-    const w = await checkIn(db, p, "", ["pain"], "");
+    const w = await reported(db, p, "", ["pain"], "");
     await expect(answerPage(db, desk, w.id, "چیزی نیست")).rejects.toThrow(); await expect(answerPage(db, doctor, w.id, "همین حالا زنگ می‌زنم")).resolves.toBeUndefined();
   });
 
@@ -190,7 +192,7 @@ describe("what people see of it", () => {
 
   it("gives a person's agent the same, and asks before anything reaches a patient or changes a rule", async () => {
     const p = await person(), c = { db, s: desk }, run = (n: string, x: object, s = desk) => (toolOf(n)!.run as (c: object, x: object) => Promise<Record<string, unknown>>)({ db, s }, x), say = (n: string, x: object, s = doctor) => (toolOf(n)!.say as (c: object, x: object) => Promise<[string, string][]>)({ db, s }, x);
-    const q = await checkIn(db, p, "question", [], "کی بیایم؟"); expect(((await run("my_notices", {})).notices as { title: string }[]).length).toBeGreaterThan(0);
+    const q = await reported(db, p, "question", [], "کی بیایم؟"); expect(((await run("my_notices", {})).notices as { title: string }[]).length).toBeGreaterThan(0);
     expect(await say("answer_checkin", { checkin_id: q.id, text: "شنبه" }, desk)).toEqual([["به", "سارا رستگار"], ["سؤال", "کی بیایم؟"], ["پاسخ", "شنبه"]]);
     await run("answer_checkin", { checkin_id: q.id, text: "شنبه" }); await expect(run("answer_checkin", { checkin_id: q.id, text: "شنبه" })).rejects.toThrow();
     expect(await run("heard_by_patient", { patient_id: p })).toMatchObject({ told: [{ what: expect.any(String) }] }); await expect(run("heard_by_patient", { patient_id: p }, other)).rejects.toThrow();

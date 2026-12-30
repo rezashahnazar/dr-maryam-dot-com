@@ -48,13 +48,12 @@ export type Checkin = { id: string; patient_id: string; name: string; mobile: st
 export async function checkIn(db: Db, patient: string, feeling: string, marked: readonly string[], body: string) {
   const found = marked.filter((x): x is Sign => x in signs);
   const how = found.length ? "warning" : feeling === "question" || body.trim() ? "question" : "fine";
-  const row = await transaction(db, async (c) => {
+  await transaction(db, async (c) => {
     const k = (await one<{ id: string; office: OfficeId }>(c, "with k as (insert into clinic.checkins (patient_id, feeling, signs, body) values ($1, $2, $3, $4) returning id, patient_id) select k.id, p.office from k join clinic.patients p on p.id = k.patient_id", [patient, how, found, body.trim().slice(0, 1000) || null]))!;
     if (how === "warning") await tellDoctor(c, { about: `checkin:${k.id}`, office: k.office, href: `/clinic/patients/${patient}` });
     else if (how === "question") await tellQuestion(c, k.id, k.office, patient);
-    return k;
   });
-  return { how, urgent: found.some((x) => emergency.includes(x)), id: row.id } as const;
+  return { how, urgent: found.some((x) => emergency.includes(x)) } as const;
 }
 /** What patients reported and nobody has answered, from patients this person may see. */
 export const unseen = (q: Q, s: Staff) => many<Checkin>(q, `select c.id, c.patient_id, p.name, p.mobile, c.feeling, c.signs, c.body, c.at from clinic.checkins c join clinic.patients p on p.id = c.patient_id where c.seen_at is null and c.feeling <> 'fine' and $1::text[] is not null and ${patientScope(s, 1)} order by c.feeling = 'warning' desc, c.at limit 50`, [s.offices]);

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { unlockText, type Locked } from "../src/client/vault";
-import { importAll, type Backup } from "../src/lib/backup";
+import { restore, type Backup } from "../src/lib/backup";
 import type { Q } from "../src/lib/db";
 import { applyMigrations } from "../src/lib/migrate";
 
@@ -17,7 +17,7 @@ await c.connect();
 try {
   await applyMigrations(c as unknown as Q);
   await c.query("begin");
-  const counts = await importAll(c as unknown as Q, copy);
+  const counts = await restore(c as unknown as Q, copy);
   await c.query("commit");
   console.log(`Copy of ${copy.made} restored.`, counts);
 } catch (e) {

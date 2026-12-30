@@ -1,6 +1,5 @@
 /** A full copy of the database as JSON. The browser encrypts it before it becomes a file. */
 import type { Q } from "./db";
-import { demo } from "./mode";
 import { quietOld } from "./notify";
 
 /** Parents before children, so the copy can be put back in this order. */
@@ -9,7 +8,8 @@ export type Backup = { made: string; format: 1; tables: Record<string, unknown[]
 
 export async function exportAll(q: Q): Promise<Backup> {
   const out: Backup = { made: new Date().toISOString(), format: 1, tables: {} };
-  for (const t of tables) out.tables[t] = (await q.query<{ r: unknown }>(`select to_jsonb(x) as r from clinic.${t} x`)).rows.map((x) => x.r);
+  // The mark by which open screens see that a notice is new belongs to this database. Another one makes its own.
+  for (const t of tables) out.tables[t] = (await q.query<{ r: unknown }>(`select to_jsonb(x)${t === "notices" ? " - 'touched'" : ""} as r from clinic.${t} x`)).rows.map((x) => x.r);
   return out;
 }
 /** Puts a copy into an empty database. A column added after the copy was made is not named, so it takes its own default. */
@@ -25,7 +25,11 @@ export async function importAll(q: Q, b: Backup) {
   }
   // This is a new database, whatever the copy says. An office computer compares everything with it again.
   await q.query("delete from clinic.settings where key in ('epoch', 'hub')");
-  // Letters and notices that waited in it went long ago. The demo reads its own copy back every minute, and sends nothing.
-  if (!demo()) await quietOld(q);
+  return counts;
+}
+/** Puts a copy to work after something was lost. Letters and notices that waited in it went long ago, from the database that is gone, so none of them goes out again. */
+export async function restore(q: Q, b: Backup) {
+  const counts = await importAll(q, b);
+  await quietOld(q);
   return counts;
 }
