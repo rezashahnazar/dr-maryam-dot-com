@@ -1072,3 +1072,10 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 
 /* sending the same recording again: a word beside the round button, not a second one */
 .mic button.again{width:auto;height:auto;min-height:32px;border-radius:0;background:none;color:var(--wine);white-space:nowrap}
+/* what went wrong with a recording is a full line under the box: in the button's own narrow column the box covers it */
+.say:has(>.mic .bad){flex-wrap:wrap}
+.say>.mic:has(.bad){display:contents}
+.say>.mic:has(.bad) small{order:1}
+.say>.mic:has(.bad) small:empty{display:none}
+.say>.mic:has(.bad) .bad{flex:1 1 100%;text-align:start}
+.say>.mic:has(.bad) .again{order:2}

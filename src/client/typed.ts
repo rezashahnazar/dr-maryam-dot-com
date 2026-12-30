@@ -51,24 +51,27 @@ function bring(words: Word[]) {
   watch.observe(document.body, { childList: true, subtree: true });
   look();
 }
-/** Listens to what is typed, and brings back what crossed over. `go` opens another page of the same part. */
-export function rememberTyped(go: (href: string) => void, say: (words: string) => void) {
+/** Listens to what is typed. */
+export function hearTyped() {
   const hear = (e: Event) => { if (isField(e.target)) { touched.delete(e.target); touched.add(e.target); } };
   // A form empties itself once its work is done.
   const done = (e: Event) => { for (const f of (e.target as HTMLFormElement).elements ?? []) touched.delete(f as Field); };
   document.addEventListener("input", hear, true); document.addEventListener("reset", done, true);
-  let clock: ReturnType<typeof setTimeout> | undefined;
+  return () => { document.removeEventListener("input", hear, true); document.removeEventListener("reset", done, true); };
+}
+/** Brings back what crossed over, on every page that opens. `go` loads another page of the same part. */
+export function bringTyped(go: (href: string) => void, say: (words: string) => void) {
   try {
     const k = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Kept | null, fresh = k && Date.now() - k.at < MINUTES * 60_000;
-    if (k && (!fresh || k.path === path())) sessionStorage.removeItem(KEY);
-    if (k && fresh && k.path === path()) {
-      // After the page has come alive, or React would put the empty fields back.
-      clock = setTimeout(() => { bring(k.words); if (k.say) say(k.say); }, 60);
-    } else if (k?.back && fresh && location.pathname === "/clinic" && /^\/clinic(?:[/?]|$)/.test(k.path)) {
+    if (!k) return;
+    if (!fresh || k.path === path()) sessionStorage.removeItem(KEY);
+    if (!fresh) return;
+    // After the page has come alive, or React would put the empty fields back.
+    if (k.path === path()) setTimeout(() => { bring(k.words); if (k.say) say(k.say); }, 60);
+    else if (k.back && location.pathname === "/clinic" && /^\/clinic(?:[/?]|$)/.test(k.path)) {
       // Once. A page that sends them away again must not catch them in a circle.
       sessionStorage.setItem(KEY, JSON.stringify({ ...k, back: false } satisfies Kept));
       go(k.path);
     }
   } catch { /* no memory here, and nothing to bring back */ }
-  return () => { clearTimeout(clock); document.removeEventListener("input", hear, true); document.removeEventListener("reset", done, true); };
 }
