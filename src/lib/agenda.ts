@@ -45,7 +45,7 @@ export const dropEntry = (db: Db, s: Staff, id: string) => change(db, s, id, "de
 
 /** Fewer than this and it could be one person's question. Then it is not shown at all. */
 export const FEW = 3;
-export type Topic = { slug: string; name: string; /** People who wrote about it. */ wrote: number; /** Times it was asked on the site. */ asked: number; planned: boolean; page: boolean };
+export type Topic = { slug: string; name: string; /** People who wrote about it, or 0 when they are too few to say. */ wrote: number; /** Times it was asked on the site. */ asked: number; planned: boolean; page: boolean };
 /** What people ask about, over the last three months. One person who writes ten times is one. */
 export async function topics(q: Q, now = today()): Promise<Topic[]> {
   const from = addDays(now, -90), [wrote, asked, soon, pages] = await Promise.all([
@@ -56,5 +56,5 @@ export async function topics(q: Q, now = today()): Promise<Topic[]> {
   const n = new Map<string, { wrote: number; asked: number }>(), at = (k: string) => n.get(k) ?? n.set(k, { wrote: 0, asked: 0 }).get(k)!;
   for (const m of wrote) for (const t of treatmentsIn(flat(m.body))) at(t).wrote++;
   for (const a of asked) at(a.page.replace("/treatments/", "")).asked += a.n;
-  return [...n].flatMap(([slug, x]) => { const t = bySlug(slug); return t && x.wrote + x.asked >= FEW ? [{ slug, name: t.name, ...x, planned: soon.some((y) => y.topic === slug), page: pages.some((y) => y.treatment === slug) }] : []; }).sort((a, b) => Number(a.planned) - Number(b.planned) || b.wrote * 3 + b.asked - a.wrote * 3 - a.asked).slice(0, 8);
+  return [...n].flatMap(([slug, x]) => { const t = bySlug(slug); const people = x.wrote >= FEW ? x.wrote : 0; return t && people + x.asked >= FEW ? [{ slug, name: t.name, wrote: people, asked: x.asked, planned: soon.some((y) => y.topic === slug), page: pages.some((y) => y.treatment === slug) }] : []; }).sort((a, b) => Number(a.planned) - Number(b.planned) || b.wrote * 3 + b.asked - a.wrote * 3 - a.asked).slice(0, 8);
 }

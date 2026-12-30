@@ -25,7 +25,7 @@ export type Prepared = { tool: string; title: string; input: Record<string, unkn
 /** What the model got wrong in the way it asked, in words it can use to put it right. */
 export class BadCall extends Error {}
 
-const label: Record<string, string> = { how: "راه آشنایی", title: "عنوان", topic: "موضوع", name: "نام", mobile: "موبایل", email: "ایمیل", office: "مطب", day: "روز", from: "از", to: "تا", time: "ساعت", toman: "مبلغ", method: "روش", label: "شرح", note: "یادداشت", text: "متن", why: "دلیل", kind: "نوع", need: "با", news: "خبر می‌خواهد", friend: "معرف", birthday: "تولد", birth_year: "سال تولد", how: "نتیجه", pos: "کارت‌خوان", card: "کارت به کارت", cash: "نقد", every: "تکرار", card_number: "شماره‌ی کارت", title: "عنوان", slug: "نشانی کوتاه", channel: "کانال", target: "صفحه‌ی مقصد" };
+const label: Record<string, string> = { name: "نام", mobile: "موبایل", email: "ایمیل", office: "مطب", day: "روز", from: "از", to: "تا", time: "ساعت", toman: "مبلغ", method: "روش", label: "شرح", note: "یادداشت", text: "متن", why: "دلیل", kind: "نوع", need: "با", news: "خبر می‌خواهد", friend: "معرف", birthday: "تولد", birth_year: "سال تولد", how: "نتیجه", pos: "کارت‌خوان", card: "کارت به کارت", cash: "نقد", every: "تکرار", card_number: "شماره‌ی کارت", title: "عنوان", slug: "نشانی کوتاه", channel: "کانال", target: "صفحه‌ی مقصد" };
 const words: Record<string, Record<string, string>> = {
   method: methodName, kind: expenseKinds, every: periods, channel: { ...channels, other: "دیگر" }, need: { doctor: "پزشک", assistant: "دستیار" }, how: { done: "انجام شد", dropped: "لازم نیست", later: "به روز دیگری برود" },
   to: { confirmed: "قطعی", arrived: "آمد", done: "ویزیت تمام شد", missed: "نیامد", doctor: "پزشک", assistant: "دستیار" },

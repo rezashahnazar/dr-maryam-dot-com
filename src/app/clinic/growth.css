@@ -8,13 +8,11 @@
 .rail-nav{flex:1;grid-auto-rows:max-content;align-content:start}
 .rail-nav .rest:last-of-type{margin-top:14px}
 @media (min-width:901px){
-  .rail{overflow-y:auto;scrollbar-width:none}
   .rail-nav .rest+.rest{margin-top:14px}
   .rail-nav>a+.rest{margin-top:1px}
 }
 @media (max-width:900px){
-  .rest-phone>div{display:grid;gap:14px;width:min(300px,calc(100vw - 28px))}
-  .rest-phone>div>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+  .rest-phone>div{display:grid;gap:12px;width:184px}
   .cl .rest-phone>div a[aria-current] svg{color:#fff}
 }
 
@@ -177,7 +175,7 @@
   .origins b:empty{display:none}
   .origins a{display:flex;flex-wrap:wrap}
   .origins a>span{flex:0 0 100%}
-  .origins b::before{content:attr(data-name) " ";font-size:var(--t1);font-weight:400;color:var(--soft)}
+  .origins b::before{content:attr(data-name);margin-inline-end:5px;font-size:var(--t1);font-weight:400;color:var(--soft)}
   .cohorts :is(th,td){padding:0 6px}
   .month-grid{gap:2px;margin-inline:-8px}
   .month-grid>b{padding:0;text-align:center}

@@ -48,8 +48,8 @@ export async function growthDemo(db: Db, { doctor }: { doctor: Staff }, now = to
   // Three months of the site, a little livelier at the end of each week.
   const pages: [string, number][] = [["/", 1], ["/treatments/filler", 0.55], ["/treatments/botox", 0.5], ["/prices", 0.62], ["/treatments/melasma", 0.3], ["/book", 0.4], ["/offices/karaj", 0.2]], rows: { day: string; page: string; source: string; step: string; n: number }[] = [];
   for (let d = 0; d < 92; d++) for (const [s, [source, daily]] of ([["google", 17], ["instagram", 14], ["reel", 11], ["straight", 8], ["friend", 1.4], ["messenger", 2.4], ["map", 1.6], ["letter", 1.2]] as [Source, number][]).entries()) {
-    const day = addDays(now, -d), k = daily * (0.7 + roll(d * 9 + s) * 0.6) * (1.12 - d / 320), put = (page: string, step: string, n: number) => { if (Math.round(n) > 0) rows.push({ day, page, source, step, n: Math.round(n) }); };
-    put("/", "visit", k); for (const [page, part] of pages) put(page, "view", k * part); put("/book", "open", k * 0.24); put("/book", "time", k * 0.13); put("/book", "sent", k * 0.055);
+    const day = addDays(now, -d), k = daily * (0.7 + roll(d * 9 + s) * 0.6) * (1.12 - d / 320), put = (page: string, step: string, much: number) => { const n = Math.floor(much + roll(d * 31 + s * 7 + step.length * 3 + page.length)); if (n > 0) rows.push({ day, page, source, step, n }); };
+    put("/", "visit", k); for (const [page, part] of pages) put(page, "view", k * part); put("/book", "open", k * 0.12); put("/book", "time", k * 0.04); put("/book", "sent", k * 0.006);
     if (s < 2) for (const [slug, much] of [["filler", 0.12], ["botox", 0.09], ["melasma", 0.07], ["hair-loss", 0.04]] as const) put(`/treatments/${slug}`, "ask", k * much * (0.5 + roll(d + s * 3)));
   }
   await q("insert into clinic.site_days (day, page, source, step, n) select r.day, r.page, r.source, r.step, sum(r.n) from jsonb_to_recordset($1::jsonb) as r(day date, page text, source text, step text, n int) group by 1, 2, 3, 4", [JSON.stringify(rows)]);

@@ -17,6 +17,7 @@ import { forgetOnce } from "@/lib/once";
 import { dropRemoved } from "@/lib/photos";
 import { askReviews } from "@/lib/reviews";
 import { forgetRuns } from "@/lib/runs";
+import { forgetSeen } from "@/lib/seen";
 import { forgetOld } from "@/lib/turns";
 
 export const maxDuration = 300;
@@ -30,7 +31,7 @@ const rest: Step[] = [
   { name: "mailbox", work: lookForLetters }, { name: "instagram", work: (db) => renewInstagram(db) },
   { name: "tries", work: (db) => db.query("delete from clinic.attempts where at < now() - interval '1 day'") }, { name: "challenges", work: (db) => db.query("delete from clinic.challenges where until < now()") },
   { name: "outbox", work: (db) => db.query("delete from clinic.outbox where created_at < now() - interval '120 days' and status <> 'waiting'") },
-  { name: "notices", work: (db) => forgetNotices(db) }, { name: "presses", work: forgetOnce }, { name: "answers", work: forgetOld }, { name: "runs", work: forgetRuns }, { name: "mornings", work: forgetMornings }, { name: "photos", work: dropRemoved },
+  { name: "notices", work: (db) => forgetNotices(db) }, { name: "presses", work: forgetOnce }, { name: "answers", work: forgetOld }, { name: "runs", work: forgetRuns }, { name: "sums", work: forgetSeen }, { name: "mornings", work: forgetMornings }, { name: "photos", work: dropRemoved },
   // Words that changed with a new version of the site are told here, once. What is saved in the app is told when it is saved.
   { name: "engines", work: (db) => announce(db) },
 ];

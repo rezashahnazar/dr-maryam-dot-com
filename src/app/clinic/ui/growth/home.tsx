@@ -41,7 +41,7 @@ export async function GrowthHome({ s }: { s: Staff }) {
         <Panel guide="growth-from" title="بیماران تازه از کجا آمدند" side={<a href={`${at}?view=sources`}>بیشتر</a>}>
           {from.some((r) => r.came) ? <ul className="hbars">{from.filter((r) => r.came).map((r) => <li key={r.id} className={r.id === "unknown" ? "unknown" : ""}><a href={`${at}?view=people&of=source.${r.id}.${span.from}.${span.to}`}><span>{r.name}</span><i aria-hidden="true"><i style={{ width: `${(r.came / most) * 100}%` }} /></i><b>{n(r.came)}</b></a></li>)}</ul> : <Empty>این ماه هنوز بیمار تازه‌ای نیامده است.</Empty>}
         </Panel>
-        <Panel guide="growth-full" title="دو هفته‌ی پیش رو" side={<Key of={s.offices} />}>
+        <Panel guide="growth-full" title="پر بودن دو هفته‌ی پیش رو، درصد" side={<Key of={s.offices} />}>
           {known.length ? <ol className="bars days-ahead">{known.map((d) => { const k = `${d.office}.${d.day}`, quiet = d.full! < QUIET && fillable.has(k); return <li key={k} className={quiet ? "quiet" : ""}><a href={quiet ? `${at}?view=fill#${k}` : `/clinic/calendar?day=${d.day}`} title={`${longDay(d.day)}، ${offices[d.office].name}: ${n(d.full!)}٪ پر، ${n(d.visits)} نوبت`} aria-label={`${longDay(d.day)}، ${offices[d.office].name}، ${n(d.full!)} درصد پر`}><b>{n(d.full!)}</b><i className={d.office} style={{ height: `${Math.max(2, d.full! * 0.7)}%` }} /><span>{n(persianParts(d.day)[2])}</span></a></li>; })}</ol> : <p className="hint">برای دیدن پر بودن روزها، ساعت کار را در تنظیمات بنویسید. <a className="text" href="/clinic/settings?view=hours">ساعت کار</a></p>}
         </Panel>
       </div>

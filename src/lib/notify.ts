@@ -129,6 +129,7 @@ export async function newsLeft(q: Q, patient: string): Promise<boolean> {
  * waits, and whoever it was meant for is as if they had never been chosen: when it goes on, they are found again.
  */
 export async function pauseNews(q: Q, off: boolean) {
+  await q.query("select pg_advisory_xact_lock(hashtext('news'))");
   const r = await practiceOf(q);
   await q.query("insert into clinic.settings (key, value) values ('notices', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ ...r, news: { ...r.news, off } })]);
   if (!off) return 0;
@@ -188,6 +189,8 @@ async function tell(q: Q, id: EventId, x: Loose, now: Date): Promise<Told> {
   if (missing.length) throw new Misuse(`${id}: not told ${missing.join(", ")}`);
   if (x.href && !/^\/(?![/\\])/.test(x.href)) throw new Misuse(`${id}: a link leads out`);
 
+  // Whoever stops all news waits for the letters being written at this moment, and the next ones wait for them.
+  if (e.kind === "news") await q.query("select pg_advisory_xact_lock_shared(hashtext('news'))");
   const r = await practiceOf(q), office = x.office ?? null, at = x.at ?? now, until = x.until === undefined ? new Date(at.getTime() + e.hours * 36e5) : x.until;
   const people = (e.to === "patient" ? [await patientFor(q, x.to!, r.news.days)].filter((p) => p !== null) : await staffFor(q, e, x)).filter((p) => p.staff?.id !== x.not || !p.staff);
   const opens = e.to !== "patient" && e.kind === "know" && people.some((p) => p.devices) ? await nextOpening(q, office, now) : null, out: Told = { went: 0, again: 0, people: people.length };

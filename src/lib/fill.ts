@@ -125,6 +125,9 @@ export async function offer(db: Db, s: Staff, x: { office: string; day: string; 
       const t = { office, day: x.day, clock: p.clock };
       // They asked to come sooner, so this is the answer to that and not an offer.
       if (w) return soonerLetter(q, { email: w.email, name: w.name, lang: w.lang, has: Boolean(w.day), patient: w.patient_id, visit: w.visit_id }, t, `/sooner/${w.id}?time=${f.id}`);
+      // Two of us may have pressed at once, for this time or for another one. They are offered one.
+      await q.query("select 1 from clinic.patients where id = $1 for update", [who!.id]);
+      if ((await restingNow(q, day)).has(who!.id)) return false;
       const row = await one<{ id: string; lang: Lang | null }>(q, `insert into clinic.waitlist (office, name, mobile, email, patient_id, only_for, created_by) select $1, name, mobile, email, id, $3, $4 from clinic.patients where id = $2 and email is not null
         on conflict (office, mobile, name) where status = 'open' do update set only_for = excluded.only_for, patient_id = excluded.patient_id, email = excluded.email where clinic.waitlist.only_for is not null
         returning id, (select v.lang from clinic.visits v where v.patient_id = $2 order by v.created_at desc limit 1) as lang`, [office, who!.id, f.id, s.id]);

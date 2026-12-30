@@ -57,11 +57,11 @@ language. A treatment, a question or a price row without its English fails `test
 | Calendar | Both offices by week, web requests waiting for a call, clashes, and who wants to come sooner |
 | Patients | One record across both offices: notes, treatments, photos, consent, warnings, balance |
 | Returns | Who should be back, from the dates set with each treatment |
-| Messages | Instagram, WhatsApp, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
+| Messages | Instagram, WhatsApp, Telegram and Bale messages as they arrive, the rest typed in, all as tasks |
 | Money | How the month is going, bills and receipts, instalments and who owes, drawers and the daily close, spending with photos of bills, the bank's list beside ours, what each treatment leaves, months that close, files in and out |
 | Stock | Batches with expiry, what is left, who received a lot. The code on a box is read with the camera |
 | Club | Members, credit that comes back from payments, thanks, printed cards. Off until the doctor or an administrator opens it |
-| Campaigns | Letters by email to people who asked for news, signed by the doctor, with what each one really changed |
+| Growth | What to do this week, groups of patients, letters that go by themselves and campaigns, empty times and who suits them, where patients come from, the month of what is published, and one switch that stops every letter with news. For the doctor and the administrator |
 | Settings | Staff, the club's rules, one's own AI agents, prices, hours and holidays, before and after, the site's question guide, email, messengers, the office computer, the log, offline use, backup |
 
 One entry for a treatment updates the record, the stock, the bill and the next visit in one transaction
@@ -278,11 +278,20 @@ what happened; who hears it, by which way, at what hour and in which words is de
 - **Settings → News and messages** switches ways per event, rewords what is safe to reword, sets hours and ceilings, and shows what was sent, reached, opened and lost, with the one thing to do about each, and everything one person was told. Each patient's choices are one link away in every email (`/n/…`), and one press there still ends news and offers.
 - After a restored backup nothing old goes out.
 
-### Campaigns
-`src/lib/campaigns.ts`. Seven kinds: time to come back, after a first visit, not seen for a while, a quiet day, a note for the season,
-a new article, and introducing friends. A letter goes only to people who said yes to news and have an email, never within 21 days of the last one, between 10:00
-and 20:00, and within the ceiling for news in all ways together (see *Telling people*). A letter to people chosen from their records may not name a treatment, and praise and pressure are refused. One in ten is held back by
-chance, so the page can show what the letters changed and not only who came. Every letter stops with one press.
+### Growth
+Fixed rules over the clinic's own books decide who and when; a model may only rewrite a letter that the doctor signs.
+
+- **What is known about each patient** (`src/lib/patient-sense.ts`): one question to the database for everyone, then rules that can each be said in a sentence. Their own rhythm is the middle gap between visits of the same kind, from three of them on; before that the date the doctor set, or her rule for that treatment. Visits within twenty days are one turn. An unanswered question, a warning sign or a talk about money comes before any invitation. `usefulFor` is the one quiet line on a record.
+- **Groups** (`src/lib/groups.ts`): ten ready ones and her own, always worked out again, compared with a month ago by the same rules as of that day. A group made from a treatment is the doctor's alone, and no list leaves the app as a file.
+- **Journeys** (`src/lib/campaigns.ts`, `journeyIds`): the campaigns that kept going have become letters in one person's own time, one to three of them, all off until the doctor signs each one. Rows and results from before stay where they were. A journey ends for someone the moment they book, write, have something open or say no; the database itself sees to that (triggers `letters_end`, migration 0022), so it holds for a visit from the site, the desk, an agent or an office without internet.
+- **Campaigns**: one letter, once, to a group, for a quiet day, for the season, with a new article, or to members. Both kinds go only to people who said yes to news and have an email, never within 21 days of the last invitation, and within the one ceiling for news in all ways together (see *Telling people*). A letter to people chosen from their records may not name a treatment, praise and pressure are refused, and one in ten is held back by chance, so the page shows what the letters changed and not only who came.
+- **Empty times** (`src/lib/fill.ts`): a time that opened, or a day within ten days that is less than a third full, beside who asked to come sooner and who is due and usually comes at that office, day and hour. One press offers it, at most three people for one time; the first to take it has it (`src/lib/sooner.ts`). The doctor can let the desk do this too.
+- **Sources** (`src/lib/sources.ts`, `src/content/found.ts`): a booking keeps the kind of place it came from, a patient the first one, or what they said at the desk. Our own short links say what they are behind a `#` (`#from=reel`, `friend`, `letter`, `share`), which never reaches a server and is taken out of the address at once.
+- **The count of the site** (`src/lib/seen.ts`, `src/client/count.ts`): sums for each day, page, kind of place and step. No cookie, no mark, no address, and nothing about anyone; programs are left out. The sums of a few seconds are written together, so a visitor does not keep the database awake.
+- **The month of what is published** (`src/lib/agenda.ts`): ideas are topics that at least three people asked about, as counts.
+- **One switch** in **Growth → Control** stops every letter with news or an offer, also those already with the mail service. Whoever was to get one is found again when it goes on.
+
+`RACE_DATABASE_URL=postgres://… pnpm vitest run tests/races-growth.test.ts` shows on a real Postgres what happens when someone books, or everything is stopped, while a letter is being written.
 
 ### Agents
 Anyone on the staff can connect an AI agent of their own from **Settings → My own assistant**: give it the address
