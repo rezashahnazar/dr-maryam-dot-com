@@ -12,10 +12,16 @@ import { askEmail, codesOn } from "@/lib/codes";
 import { pool } from "@/lib/db";
 import { cardBy, clubRules, editMember, giveCredit, handCard, join, leave, loseCard, makeCards, membersList, saveRules, sellGift, useGift as spendGift } from "@/lib/club";
 import { rateGroups } from "@/content/club";
-import { campaignOf, dropCampaign, factsFor, newCampaign, saveCampaign, startCampaign, stopCampaign, troubles } from "@/lib/campaigns";
+import { campaignOf, dropCampaign, factsFor, newCampaign, openJourney, saveCampaign, startCampaign, stopCampaign, troubles, type Campaign } from "@/lib/campaigns";
+import { campaignKind, isJourney } from "@/content/campaigns";
+import { doneEntry, dropEntry, moveEntry, plan } from "@/lib/agenda";
+import { offer, setDesk } from "@/lib/fill";
+import { setStopped } from "@/lib/growth";
+import { dropGroup, readGroup, saveGroup, toDesk } from "@/lib/groups";
+import { setFound } from "@/lib/sources";
 import { heard, readDays } from "@/lib/followups";
 import { noteShown, type Note } from "@/lib/guides";
-import { setNews } from "@/lib/news";
+import { answerNews, setNews } from "@/lib/news";
 import { note } from "@/lib/note";
 import { newPiece, pieceOf, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
@@ -29,7 +35,7 @@ import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
 import { mailOn, sendNow } from "@/lib/mail";
-import { deliver, notify, whyText } from "@/lib/notify";
+import { deliver, notify, practiceOf, whyText } from "@/lib/notify";
 import { mediumName } from "@/lib/media";
 import { answerPage, myChoices, saveLimits, saveMedia, saveMine, saveWords, sendAgain, testMine } from "@/lib/notice-room";
 import { dropDevice } from "@/lib/push";
@@ -259,6 +265,36 @@ export const pieceSave = act(async (s, f) => {
 });
 
 /* the practice */
+/* growth */
+export const journeySave = act(async (s, f) => {
+  const db = pool(), kind = text(f, "kind"), gift = text(f, "gives") ? readToman(text(f, "gift")) : null, id = await openJourney(db, s, kind), c = (await campaignOf(db, id))!;
+  if (text(f, "gives") && !gift) throw new Refused("مبلغ هدیه را وارد کنید.");
+  if (text(f, "was")) stillSame(text(f, "was"), c.subject, c.body, c.steps, c.gift, c.gift_days, c.hold, c.state);
+  const steps = [1, 2].flatMap((i) => (f.has(`subject${i}`) ? [{ after: Number(latinDigits(text(f, `after${i}`)) || "0"), subject: text(f, `subject${i}`), body: text(f, `body${i}`, 3000) }] : []));
+  await saveCampaign(db, s, id, { subject: text(f, "subject"), body: text(f, "body", 3000), steps, gift, giftDays: count(text(f, "giftDays")), hold: Number(latinDigits(text(f, "hold")) || "10") });
+  if (text(f, "draft")) await kept(db, s, text(f, "draft"), true).catch(() => {});
+  if (text(f, "to") !== "on") return said(c.state === "on" ? "ذخیره شد و از ایمیل بعدی همین متن می‌رود." : "ذخیره شد.");
+  const n = await startCampaign(db, s, id);
+  return said(`روشن شد.${n ? ` امروز ${n.toLocaleString("fa-IR")} نفر می‌گیرند.` : ` «${campaignKind(kind)!.name}» از فردا صبح خودش نگاه می‌کند.`}`);
+});
+export const groupSave = act(async (s, f) => { const id = await saveGroup(pool(), s, nul(text(f, "id")), text(f, "name"), readGroup(Object.fromEntries(["office", "from", "to", "family", "member", "source", "weekday", "part"].map((k) => [k, latinDigits(text(f, k, 40))])))); return said("ذخیره شد.", { go: `/clinic/growth?view=people&of=${id}` }); });
+export const groupDrop = act(async (s, f) => (await dropGroup(pool(), s, text(f, "id")), said("پاک شد.", { go: "/clinic/growth?view=groups" })));
+export const groupCall = act(async (s, f) => { const n = await toDesk(pool(), s, text(f, "group")); return said(`${n.toLocaleString("fa-IR")} نفر به «پیگیری‌ها»ی دستیارها اضافه شد.`); });
+export const offerSend = act(async (s, f) => {
+  const picks = f.getAll("pick").map(String).slice(0, 40).map((x) => { const [id = "", clock = ""] = x.split(" "); return { id, clock }; }), r = await offer(pool(), s, { office: text(f, "office"), day: text(f, "day"), picks });
+  if (!r.sent) throw new Refused(`به کسی نرسید. می‌توانید زنگ بزنید: ${r.missed.join("، ")}`);
+  return said(`برای ${r.sent.toLocaleString("fa-IR")} نفر رفت.${r.missed.length ? ` به ${r.missed.join("، ")} نرسید.` : ""}`);
+});
+export const foundSet = act(async (s, f) => (await setFound(pool(), s, text(f, "patient"), text(f, "kind")), said("ثبت شد.")));
+export const newsAnswer = act(async (s, f) => (await answerNews(pool(), s, text(f, "patient"), text(f, "yes") === "yes", text(f, "email", 120)), said("ثبت شد.")));
+export const agendaAdd = act(async (s, f) => (await plan(pool(), s, { day: text(f, "day"), kind: text(f, "kind"), title: text(f, "title"), topic: nul(text(f, "topic")) }), said("در تقویم گذاشته شد.")));
+export const agendaMove = act(async (s, f) => (await moveEntry(pool(), s, text(f, "id"), text(f, "day")), said("جابه‌جا شد.")));
+export const agendaDone = act(async (s, f) => (await doneEntry(pool(), s, text(f, "id"), text(f, "done") === "yes"), said("ثبت شد.")));
+export const agendaDrop = act(async (s, f) => (await dropEntry(pool(), s, text(f, "id")), said("برداشته شد.")));
+export const newsStop = act(async (s, f) => { const off = text(f, "on") !== "1", n = await setStopped(pool(), s, off); return said(off ? `همه متوقف شد.${n ? ` ${n.toLocaleString("fa-IR")} ایمیل از راه برگشت.` : ""}` : "دوباره راه افتاد."); });
+export const offersDesk = act(async (s, f) => (await setDesk(pool(), s, text(f, "on") === "1"), said("ذخیره شد.")));
+export const newsCap = act(async (s, f) => { const r = await practiceOf(pool()), num = (k: string) => Number(latinDigits(text(f, k)) || "NaN"); await saveLimits(pool(), s, { quiet: r.quiet, climb: r.climb, news: { from: clockOf(f, "news.from"), to: clockOf(f, "news.to"), max: num("news.max"), days: num("news.days") } }); return said("ذخیره شد."); });
+
 /** The link goes to the person's own email. It is shown too, for when that does not arrive. */
 const byLink = async (token: string) => `${await host()}/clinic/join/${token}`;
 const handed = (link: string, sent: boolean) => said(sent ? "به ایمیلش فرستاده شد. اگر نرسید، این لینک را فقط برای خودش بفرستید." : "این لینک را فقط برای خودش بفرستید. یک بار کار می‌کند.", { link });
@@ -398,7 +434,7 @@ export const agentRecord = act(async (s, f) => (await setRecordOpen(pool(), s, B
 export const cardPress = act(async (s, f) => { const r = await press(pool(), s, text(f, "id")); if (r.refresh) refreshSite(); return { n: again(), data: { said: r.said, href: r.href } }; });
 
 /* campaigns */
-export const campaignNew = act(async (s, f) => said("", { go: `/clinic/campaigns?id=${await newCampaign(pool(), s, text(f, "kind"), { office: (nul(text(f, "office")) ?? undefined) as OfficeId | undefined, day: nul(text(f, "day")) ?? undefined, slug: nul(text(f, "slug")) ?? undefined, season: nul(text(f, "season")) ?? undefined })}` }));
+export const campaignNew = act(async (s, f) => said("", { go: `/clinic/campaigns?id=${await newCampaign(pool(), s, text(f, "kind"), { office: (nul(text(f, "office")) ?? undefined) as OfficeId | undefined, day: nul(text(f, "day")) ?? undefined, slug: nul(text(f, "slug")) ?? undefined, season: nul(text(f, "season")) ?? undefined, group: nul(text(f, "group")) ?? undefined })}` }));
 export const campaignSave = act(async (s, f) => {
   const id = text(f, "id"), db = pool(), gift = text(f, "gives") ? readToman(text(f, "gift")) : null;
   if (text(f, "gives") && !gift) throw new Refused("مبلغ هدیه را وارد کنید.");
@@ -411,10 +447,11 @@ export const campaignSave = act(async (s, f) => {
   return said(n ? `برای ${n.toLocaleString("fa-IR")} نفر فرستاده می‌شود.` : "روشن شد. برنامه هر صبح بیماران تازه‌ی این گروه را پیدا می‌کند.");
 });
 export const campaignStop = act(async (s, f) => (await stopCampaign(pool(), s, text(f, "id")), said("بسته شد. ایمیل‌هایی که هنوز نرفته، فرستاده نمی‌شود.")));
-export const campaignDrop = act(async (s, f) => (await dropCampaign(pool(), s, text(f, "id")), said("پاک شد.", { go: "/clinic/campaigns" })));
+export const campaignDrop = act(async (s, f) => (await dropCampaign(pool(), s, text(f, "id")), said("پاک شد.", { go: "/clinic/growth?view=letters" })));
 export const campaignDraft = act(async (s, f) => {
   await pace(s);
-  const c = await campaignOf(pool(), text(f, "id"));
+  // A journey is written before it has a row of its own, and may be rewritten while it runs: nothing is kept here.
+  const kind = text(f, "kind"), c = isJourney(kind) ? ({ kind, about: {}, state: "draft" } as Pick<Campaign, "kind" | "about" | "state"> as Campaign) : await campaignOf(pool(), text(f, "id"));
   if (!c || c.state !== "draft") throw new Refused("این کمپین دیگر پیش‌نویس نیست.");
   const now = { ...c, subject: text(f, "subject"), body: text(f, "body", 3000) }, d = await draftCampaign(pool(), s, await factsFor(pool(), now), text(f, "wish", 400), (x) => !troubles({ ...c, ...x }).length);
   return said("", { id: d.id, data: { subject: d.subject, body: d.body } });

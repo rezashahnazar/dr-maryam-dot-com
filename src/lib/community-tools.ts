@@ -2,7 +2,7 @@
 import { giftSizes, isTopic, parts, partIds, postHours, topicIds, topicName, type Part } from "@/content/community";
 import { methodName, type Method } from "@/content/money";
 import { offices, officeIds, type OfficeId } from "@/content/practice";
-import { isOpen, mustBeOpen, openParts, saveParts } from "./community";
+import { isOpen, mustBeOpen, setPart } from "./community";
 import { faDigits, fromPersian, latinDigits, longDay, shortDay, today } from "./days";
 import { deskFamily, tiesOf } from "./families";
 import { followerCounts } from "./follow";
@@ -48,7 +48,7 @@ export const communityTools: readonly Tool[] = [
       if (x.draft) await draftQuestion(c.db, c.s, q.id);
       else await saveAnswer(c.db, c.s, q.id, { title: x.title ?? q.title, answer: x.answer ?? q.answer, topic: isTopic(x.subject) ? x.subject : q.topic, treatment: q.treatment ?? "", slug: x.slug ?? "", ok: q.doubts.flatMap((d, i) => (d.ok ? [i] : [])) });
       const now = await theQuestion(c, q.id);
-      return { question_id: q.id, title: now.title, answer: now.answer, to_confirm: now.doubts.filter((d) => !d.ok).map((d) => d.text), page: `${ORIGIN}/clinic/content?view=questions&ask=${q.id}`, note: "Not published. The doctor reads it and signs it." };
+      return { question_id: q.id, title: now.title, answer: now.answer, to_confirm: now.doubts.filter((d) => !d.ok).map((d) => d.text), page: `${ORIGIN}/clinic/growth?view=questions&ask=${q.id}`, note: "Not published. The doctor reads it and signs it." };
     } }),
   tool("growth", { name: "publish_answer", title: "امضا و انتشار پاسخ", kind: "ask", roles: ["doctor"], about: "Signs an answer with the doctor's name and puts it on the website as a page of its own, or takes it off with on=false. People who left an address for this question get one email.", input: shape({ question_id, on: bool("True to publish, false to take off") }, ["question_id", "on"]),
     say: async (c, x: { question_id: string; on: boolean }) => { const q = await theQuestion(c, x.question_id); return [[x.on ? "امضا و منتشر شود" : "از سایت برداشته شود", q.title || q.body], ["پاسخ", q.answer]]; },
@@ -73,5 +73,5 @@ export const communityTools: readonly Tool[] = [
     run: async (c, x: { patient_id: string; mobile: string }) => { await mayOpen(c.db, c.s, x.patient_id); await deskFamily(c.db, c.s, x.patient_id, x.mobile, ""); return { linked: true, keepers: (await tiesOf(c.db, c.s, x.patient_id)).length }; } }),
   tool("settings", { name: "set_site_parts", title: "پرسش، دعوت و هدیه", kind: "ask", roles: boss, about: `Switches one part of the website on or off: ${partIds.map((p) => `${p}=${parts[p].name}`).join(", ")}.`, input: shape({ part: oneOf(partIds, "Which part"), on: bool("True to open it") }, ["part", "on"]),
     say: async (_, x: { part: Part; on: boolean }) => [[x.on ? "روشن شود" : "خاموش شود", parts[x.part].name], ["یعنی", parts[x.part].line]],
-    run: async ({ db, s }, x: { part: Part; on: boolean }) => { const now = await openParts(db); await saveParts(db, s, partIds.filter((p) => (p === x.part ? x.on : now[p]))); return { part: x.part, on: x.on, refresh: true }; } }),
+    run: async ({ db, s }, x: { part: Part; on: boolean }) => { await setPart(db, s, x.part, x.on); return { part: x.part, on: x.on, refresh: true }; } }),
 ];

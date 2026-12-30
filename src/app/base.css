@@ -22,10 +22,12 @@
   --fast:.16s; --mid:.24s; --slow:.42s; --out:cubic-bezier(.23,1,.32,1); --drawer:cubic-bezier(.32,.72,0,1);
   --g:clamp(20px,4vw,32px);
   --w:1040px;
+  /* Figures of one width, for columns. The open typeface has them, but so wide that a sum falls apart. */
+  --figures:normal;
   --text:var(--font-estedad-arabic),var(--font-estedad-latin),Tahoma,sans-serif;
   color-scheme:light;
 }
-html.font-licensed{--text:var(--font-licensed),Tahoma,sans-serif}
+html.font-licensed{--text:var(--font-licensed),Tahoma,sans-serif;--figures:tabular-nums}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
 body{background:var(--paper);color:var(--ink);font:400 15px/1.9 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
@@ -70,7 +72,7 @@ h3{font-size:var(--t4)}
 .done-tick{flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18;animation:draw .42s .12s var(--out) both}
 @keyframes draw{from{stroke-dashoffset:18}to{stroke-dashoffset:0}}
 /* only the digits that changed */
-.roll{display:inline-flex;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;overflow:clip;overflow-clip-margin:2px}
+.roll{display:inline-flex;direction:ltr;unicode-bidi:isolate;font-variant-numeric:var(--figures);overflow:clip;overflow-clip-margin:2px}
 .roll>span{white-space:pre}
 .roll[data-moves]>span{animation:roll var(--slow) var(--out)}
 @keyframes roll{from{opacity:0;transform:translateY(60%)}}

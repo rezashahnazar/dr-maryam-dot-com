@@ -49,6 +49,8 @@ const Persian = ({ on }: { on: Open }) => (
     <p>هر عکس با رضایت کتبی خود بیمار منتشر می‌شود. هر وقت بیمار بخواهد، عکس همان موقع از سایت پاک می‌شود.</p>
     <h2>کوکی و ردیاب</h2>
     <p>این سایت کوکی تبلیغاتی و ابزار ردیابی ندارد. اگر از لینک یکی از ویدیوهای ما آمده باشید، یک کوکی ساده نام همان لینک را تا ۳۰ روز نگه می‌دارد و اگر نوبت بخواهید، کنار درخواست شما ثبت می‌شود. اگر دعوت یک دوست را باز کنید و دکمه‌ی گرفتن نوبت را بزنید، کد آن دعوت هم همین‌طور می‌ماند؛ آن دوست فقط وقتی از آمدنتان باخبر می‌شود که خودتان اجازه داده باشید، و نامتان را نمی‌بیند. اگر وارد صفحه‌ی خودتان شوید، یک کوکی شما را تا ۹۰ روز وارد نگه می‌دارد.</p>
+    <h2>شمارش بازدید</h2>
+    <p>فقط جمع هر روز را می‌شماریم: کدام صفحه خوانده شد، بازدیدکننده‌ها از چه نوع جایی آمدند (مثلاً گوگل یا اینستاگرام) و چند نفر تا رزرو رفتند. این شمارش کوکی، شناسه یا نشانی ندارد و از آن نمی‌شود به هیچ‌کس رسید.</p>
     <h2>حذف اطلاعات</h2>
     <p>از صفحه‌ی خودتان درخواست بدهید یا با مطب تماس بگیرید. طبق قانون، پرونده‌ی پزشکی باید تا مدتی نگه داشته شود.</p>
   </>
@@ -72,6 +74,8 @@ const English = ({ on }: { on: Open }) => (
     <p>Every photo is published with the patient’s own written consent. Whenever the patient asks, the photo is removed from the website at once.</p>
     <h2>Cookies and trackers</h2>
     <p>This website has no advertising cookies and no tracking tools. If you came from a link in one of our videos, a simple cookie keeps the name of that link for up to 30 days, and it is recorded beside your request if you ask for a visit. If you open a friend’s invitation and press the button to book, the code of that invitation is kept in the same way; the friend hears that you came only if you allowed it, and never sees your name. If you sign in to your own page, a cookie keeps you signed in for up to 90 days.</p>
+    <h2>Counting visits</h2>
+    <p>We count only the total of each day: which page was read, from what kind of place people came (Google or Instagram, for example), and how many went on to book. The count uses no cookie, no identifier and no address, and cannot lead back to anyone.</p>
     <h2>Deleting your information</h2>
     <p>Ask on your own page or phone the office. The law requires medical records to be kept for some time.</p>
   </>

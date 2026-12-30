@@ -5,6 +5,7 @@
  */
 import type { Role } from "@/lib/staff";
 import { communityGuides } from "./communityguides";
+import { growthGuides } from "./growthguides";
 import { moneyGuides } from "./moneyguides";
 
 export type GuideStep = { path: string; at?: string; title: string; text: string };
@@ -39,6 +40,7 @@ export const guides: readonly Guide[] = [
   ] },
   { id: "patients", group: "هر روز", title: "بیماران", line: "پیدا کردن و ساختن پرونده", steps: [
     { path: "/clinic/patients", at: "patients-find", title: "جست‌وجو", text: "با نام یا چند رقم از موبایل پیدا می‌شود. پرونده در هر دو مطب یکی است." },
+    { path: "{patient}", at: "rec-useful", title: "یک خط، قدم بعدی", text: "بالای پرونده، اگر کاری به درد بخورد نوشته می‌شود: وقتش رسیده، نپرسیده‌ایم چطور آشنا شده، یا خبر می‌خواهد یا نه. با همان دکمه انجامش بدهید." },
     { path: "/clinic/patients", at: "patients-new", title: "پرونده‌ی تازه", text: "معمولاً لازم نیست: با زدن «آمد»، پرونده خودش ساخته می‌شود." },
   ] },
   { id: "record", group: "هر روز", title: "ویزیت و پرونده", line: "یادداشت، درمان، عکس، برنامه‌ی بیمار", roles: doctor, needs: "clinical", steps: [
@@ -58,7 +60,7 @@ export const guides: readonly Guide[] = [
   { id: "messages", group: "هر روز", title: "پیام‌ها", line: "ایمیل، پیام‌رسان و تلفن در یک فهرست", steps: [
     { path: "/clinic/messages", at: "msg-list", title: "یک فهرست برای همه", text: "پاسخ از همین‌جا به همان ایمیل یا پیام‌رسان می‌رود. اگر دو نفر هم‌زمان جواب بدهند، فقط یکی فرستاده می‌شود." },
     { path: "/clinic/messages", at: "msg-list", title: "علامت هشدار", text: "اگر کسی علامت هشدار بنویسد، همان لحظه جواب می‌گیرد که تماس بگیرد و پیامش به پزشک می‌رسد." },
-    { path: "/clinic/messages", at: "msg-tabs", title: "لینک‌های ریل", text: "برای هر ریل یک لینک کوتاه بسازید تا ببینید چند نفر واقعاً به مطب رسیدند." },
+    { path: "/clinic/messages", at: "msg-tabs", title: "پاسخ داده‌شده‌ها", text: "جواب‌های قبلی اینجا می‌ماند، با نام کسی که جواب داده است." },
   ] },
   { id: "returns", group: "هر روز", title: "پیگیری‌ها", line: "چه کسی باید دوباره بیاید", steps: [
     { path: "/clinic/returns", at: "ret-list", title: "وقتشان رسیده", text: "کسانی که وقت بررسی یا تکرار درمانشان است. زنگ بزنید، نوبت بدهید یا با دلیل ببندید." },
@@ -66,10 +68,6 @@ export const guides: readonly Guide[] = [
   { id: "stock", group: "هر روز", title: "انبار", line: "رسید بسته، موجودی، تاریخ مصرف", steps: [
     { path: "/clinic/stock", at: "stock-new", title: "بسته‌ی تازه رسید", text: "کد روی جعبه را با دوربین بخوانید. سری ساخت، تاریخ و کد اصالت خودش پر می‌شود." },
     { path: "/clinic/stock", at: "stock-list", title: "موجودی", text: "با ثبت هر درمان، از همان بسته کم می‌شود. نزدیک شدن تاریخ یا تمام شدن کالا در «امروز» گفته می‌شود." },
-  ] },
-  { id: "content", group: "سایت و محتوا", title: "از ریل تا سایت", line: "کپشن، اسلاید و صفحه از حرف‌های خودتان", roles: boss, needs: "ai", steps: [
-    { path: "/clinic/content", at: "content-new", title: "از یک ریل تازه", text: "حرف‌های ریل را بگذارید. کپشن، اسلاید و متن صفحه پیش‌نویس می‌شود و ادعاها جدا می‌شود تا تک‌تک تأیید کنید." },
-    { path: "/clinic/content", at: "content-list", title: "نوشته‌ها", text: "با امضای پزشک در سایت دیده می‌شود، و با یک دکمه به کانال می‌رود." },
   ] },
   { id: "club", group: "باشگاه و کارت", title: "باشگاه", line: "عضویت، اعتبار و پرداخت با اعتبار", roles: desk, steps: [
     { path: "/clinic/club?view=members", at: "club-members", title: "اعضا", text: "هر عضو از هر پرداخت اعتبار می‌گیرد. بیشترین اعتبار بالای فهرست است. روی نام بزنید تا پرونده باز شود." },
@@ -94,17 +92,6 @@ export const guides: readonly Guide[] = [
   { id: "their-page", group: "باشگاه و کارت", title: "صفحه‌ی خود بیمار", line: "نوبت، برنامه، اعتبار و کارت روی گوشی او", steps: [
     { path: "/clinic/patients", at: "patients-find", title: "با موبایل خودش وارد می‌شود", text: "بیمار در dr-maryam.com/me موبایلش را می‌نویسد و کد به ایمیلی می‌رود که در پرونده است. پس ایمیل را در پرونده ثبت کنید." },
     { path: "{patient}", at: "rec-page", title: "چه می‌بیند", text: "نوبت بعدی، برنامه‌ای که پزشک امضا کرده، درمان‌ها، پرداخت‌ها و اعتبار. می‌تواند نوبت بخواهد و خبر بدهد. یادداشت‌های پزشک را نمی‌بیند. با «بستن» از همه‌ی گوشی‌ها بیرون می‌رود." },
-  ] },
-  { id: "campaigns", group: "باشگاه و کارت", title: "کمپین‌ها", line: "به چه کسی، چه بگوییم، و اثرش چه بود", roles: boss, steps: [
-    { path: "/clinic/campaigns", at: "camp-ideas", title: "از پیشنهادها شروع کنید", text: "این پیشنهادها از اطلاعات خود مطب است: وقت مراجعه‌ی بعدی چه کسانی رسیده، کدام روز خلوت است و چه نوشته‌ای هنوز فرستاده نشده. «آماده شود» فقط یک پیش‌نویس می‌سازد و چیزی فرستاده نمی‌شود." },
-    { path: "/clinic/campaigns", at: "camp-numbers", title: "چه کسی ایمیل می‌گیرد", text: "فقط کسی که ایمیل دارد و گفته خبر می‌خواهد. هنگام پذیرش بپرسید و در مشخصات بیمار علامت بزنید. هر ایمیل یک لینک برای قطع کردن دارد." },
-    { path: "/clinic/campaigns", at: "camp-top", title: "کمپین تازه", text: "سه کمپین اول همیشگی است: یک بار امضا می‌کنید و برنامه هر صبح کسانی را که تازه به آن گروه رسیده‌اند پیدا می‌کند. بقیه یک بار فرستاده می‌شود. هیچ‌کس در سه هفته بیش از یک ایمیل نمی‌گیرد." },
-    { path: "{campaign}", at: "camp-reach", title: "پیش از فرستادن", text: "می‌بینید چند نفر در این گروه‌اند و چرا به بعضی‌ها نمی‌رسد. کسی که هشدار باز دارد هیچ‌وقت ایمیل تبلیغاتی نمی‌گیرد." },
-    { path: "{campaign}", at: "camp-text", title: "متن", text: "خودتان بنویسید یا از هوش مصنوعی بخواهید بازنویسی کند. نام درمان در ایمیلی که از روی پرونده می‌رود نباید باشد و برنامه جلویش را می‌گیرد. پزشک امضا می‌کند." },
-    { path: "{campaign}", at: "camp-gift", title: "هدیه", text: "اگر بخواهید، اعتبار باشگاه همراه ایمیل می‌رود و مهلت دارد. در این حالت ایمیل فقط به اعضای باشگاه می‌رسد." },
-    { path: "{campaign}", at: "camp-view", title: "همان‌طور که می‌رسد", text: "اینجا ایمیل را همان‌طور می‌بینید که به بیمار می‌رسد." },
-    { path: "{campaign}", at: "camp-hold", title: "گروه مقایسه", text: "از هر ده نفر یکی به قید قرعه ایمیل نمی‌گیرد. با مقایسه‌ی این دو گروه معلوم می‌شود ایمیل واقعاً کسی را آورد یا خودشان می‌آمدند." },
-    { path: "/clinic/campaigns", at: "camp-list", title: "نتیجه", text: "روی هر کمپین بزنید: چند نفر باز کردند، نوبت گرفتند و آمدند، و چقدر دریافتی داشت. اگر اثری دیده نشد، ببندید." },
   ] },
   { id: "online", group: "سایت و محتوا", title: "رزرو آنلاین", line: "کلید باز و بسته کردن رزرو در سایت", roles: boss, steps: [
     { path: set("online"), at: "online", title: "تا شما باز نکنید، بسته است", text: "این فهرست می‌گوید چه چیزی آماده است و چه مانده. هر وقت خواستید باز کنید یا ببندید؛ سایت همان لحظه عوض می‌شود." },
@@ -178,7 +165,7 @@ export const guides: readonly Guide[] = [
     { path: set("device"), at: "passkey", title: "ورود بدون رمز", text: "یک بار روی هر گوشی یا رایانه ثبت کنید. بعد از آن نه رمز لازم است نه کد." },
     { path: set("device"), at: "offline", title: "بدون اینترنت", text: "نوبت‌های یک هفته، رمزشده روی همین دستگاه می‌ماند. هرچه ثبت کنید، بعد از وصل شدن فرستاده می‌شود." },
   ] },
-  ...moneyGuides,
+  ...growthGuides, ...moneyGuides,
   ...communityGuides,
 ];
 export const guideOf = (id: string) => guides.find((g) => g.id === id);

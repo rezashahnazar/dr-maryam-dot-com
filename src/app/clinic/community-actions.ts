@@ -3,7 +3,7 @@
 import { isOfficeId } from "@/content/practice";
 import { replyTo } from "@/lib/asked-ai";
 import { siteChanged } from "@/lib/changed";
-import { isOpen, saveParts } from "@/lib/community";
+import { isOpen, setPart } from "@/lib/community";
 import { pool } from "@/lib/db";
 import { deskEndFamily, deskFamily } from "@/lib/families";
 import { dropGift, payGift, sellNow } from "@/lib/gifts";
@@ -26,7 +26,7 @@ const site = () => { if (!demo()) siteChanged(); };
 /** Models are asked by hand, and nobody's hand needs more than this. */
 const pace = async (id: string) => { if (!(await allow(pool(), `drafts:${id}`, 40, 60))) throw new Refused("در یک ساعت گذشته پیش‌نویس‌های زیادی خواسته‌اید. کمی بعد دوباره امتحان کنید."); };
 
-export const partsSave = act(async (s, f) => { await saveParts(pool(), s, all(f, "on")); site(); return said("ذخیره شد."); });
+export const partFlip = act(async (s, f) => { const on = text(f, "on") === "1"; await setPart(pool(), s, text(f, "part", 20), on); site(); return said(on ? "روشن شد." : "خاموش شد."); });
 
 /* questions */
 export const askDraft = act(async (s, f) => { await pace(s.id); await draftQuestion(pool(), s, text(f, "id")); return said("پیش‌نویس آماده است. بخوانید و عوض کنید."); });
@@ -37,8 +37,8 @@ export const askSave = act(async (s, f) => {
   if (to) { await publishAnswer(db, s, id, to === "on"); site(); if (to === "on") after(() => tellFollowers(db).catch((e) => note("Followers were not told", e))); }
   return said(to === "on" ? "امضا شد و در سایت است." : to === "off" ? "از سایت برداشته شد." : "ذخیره شد.");
 });
-export const askAside = act(async (s, f) => { const back = text(f, "back") === "1"; await setAside(pool(), s, text(f, "id"), !back); return said(back ? "به فهرست برگشت." : "کنار گذاشته شد.", back ? {} : { go: "/clinic/content?view=questions" }); });
-export const askJoin = act(async (s, f) => { await joinQuestions(pool(), s, text(f, "id"), text(f, "into")); return said("یکی شد.", { go: `/clinic/content?view=questions&ask=${text(f, "into")}` }); });
+export const askAside = act(async (s, f) => { const back = text(f, "back") === "1"; await setAside(pool(), s, text(f, "id"), !back); return said(back ? "به فهرست برگشت." : "کنار گذاشته شد.", back ? {} : { go: "/clinic/growth?view=questions" }); });
+export const askJoin = act(async (s, f) => { await joinQuestions(pool(), s, text(f, "id"), text(f, "into")); return said("یکی شد.", { go: `/clinic/growth?view=questions&ask=${text(f, "into")}` }); });
 export const askTurn = act(async (s, f) => { await pace(s.id); const got = await turnInto(pool(), s, text(f, "id"), text(f, "shape", 20)); return said("آماده شد.", { text: got.text }); });
 
 /* her channels */

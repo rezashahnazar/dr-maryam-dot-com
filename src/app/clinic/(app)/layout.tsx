@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <aside className="rail">
           <a className="mark" href="/clinic" aria-label="امروز"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={199} height={40} /></a>
           <Jump places={placesFor(s.role)} ai={say} role={s.role} records={clinicalOn()} voice={say && voiceOn()} sample={demo() ? "امروز را برایم خلاصه کن" : undefined} />
-          <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} hide={s.role === "assistant" ? ["/clinic/content", "/clinic/campaigns"] : []} />
+          <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} hide={s.role === "assistant" ? ["/clinic/growth"] : []} />
           <Suspense><Bell first={told} demo={demo()} /></Suspense>
           <GuideButton />
           <div className="self">

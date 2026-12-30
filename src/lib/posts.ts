@@ -37,7 +37,7 @@ const readPicture = (raw: string) => {
 /** She has seen the words and the picture, and this press is her yes. */
 export async function planPost(db: Db, s: Staff, x: NewPost, now = new Date()): Promise<number> {
   doctorOnly(s);
-  if (!(await isOpen(db, "posts"))) throw new Refused("فرستادن به کانال‌ها خاموش است. در «تنظیمات، پرسش و دعوت» روشن کنید.");
+  if (!(await isOpen(db, "posts"))) throw new Refused("فرستادن به کانال‌ها خاموش است. در «رشد، کنترل» روشن کنید.");
   const p = await publicOf(db, x.about), can = await openWays(db), to = ways.filter((w) => x.to.includes(w)), words = x.words.replace(/\r/g, "").trim();
   if (!p) throw new Refused("اول آن را در سایت منتشر کنید.");
   if (!to.length) throw new Refused("یک کانال انتخاب کنید.");

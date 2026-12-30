@@ -1,3 +1,4 @@
+import type { Source as Source_ } from "@/content/found";
 import type { Lang } from "@/content/lang";
 import { afterVisit, inviter } from "./club";
 import { randomInt } from "node:crypto";
@@ -47,7 +48,7 @@ const columns = `v.id, v.code, v.office, v.day, v.clock, v.minutes, v.name, v.mo
 const from = "from clinic.visits v left join clinic.links l on l.id = v.link_id";
 
 export type Created = { ok: true; id: string; code: string; clock: string | null; repeat: boolean; /** The address for whoever comes along. */ with?: string } | { ok: false; why: "too_many" | "taken" | "alone" };
-type More = { id?: string; link?: string | null; /** The invitation of a member who sent them, and whether that member may hear that they came. */ friend?: string | null; friendOk?: boolean | null; patient?: string | null; staff?: string | null; /** They come with someone else: the time beside theirs is held, and `as` is the name the other one will read. */ together?: { as: string } | null };
+type More = { id?: string; link?: string | null; /** The invitation of a member who sent them, and whether that member may hear that they came. */ friend?: string | null; friendOk?: boolean | null; /** The kind of place that led to it, as the site saw it. */ found?: Source_ | null; patient?: string | null; staff?: string | null; /** They come with someone else: the time beside theirs is held, and `as` is the name the other one will read. */ together?: { as: string } | null };
 
 export async function createRequest(db: Db, r: NewRequest, source: Source = "web", now = new Date(), more: More = {}): Promise<Created> {
   for (let attempt = 0; ; attempt++) {
@@ -81,11 +82,13 @@ export async function requestIn(c: Q, r: NewRequest, source: Source, now: Date, 
   }
   // The same name and number is the same person. Anything less certain is left for the desk to join.
   const patient = more.patient ?? (await one<{ id: string }>(c, "select id from clinic.patients where mobile = $1 and name = $2 order by created_at limit 1", [r.mobile, r.name]))?.id ?? null;
-  const link = more.link ? (await one<{ id: string }>(c, "select id from clinic.links where slug = $1", [more.link]))?.id ?? null : null;
+  const by = more.link ? await one<{ id: string; about: string | null }>(c, "select id, about from clinic.links where slug = $1", [more.link]) : undefined, link = by?.id ?? null;
   const friend = more.friend ? await inviter(c, more.friend) : null;
   const code = newCode();
   // A visit the desk writes down keeps the language this person last booked in.
-  const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, friend_ok, news, lang) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, coalesce($16, (select lang from clinic.visits where patient_id = $7 order by created_at desc limit 1), 'fa')) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, minutes, friend === patient ? null : friend, friend && friend !== patient ? more.friendOk ?? null : null, r.news ?? false, r.lang ?? null]);
+  const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, friend_ok, news, found, lang) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $17, coalesce($16, (select lang from clinic.visits where patient_id = $7 order by created_at desc limit 1), 'fa')) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, minutes, friend === patient ? null : friend, friend && friend !== patient ? more.friendOk ?? null : null, r.news ?? false, r.lang ?? null,
+    // The link they came by says more than the place it was put in. A page someone handed on is not one of her reels.
+    friend && friend !== patient ? "friend" : by ? (by.about ? "share" : "reel") : more.found ?? null]);
   await c.query("insert into clinic.visit_events (visit_id, staff_id, status) values ($1, $2, 'new')", [made!.id, more.staff ?? null]);
   const key = next && more.together ? await holdBeside(c, { visit: made!.id, office: r.office, day: r.day, clock: next, minutes, as: more.together.as, of: r.clock! }, now) : undefined;
   return { ok: true, id: made!.id, code, clock: r.clock ?? null, repeat: false, ...(key && { with: key }) };

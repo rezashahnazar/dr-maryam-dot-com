@@ -22,9 +22,10 @@ import GiftPage from "@/app/gift/[key]/page";
 import With from "@/app/with/[key]/page";
 import { comeAlong } from "@/app/with/actions";
 import { START } from "@/content/club";
+import { partIds } from "@/content/community";
 import { join, memberOf, nameInvite, saveRules } from "@/lib/club";
 import { communityTools } from "@/lib/community-tools";
-import { saveParts } from "@/lib/community";
+import { setPart } from "@/lib/community";
 import { addDays, nextOpen, today } from "@/lib/days";
 import { many, one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
@@ -37,6 +38,8 @@ import { toolsHere } from "@/lib/tools";
 
 const shared = globalThis as unknown as { clinicDb?: Db };
 let db: Db, doctor: Staff, desk: Staff, admin: Staff, n = 0;
+/** Exactly these are open. */
+const only = async (...on: string[]) => { for (const p of partIds) await setPart(db, doctor, p, on.includes(p)); };
 const page = async (node: ReactNode) => { const s = await renderToReadableStream(node, { onError: (e) => { throw e; } }); await s.allReady; return (await new Response(s).text()).replace(/<script[\s\S]*?<\/script>|<!--.*?-->/g, ""); };
 const post = (to: (r: Request) => Promise<Response>, body: unknown, head: Record<string, string> = {}) => to(new Request("https://www.dr-maryam.com/api/x", { method: "POST", headers: { "content-type": "application/json", host: "www.dr-maryam.com", "x-forwarded-for": `10.0.0.${++n}`, "user-agent": "t", ...head }, body: JSON.stringify(body) }));
 const key = (k: string) => ({ params: Promise.resolve({ key: k }) });
@@ -54,11 +57,11 @@ beforeAll(async () => {
   await saveRules(db, doctor, { ...START, on: true, friend: { giver: 300_000, guest: 100_000 } });
 }, 60_000);
 afterAll(async () => { delete shared.clinicDb; delete process.env.DATABASE_URL; });
-beforeEach(async () => { jar.clear(); await saveParts(db, doctor, ["ask", "topics", "pair", "invite", "gifts", "family", "posts", "reviews"]); vi.stubGlobal("fetch", async () => Response.json({ id: "m" })); });
+beforeEach(async () => { jar.clear(); await only("ask", "topics", "pair", "invite", "gifts", "family", "posts", "reviews"); vi.stubGlobal("fetch", async () => Response.json({ id: "m" })); });
 
 describe("asking the doctor, over the wire", () => {
   it("answers a warning sign with the phone before anything else, even when closed, and keeps nothing", async () => {
-    await saveParts(db, doctor, []); const before = await rows("questions");
+    await only(); const before = await rows("questions");
     for (const body of ["بعد از فیلر لبم سفید شده و خیلی درد دارد", "نمی‌تونم نفس بکشم صورتم باد کرده"]) { const r = await post(question, { body, email: "x@example.com" }), j = (await r.json()) as { kind: string; text: string }; expect(r.status).toBe(200); expect(j.kind).toBe("warning"); expect(j.text).toMatch(/۱۱۵|تماس/); }
     expect(await rows("questions")).toBe(before); expect(await rows("askers")).toBe(0);
     const shut = await post(question, { body: "برای خشکی دست در زمستان چه کار کنم؟" }); expect(shut.status).toBe(422);
@@ -99,7 +102,7 @@ describe("a booking for two, over the wire", () => {
     const after = await page(createElement(With, key(made.with))); expect(after).not.toMatch(/الهام|کیانی|سارا|۱۵:۲۰/); expect(after).not.toContain(second);
   });
   it("is an ordinary booking where it is switched off", async () => {
-    await saveParts(db, doctor, []); const r = await post(visits, { office: "karaj", day, clock: "17:00", name: "مینا صدر", mobile: "09121112244", together: "1", as: "مینا" }); expect(r.status).toBe(201); expect(await r.json()).not.toHaveProperty("with");
+    await only(); const r = await post(visits, { office: "karaj", day, clock: "17:00", name: "مینا صدر", mobile: "09121112244", together: "1", as: "مینا" }); expect(r.status).toBe(201); expect(await r.json()).not.toHaveProperty("with");
   });
 });
 
@@ -109,8 +112,8 @@ describe("an invitation, over the wire", () => {
     const bare = await page(createElement(Invited, { params: Promise.resolve({ invite: code }) })); expect(bare).not.toMatch(/پریسا|مهرآیین|0913/); await nameInvite(db, id, "پریسا"); expect(await page(createElement(Invited, { params: Promise.resolve({ invite: code }) }))).toMatch(/پریسا(?!.*مهرآیین)/s);
     // Someone who guesses reads the same page as someone whose invitation was taken back.
     expect(await page(createElement(Invited, { params: Promise.resolve({ invite: "zzzzzz" }) }))).not.toContain("زودتر از موعد");
-    expect(await wentTo(comeIn(form({ code })))).toBe("/book"); expect(jar.get("friend")).toMatchObject({ value: `${code}.0`, options: { httpOnly: true, path: "/api/visits", sameSite: "lax" } }); await wentTo(comeIn(form({ code, tell: "1" }))); expect(jar.get("friend")!.value).toBe(`${code}.1`);
-    jar.clear(); await wentTo(comeIn(form({ code: "zzzzzz", tell: "1" }))); expect(jar.has("friend")).toBe(false);
+    expect(await wentTo(comeIn(form({ code })))).toBe("/book#from=friend"); expect(jar.get("friend")).toMatchObject({ value: `${code}.0`, options: { httpOnly: true, path: "/api/visits", sameSite: "lax" } }); await wentTo(comeIn(form({ code, tell: "1" }))); expect(jar.get("friend")!.value).toBe(`${code}.1`);
+    jar.clear(); expect(await wentTo(comeIn(form({ code: "zzzzzz", tell: "1" })))).toBe("/book"); expect(jar.has("friend")).toBe(false);
     const day = nextOpen("karaj", addDays(today(), 8)), ok = async (cookie: string, mobile: string, clock: string) => { const r = await post(visits, { office: "karaj", day, clock, name: "مهمان تازه", mobile }, { cookie }), { visit } = (await r.json()) as { visit: string }; return one(db, "select friend, friend_ok from clinic.visits where id = $1", [visit]); };
     expect(await ok(`friend=${code}.1`, "09136660001", "14:00")).toEqual({ friend: id, friend_ok: true }); expect(await ok(`friend=${code}.0`, "09136660002", "15:00")).toEqual({ friend: id, friend_ok: false }); expect(await ok(`friend=${code}`, "09136660003", "16:00")).toEqual({ friend: id, friend_ok: null });
   });

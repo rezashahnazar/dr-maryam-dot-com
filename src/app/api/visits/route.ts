@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { isSource } from "@/content/found";
 import { at, isLang } from "@/content/lang";
 import { isOpen } from "@/lib/community";
 import { pool } from "@/lib/db";
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     // They come with someone else, where that is open. The name is the one they want the other to read.
     const together = data.together && (await isOpen(p, "pair")) ? { as: typeof data.as === "string" ? data.as.slice(0, 80) : "" } : null;
     if (!(await allow(p, saved, 40, 60))) return reply(429, { why: "rate" });
-    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend, friendOk: sent?.[2] ? sent[2] === "1" : null, together });
+    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend, found: isSource(data.via) ? data.via : null, friendOk: sent?.[2] ? sent[2] === "1" : null, together });
     if (!made.ok || made.repeat) await giveBack(p, saved);
     if (!made.ok) return reply(409, { why: made.why });
     // The visit is saved. Whatever fails after this must not tell them that it was not.

@@ -70,7 +70,7 @@ export function Follow({ topic, name, topics }: { topic?: string; name?: string;
     try { setOk((await post<{ ok: string }>("/api/follow", { email, topic: chosen, website: (document.getElementById(`${id}-w`) as HTMLInputElement | null)?.value ?? "" })).ok); } catch (x) { setError(saidBy(x, "ثبت نشد. دوباره بزنید.")); } finally { setBusy(false); }
   }
   return (
-    <section className="follow" aria-labelledby={`${id}-h`}>
+    <section className="hear-about" aria-labelledby={`${id}-h`}>
       <div><h2 id={`${id}-h`}>{name ? `نوشته‌ی تازه درباره‌ی «${name}»` : "خبر نوشته‌های تازه"}</h2><p>وقتی چیز تازه‌ای بنویسد، با ایمیل خبرتان می‌کنیم. ماهی دو نامه، نه بیشتر.</p></div>
       {ok ? <p className="ok" role="status">{ok}</p> : (
         <form onSubmit={(e) => void send(e)} noValidate>

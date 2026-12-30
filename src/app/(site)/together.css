@@ -6,14 +6,14 @@
 .one-side{max-width:560px}
 .ask-card{margin-top:20px;padding:8px;border-radius:var(--r3);background:var(--sand)}
 .ask-card textarea{display:block;width:100%;min-height:128px;padding:12px 14px;border:0;border-radius:var(--r2);background:var(--paper);font:400 16px/1.9 var(--text);color:var(--ink);outline:0}
-.ask-card textarea:focus-visible,.ask-card input:focus-visible,.follow :is(input,select):focus-visible{outline:2px solid var(--wine);outline-offset:1px}
+.ask-card textarea:focus-visible,.ask-card input:focus-visible,.hear-about :is(input,select):focus-visible{outline:2px solid var(--wine);outline-offset:1px}
 .ask-card .mail{display:block;padding:12px 12px 0}
 .ask-card .mail span{display:block;font-size:var(--t2);color:var(--soft)}
 .ask-card .mail input{width:100%;height:44px;margin-top:6px;padding:0 14px;border:0;border-radius:var(--r2);background:var(--paper);font-size:16px;text-align:right}
 .ask-card .send{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 12px 8px}
 .ask-card .send p{font-size:var(--t2);line-height:1.8;color:var(--soft)}
 .ask-card>.err{min-height:0;padding:0 12px 8px}
-.ask-card>.err:empty,.follow .err:empty{display:none}
+.ask-card>.err:empty,.hear-about .err:empty{display:none}
 .stop{padding:14px 12px 12px}
 .stop>p{color:var(--red-deep);font-weight:500;font-size:var(--t3);line-height:1.9}
 .stop .btn{width:100%;margin-top:10px}
@@ -48,29 +48,29 @@
 .near h2{font-size:var(--t4);margin-bottom:10px}
 .near ul{display:grid;gap:4px}
 .near a{display:block;padding:10px 16px;border-radius:var(--r2);background:var(--sand);font-size:var(--t3);transition:background-color var(--mid) ease}
-.follow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 32px;align-items:center;margin-top:44px;padding:20px 24px;border-radius:var(--r3);background:var(--sand)}
-.answer-of~.follow{max-width:640px;grid-template-columns:1fr}
-.follow h2{font-size:var(--t4)}
-.follow p{font-size:var(--t3);line-height:1.85;color:var(--soft)}
-.follow p.ok{color:var(--green)}
-.follow form{display:flex;gap:8px}
-.follow :is(input,select){min-width:0;height:44px;padding:0 14px;border:0;border-radius:var(--r2);background:var(--paper);font-size:16px}
-.follow input:not([tabindex]){flex:1;text-align:right}
-.follow select,.giving select.text{appearance:none;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23695e61' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l4 4 4-4'/%3E%3C/svg%3E") no-repeat left 14px center;padding-inline-end:36px}
+.hear-about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 32px;align-items:center;margin-top:44px;padding:20px 24px;border-radius:var(--r3);background:var(--sand)}
+.answer-of~.hear-about{max-width:640px;grid-template-columns:1fr}
+.hear-about h2{font-size:var(--t4)}
+.hear-about p{font-size:var(--t3);line-height:1.85;color:var(--soft)}
+.hear-about p.ok{color:var(--green)}
+.hear-about form{display:flex;gap:8px}
+.hear-about :is(input,select){min-width:0;height:44px;padding:0 14px;border:0;border-radius:var(--r2);background:var(--paper);font-size:16px}
+.hear-about input:not([tabindex]){flex:1;text-align:right}
+.hear-about select,.giving select.text{appearance:none;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23695e61' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l4 4 4-4'/%3E%3C/svg%3E") no-repeat left 14px center;padding-inline-end:36px}
 .giving select.text{background-color:var(--sand)}
-.follow select{flex:none;max-width:44%;font-size:var(--t3)}
-.follow .btn{flex:none;padding:0 18px}
-.follow .err{grid-column:1/-1;min-height:0}
+.hear-about select{flex:none;max-width:44%;font-size:var(--t3)}
+.hear-about .btn{flex:none;padding:0 18px}
+.hear-about .err{grid-column:1/-1;min-height:0}
 @media (max-width:900px){
   .two-sides{grid-template-columns:1fr;gap:32px}
-  .follow{grid-template-columns:1fr;padding:16px}
+  .hear-about{grid-template-columns:1fr;padding:16px}
 }
 @media (max-width:600px){
   .ask-card .send{flex-direction:column;align-items:stretch;gap:10px;padding-inline:6px}
   .ask-card .mail{padding-inline:6px}
-  .follow form{flex-wrap:wrap}
-  .follow select{flex:1 1 100%;max-width:none}
-  .follow .btn{padding:0 14px}
+  .hear-about form{flex-wrap:wrap}
+  .hear-about select{flex:1 1 100%;max-width:none}
+  .hear-about .btn{padding:0 14px}
 }
 
 /* giving something */
@@ -80,7 +80,7 @@
 .giving .sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .giving .sizes label{position:relative;cursor:pointer}
 .giving .sizes input{position:absolute;opacity:0}
-.giving .sizes span{display:grid;place-items:center;min-height:52px;border-radius:var(--r2);background:var(--sand);font-size:var(--t3);font-variant-numeric:tabular-nums;transition:background-color var(--mid) ease,color var(--mid) ease}
+.giving .sizes span{display:grid;place-items:center;min-height:52px;border-radius:var(--r2);background:var(--sand);font-size:var(--t3);font-variant-numeric:var(--figures);transition:background-color var(--mid) ease,color var(--mid) ease}
 .giving .sizes input:checked+span{background:var(--ink);color:var(--paper)}
 .giving .sizes input:focus-visible+span{outline:2px solid var(--wine);outline-offset:2px}
 .giving .other-size{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -118,5 +118,5 @@
 .prose .cta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px}
 .prose .cta .btn{margin:0}
 .prose .cta p a{margin:0}
-.prose .follow{max-width:none}
+.prose .hear-about{max-width:none}
 .answers .asked{grid-column:1/-1}

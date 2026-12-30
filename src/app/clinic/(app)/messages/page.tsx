@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { offices } from "@/content/practice";
 import { treatments } from "@/content/treatments";
 import { may, topics } from "@/lib/ai";
@@ -7,6 +8,7 @@ import { connected, isDirect } from "@/lib/inbound";
 import { channels, links, messages, talks, type Channel, type Message, type Talk } from "@/lib/inbox";
 import { clinicalOn, demo } from "@/lib/mode";
 import { signs, unseen } from "@/lib/passes";
+import { isHub } from "@/lib/hub";
 import { ORIGIN } from "@/lib/site";
 import { linkNew, linkSet, messageDone, messageHand, messageNew, pageAnswer, seen } from "../../actions";
 import { lookedAt } from "@/lib/notify";
@@ -20,7 +22,10 @@ import { isOpen } from "@/lib/community";
 import { Empty, Hidden, money, Panel, Phone, Tabs, Top } from "../../ui/parts";
 
 export default async function Messages({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const s = await need(), q = await searchParams, db = pool(), reviews = await isOpen(db, "reviews"), view = ["open", "done", "links", ...(reviews ? ["reviews"] : [])].includes(q.view ?? "") ? q.view! : "open";
+  // The doctor and the admin have the links and the reviews in the room for growth, beside everything else that brings people in.
+  const s = await need(), q = await searchParams, db = pool(), here = s.role === "assistant" || isHub(), reviews = here && (await isOpen(db, "reviews")), view = ["open", "done", "links", ...(reviews ? ["reviews"] : [])].includes(q.view ?? "") ? q.view! : "open";
+  if (!here && q.view === "links") redirect("/clinic/growth?view=sources");
+  if (!here && q.view === "reviews") redirect("/clinic/growth?view=reviews");
   const rows = view === "links" || view === "reviews" ? [] : await messages(db, s, view as "open" | "done"), list: Talk[] = view === "open" ? talks(rows) : rows.map((m) => ({ ...m, earlier: [] }));
   const sorts = await may(db, "triage");
   const goes = (m: Message) => Boolean(m.thread && isDirect(m.channel) && (demo() || connected(m.channel)));
@@ -41,7 +46,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           </Act>
         </Sheet>
       </Top>
-      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"], ...(reviews ? [["reviews", "نظرها"] as [string, string]] : [])]} />
+      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ...(here ? [["links", "لینک‌های ریل"] as [string, string]] : []), ...(reviews ? [["reviews", "نظرها"] as [string, string]] : [])]} />
       {view === "links" ? <Links /> : view === "reviews" ? <ReviewReply ai={await may(db, "answer")} /> : (
         <>
           {asked.length > 0 && (

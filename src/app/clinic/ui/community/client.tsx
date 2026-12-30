@@ -67,8 +67,9 @@ export function SendOut({ about, words, poster, link, ways, days, doctor }: Send
 export const SendOutSheet = ({ label, ...x }: Sends & { label: ReactNode }) => <Sheet label={label} title="فرستادن به کانال‌ها" className="btn ghost"><SendOut {...x} /></Sheet>;
 
 /** Paste, read, copy. Nothing pasted here is kept. */
-export function ReviewReply({ ai }: { ai: boolean }) {
+export function ReviewReply({ ai, off }: { ai: boolean; off?: boolean }) {
   const [got, setGot] = useState<{ text: string; ai: boolean; alarm: string | null } | null>(null), [text, setText] = useState("");
+  if (off) return <section className="panel" data-guide="reviews-reply"><header><h2>پاسخ به نظرها</h2></header><p className="empty">این بخش خاموش است. در <a href="/clinic/growth?view=control">کنترل</a> روشن می‌شود.</p></section>;
   return (
     <div className="two">
       <section className="panel" data-guide="reviews-reply"><header><h2>نظری که جایی نوشته‌اند</h2></header>

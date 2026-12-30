@@ -12,6 +12,8 @@ const letter: Record<Kind, string> = { piece: "w", question: "q" };
 /** The short address of a page. The same for everyone who shares it: it says which page, and nothing about who sent it. */
 export const shortOf = (kind: Kind, id: string) => `${letter[kind]}-${id.slice(0, 8)}`;
 export const shareLink = (kind: Kind, id: string) => `${ORIGIN}/r/${shortOf(kind, id)}`;
+/** Whether a short address belongs to a page that people hand on, and not to a reel. */
+export const isShared = (slug: string) => /^[wq]-[0-9a-f]{8}$/.test(slug);
 export type Public = { kind: Kind; id: string; title: string; body: string; caption: string; path: string };
 const pages = `select 'piece' as kind, id, title, body, caption, '/read/' || slug as path from clinic.pieces where published_at is not null and slug is not null union all select 'question', id, title, answer, coalesce(made ->> 'caption', ''), '/ask/' || slug from clinic.questions where published_at is not null and slug is not null`;
 /** Something of hers that is on the site now, by "piece:<id>" or "question:<id>". */

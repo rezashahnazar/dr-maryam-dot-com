@@ -37,7 +37,7 @@ export function PassOn({ poster, words, link }: Passed) {
       <div className="pick-size" role="group" aria-label="اندازه‌ی تصویر">{([["story", "استوری"], ["post", "پست"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={k === size} onClick={() => setSize(k)}>{name}</button>)}</div>
       <div className="pic">{pic ? <img key={pic.url} src={pic.url} alt={`تصویر ${size === "story" ? "استوری" : "پست"}: ${poster.title}`} /> : <p role="status">{failed ? "تصویر آماده نشد. متن و لینک پایین همین‌جاست." : "در حال ساختن تصویر"}</p>}</div>
       <button type="button" className="btn wide" disabled={!pic} onClick={() => void picture()}>{sends ? "فرستادن تصویر" : "گرفتن تصویر"}</button>
-      <div className="words">{words}<bdi dir="ltr">{link.replace(/^https:\/\/(www\.)?/, "")}</bdi></div>
+      <div className="to-send">{words}<bdi dir="ltr">{link.replace(/^https:\/\/(www\.)?/, "")}</bdi></div>
       <div className="two-acts">
         <button type="button" className="btn" onClick={() => void copy(all, "متن و لینک کپی شد.")}>کپی متن و لینک</button>
         <button type="button" className="btn" onClick={() => { if (typeof navigator.share === "function") void navigator.share({ text: words, url: link }).catch(() => {}); else void copy(link, "لینک کپی شد."); }}>فرستادن لینک</button>

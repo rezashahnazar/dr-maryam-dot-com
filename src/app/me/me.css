@@ -229,7 +229,7 @@
 .paper .sums{display:grid;gap:4px;margin:12px 0 4px}
 .paper .sums>div{display:flex;justify-content:space-between;gap:16px;font-size:var(--t3)}
 .paper .sums dt{color:var(--soft)}
-.paper .sums dd{font-weight:600;font-variant-numeric:tabular-nums}
+.paper .sums dd{font-weight:600;font-variant-numeric:var(--figures)}
 
 .gate .drawn{margin-bottom:16px}
 /* light crosses the card once when it comes into view, and each time it is turned */

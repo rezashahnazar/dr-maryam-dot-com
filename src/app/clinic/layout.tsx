@@ -3,6 +3,7 @@ import { Root } from "@/components/Root";
 import { rootMeta } from "@/lib/meta";
 import { Said } from "./ui/client";
 import "./clinic.css";
+import "./growth.css";
 import "./ui/community/community.css";
 
 export const metadata: Metadata = { ...rootMeta("fa"), title: { absolute: "مطب دکتر مریم" }, robots: { index: false, follow: false }, manifest: "/clinic/manifest.webmanifest", referrer: "no-referrer" };

@@ -9,7 +9,7 @@ import { pool } from "@/lib/db";
 import { followerCounts } from "@/lib/follow";
 import { broughtBy, pictureLine, shareLink, wordsFor, type Kind } from "@/lib/passon";
 import { openWays, postsList, postsOf, wayName, whenSaid, whySaid, type Post } from "@/lib/posts";
-import { byTopic, questionOf, questionsIn } from "@/lib/questions";
+import { byTopic, questionOf, questionsIn, waitingQuestions } from "@/lib/questions";
 import { shapeNames } from "@/lib/asked-ai";
 import { markOf } from "@/lib/same";
 import { ORIGIN } from "@/lib/site";
@@ -17,27 +17,31 @@ import type { Staff } from "@/lib/staff";
 import { alarmIn } from "@/lib/warning";
 import { askAside, askJoin, postAgain, postDrop } from "../../community-actions";
 import { Act, Sheet } from "../client";
-import { Empty, Fold, Hidden, Panel, Top } from "../parts";
+import { Empty, Fold, Hidden, Panel, Tabs, Top } from "../parts";
 import { PassOn } from "@/components/ShareSheet";
 import { AnswerEdit, SendOut, Turn } from "./client";
 
-export const contentTabs = async (waiting: number): Promise<[string, React.ReactNode][]> => [["pieces", "نوشته‌ها"], ["questions", <>پرسش‌های سایت{waiting > 0 && <b className="n">{faDigits(waiting)}</b>}</>], ["posts", "کانال‌ها"]];
+/** The calendar, what people ask and what goes to her channels: three pages of one tab. */
+export async function ContentTabs({ now }: { now: string }) {
+  const waiting = await waitingQuestions(pool());
+  return <Tabs guide="content-tabs" base="/clinic/growth" now={now} items={[["plan", "تقویم"], ["questions", <>پرسش‌های سایت{waiting > 0 && <b className="n">{faDigits(waiting)}</b>}</>], ["posts", "کانال‌ها"]]} />;
+}
 const people = (n: number) => (n > 1 ? `${faDigits(n)} نفر` : "یک نفر");
 
 export async function Questions({ s }: { s: Staff }) {
   const db = pool(), [fresh, done, aside, parts, follows] = await Promise.all([questionsIn(db, s), questionsIn(db, s, "answered"), questionsIn(db, s, "aside"), openParts(db), followerCounts(db)]), brought = await broughtBy(db, done.map((q) => `question:${q.id}`)), groups = byTopic(fresh), all = follows.reduce((n, f) => n + f.n, 0);
   return (
     <div className="two">
-      <Panel guide="ask-list" title="منتظر پاسخ" className="flush" side={!parts.ask ? <a className="soft" href="/clinic/settings?view=community">در سایت بسته است</a> : undefined}>
+      <Panel guide="ask-list" title="منتظر پاسخ" className="flush" side={!parts.ask ? <a className="soft" href="/clinic/growth?view=control">در سایت بسته است</a> : undefined}>
         {groups.length ? groups.map((g) => (
           <section key={g.topic} className="q-group"><header><b>{g.name}</b><span>{people(g.asks)}</span></header>
-            <ul>{g.all.map((q) => <li key={q.id}><a href={`/clinic/content?view=questions&ask=${q.id}`}><b>{q.body}</b><small>{q.asks > 1 && <em>{people(q.asks)}</em>}{when(q.created_at)}{q.answer && "، پاسخ نیمه‌کاره"}</small></a></li>)}</ul></section>
-        )) : <Empty>{parts.ask ? "پرسش تازه‌ای نیست. هر پرسش بدون نام و شماره اینجا می‌آید و تا امضا نکنید کسی آن را نمی‌بیند." : "وقتی «از دکتر بپرسید» را در تنظیمات باز کنید، پرسش‌ها بدون نام و شماره اینجا می‌آید."}</Empty>}
+            <ul>{g.all.map((q) => <li key={q.id}><a href={`/clinic/growth?view=questions&ask=${q.id}`}><b>{q.body}</b><small>{q.asks > 1 && <em>{people(q.asks)}</em>}{when(q.created_at)}{q.answer && "، پاسخ نیمه‌کاره"}</small></a></li>)}</ul></section>
+        )) : <Empty>{parts.ask ? "پرسش تازه‌ای نیست. هر پرسش بدون نام و شماره اینجا می‌آید و تا امضا نکنید کسی آن را نمی‌بیند." : "وقتی «از دکتر بپرسید» را در «کنترل» باز کنید، پرسش‌ها بدون نام و شماره اینجا می‌آید."}</Empty>}
         {aside.length > 0 && <Fold title="کنار گذاشته" side={faDigits(aside.length)}><ul className="plain">{aside.map((q) => <li key={q.id}><span>{q.body}</span><Act action={askAside} now="gone"><Hidden id={q.id} back="1" /><button className="text" type="submit">برگردد</button></Act></li>)}</ul></Fold>}
       </Panel>
       <div className="col">
         <Panel title="پاسخ داده‌شده" className="flush">
-          {done.length ? <ul className="pieces">{done.map((q) => { const n = brought.get(`question:${q.id}`); return <li key={q.id}><a href={`/clinic/content?view=questions&ask=${q.id}`}><b>{q.title}</b><small>{shortDay(today(q.published_at!))}{n && n.opens > 0 && `، ${faDigits(n.opens)} بار از هم‌رسانی باز شد`}{n && n.asked > 0 && `، ${faDigits(n.asked)} نوبت`}</small></a></li>; })}</ul> : <Empty>هر پاسخی که امضا کنید، صفحه‌ی خودش را در سایت دارد.</Empty>}
+          {done.length ? <ul className="pieces">{done.map((q) => { const n = brought.get(`question:${q.id}`); return <li key={q.id}><a href={`/clinic/growth?view=questions&ask=${q.id}`}><b>{q.title}</b><small>{shortDay(today(q.published_at!))}{n && n.opens > 0 && `، ${faDigits(n.opens)} بار از هم‌رسانی باز شد`}{n && n.asked > 0 && `، ${faDigits(n.asked)} نوبت`}</small></a></li>; })}</ul> : <Empty>هر پاسخی که امضا کنید، صفحه‌ی خودش را در سایت دارد.</Empty>}
         </Panel>
         {parts.topics && <Panel guide="ask-follow" title="دنبال‌کنندگان" side={<b>{faDigits(all)}</b>}>{all ? <ul className="plain facts">{follows.filter((f) => f.n).map((f) => <li key={f.topic}><span>{f.name}</span><b>{faDigits(f.n)}</b></li>)}</ul> : <Empty>هر کس موضوعی را در سایت دنبال کند، اینجا شمرده می‌شود. نشانی‌ها دیده نمی‌شود.</Empty>}</Panel>}
       </div>
@@ -51,10 +55,10 @@ export async function QuestionPage({ s, id }: { s: Staff; id: string }) {
   const [ai, parts, fresh, ways, posts] = await Promise.all([may(db, "answer"), openParts(db), questionsIn(db, s), openWays(db), postsOf(db, `question:${id}`)]), doctor = s.role === "doctor", others = fresh.filter((x) => x.id !== id), live = Boolean(q.published_at), poster = { over: "پرسش و پاسخ", title: q.title, text: pictureLine({ body: q.answer }) }, link = shareLink("question", q.id);
   return (
     <>
-      <Top title={live ? q.title : "پرسش سایت"} sub={live ? `در سایت، ${shortDay(today(q.published_at!))}` : `${topicName(q.topic)}، ${people(q.asks)}`}><a className="btn ghost" href="/clinic/content?view=questions">همه</a>{live && <a className="btn ghost" href={`/ask/${q.slug}`} target="_blank" rel="noopener">دیدن در سایت</a>}</Top>
+      <Top title={live ? q.title : "پرسش سایت"} sub={live ? `در سایت، ${shortDay(today(q.published_at!))}` : `${topicName(q.topic)}، ${people(q.asks)}`}><a className="btn ghost" href="/clinic/growth?view=questions">همه</a>{live && <a className="btn ghost" href={`/ask/${q.slug}`} target="_blank" rel="noopener">دیدن در سایت</a>}</Top>
       <div className="two">
         <Panel guide="ask-answer" title={live && s.role === "doctor" ? "پاسخ شما" : "پاسخ"}>
-          <blockquote className="asked"><p>{q.body}</p>{q.others.map((o, i) => <p key={i} className="soft">{o}</p>)}{alarmIn(`${q.body} ${q.others.join(" ")}`) && <p className="bad">در این پرسش علامت هشدار هست. در صفحه‌اش تلفن‌ها بالای پاسخ می‌آید.</p>}</blockquote>
+          <blockquote className="q-words"><p>{q.body}</p>{q.others.map((o, i) => <p key={i} className="soft">{o}</p>)}{alarmIn(`${q.body} ${q.others.join(" ")}`) && <p className="bad">در این پرسش علامت هشدار هست. در صفحه‌اش تلفن‌ها بالای پاسخ می‌آید.</p>}</blockquote>
           {q.hears > 0 && <p className="hint">{people(q.hears)} ایمیل گذاشته و همان لحظه‌ی انتشار خبردار می‌شود. نشانی‌ها بعد از آن پاک می‌شود.</p>}
           <AnswerEdit q={{ id: q.id, was: markOf(q.updated_at), title: q.title || (live ? "" : q.body.length <= 160 ? q.body : ""), answer: q.answer, topic: q.topic, treatment: q.treatment ?? "", slug: q.slug ?? "", doubts: q.doubts, drafted: q.drafted, published: live }} ai={ai} doctor={doctor} treatments={treatments.map((t) => [t.slug, t.name])} origin={ORIGIN.replace("https://www.", "")} />
           {!live && <div className="do start">
@@ -88,7 +92,7 @@ export async function Posts({ s }: { s: Staff }) {
   return (
     <div className="two">
       <Panel guide="posts-list" title="در نوبت" className="flush" side={ways.length ? <span className="soft">{ways.map((w) => wayName[w]).join("، ")}</span> : undefined}>
-        {wait.length ? <PostRows list={wait} doctor={doctor} /> : <Empty>{!parts.posts ? <>این بخش خاموش است. در <a href="/clinic/settings?view=community">پرسش، دعوت و هدیه</a> روشن می‌شود.</> : ways.length ? "چیزی در نوبت نیست. از صفحه‌ی هر نوشته یا پاسخ منتشرشده، با یک دکمه به کانال‌ها می‌رود." : <>هنوز کانالی وصل نیست. نشانی کانال را در <a href="/clinic/settings?view=channels">پیام‌های رسیده</a> بنویسید.</>}</Empty>}
+        {wait.length ? <PostRows list={wait} doctor={doctor} /> : <Empty>{!parts.posts ? <>این بخش خاموش است. در <a href="/clinic/growth?view=control">پرسش، دعوت و هدیه</a> روشن می‌شود.</> : ways.length ? "چیزی در نوبت نیست. از صفحه‌ی هر نوشته یا پاسخ منتشرشده، با یک دکمه به کانال‌ها می‌رود." : <>هنوز کانالی وصل نیست. نشانی کانال را در <a href="/clinic/settings?view=channels">پیام‌های رسیده</a> بنویسید.</>}</Empty>}
       </Panel>
       <Panel title="رفته" className="flush">{done.length ? <PostRows list={done} doctor={doctor} /> : <Empty>آنچه به کانال‌ها رفته، با ساعتش اینجا می‌ماند.</Empty>}</Panel>
     </div>

@@ -43,7 +43,7 @@ export async function acceptPair(db: Db, key: string, x: Coming, now = new Date(
     // No longer held by the invitation, and not yet by anyone else: the day is locked until this is written.
     await c.query("select pg_advisory_xact_lock(hashtext($1))", [`${p.office} ${p.day}`]);
     await c.query("update clinic.pairs set state = 'yes', updated_at = now() where id = $1", [p.id]);
-    const made = await requestIn(c, { office: p.office, day: p.day, clock: p.clock, name, mobile, lang: p.lang, ...(email && { email, news: x.news }) }, "web", now, {});
+    const made = await requestIn(c, { office: p.office, day: p.day, clock: p.clock, name, mobile, lang: p.lang, ...(email && { email, news: x.news }) }, "web", now, { found: "friend" });
     if (!made.ok || made.repeat) throw new Refused(!made.ok ? made.why : "same");
     await c.query("update clinic.pairs set second_visit = $2 where id = $1", [p.id, made.id]);
     await tellOffice(c, p.office, p.day, p.lang, made.id);

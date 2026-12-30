@@ -7,7 +7,7 @@ import { hasReason, mayOpen, sees } from "@/lib/access";
 import { aiOn, looseOf, planOf, readyBrief, switchedOff } from "@/lib/ai";
 import { placeToday } from "@/lib/attention";
 import { areas, returnKind, returnsOf, rules, treatmentsOf, type Treatment } from "@/lib/care";
-import { faDigits, longDay, near, persianParts, shortDay, today, when } from "@/lib/days";
+import { addDays, faDigits, longDay, near, persianParts, shortDay, today, weekdayOf, when } from "@/lib/days";
 import { isId, pool } from "@/lib/db";
 import { byEmail, followupsOf } from "@/lib/followups";
 import { clinicalOn, demo } from "@/lib/mode";
@@ -33,6 +33,9 @@ import { batches } from "@/lib/stock";
 import { statusName, visitsOf, type Visit } from "@/lib/visits";
 import { clubJoin, consent, noteAdd, noteVoid, pageAnswer, passEnd, passMake, patientEdit, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
 import { need } from "../../../session";
+import { atDesk, sources } from "@/content/found";
+import { senseBy, usefulFor } from "@/lib/patient-sense";
+import { Found, News } from "../../../ui/growth/client";
 import { BillPart } from "../../../ui/billpart";
 import { Act, Sheet } from "../../../ui/client";
 import { After, Before, During } from "../../../ui/desk";
@@ -111,6 +114,10 @@ export default async function PatientPage({ params, searchParams }: Props) {
   const told = await heardBy(db, s, `patient:${id}`, 12);
   const age = p.birth_year ? persianParts(now)[0] - p.birth_year : null, [familyOpen, ties] = await Promise.all([isOpen(db, "family"), tiesOf(db, s, id)]);
 
+  // One next step, when there is one. What is open or already arranged stands elsewhere on this page and comes first.
+  const sense = await senseBy(db, id, now), useful = sense && !live ? usefulFor(sense, now) : sense && live && s.role === "assistant" ? usefulFor({ ...sense, next: live.day }, now) : null, due = sense?.expected && sense.expected > now ? sense.expected : now;
+  const place = sense?.usual && s.offices.includes(sense.usual.office) ? sense.usual.office : office, suggest = { office: place, day: Array.from({ length: 14 }, (_, i) => addDays(due, i)).find((d) => d > now && sense?.usual?.weekday === weekdayOf(d)) ?? due };
+
   let form: ReactNode = null;
   if (record && live) {
     const [prices, saved, boxes] = await Promise.all([currentPrices(), rules(db), batches(db, [office])]), at = office === "karaj" ? 0 : 1;
@@ -148,6 +155,13 @@ export default async function PatientPage({ params, searchParams }: Props) {
           {(doctor || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className={c.feeling === "question" ? "text" : "btn small"} type="submit">رسیدگی شد</button></Act>}
         </div>
       ))}
+
+      {useful && (
+        <div className="useful" data-guide="rec-useful">
+          <p>{useful.text}</p>
+          {useful.act === "book" ? <Sheet label={useful.label} title={`نوبت برای ${p.name}`} className="btn small"><BookForm offices={s.offices} who={p} office={suggest.office} day={suggest.day} back={returns[0]?.id} /></Sheet> : useful.act === "found" ? <Found patient={id} choices={atDesk.map((k) => [k, sources[k]])} /> : <News patient={id} email={Boolean(p.email)} />}
+        </div>
+      )}
 
       {done && (last || returns.length > 0) && (
         <dl className="strip">

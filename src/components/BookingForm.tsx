@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { cameBy, count } from "@/client/count";
 import { Drawn } from "@/client/drawn";
 import { reach, whyNot, type Unreached } from "@/client/reach";
 import { at, type Lang } from "@/content/lang";
@@ -77,7 +78,7 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => setReady(true), []);
+  useEffect(() => { setReady(true); count("open"); if (clock) count("time"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [two, setTwo] = useState(false), step = stepOf(officeIds.flatMap((o) => offers[o].map((d) => d.times)));
   const own = officeIn(lang, office), all = offers[office].find((o) => o.day === day)?.times ?? null, times = two && all ? all.filter((t) => beside(all, t, step)) : all, next = two && clock ? beside(all, clock, step) : null;
 
@@ -104,8 +105,9 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
     setMessage("");
     try {
       // The same person, office and day is one request, so asking again after a lost answer is safe.
-      const body = await reach<{ code: string; clock?: string; visit?: string; with?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }, { wait: 25_000, again: true });
+      const body = await reach<{ code: string; clock?: string; visit?: string; with?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, via: cameBy() }) }, { wait: 25_000, again: true });
       typed = {};
+      count("sent");
       return onDone({ code: body.code, office, day: data.day, clock: body.clock, visit: body.visit, with: body.with });
     } catch (e) {
       const why = whyNot(e), said = (e as Unreached).said;
@@ -157,7 +159,7 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
           <div className="chips times" key={`${office}${day}`}>
             {times.map((t) => (
               <label key={t}>
-                <input type="radio" name="clock" value={t} checked={t === clock} onChange={() => { setClock(t); setMessage(""); }} />
+                <input type="radio" name="clock" value={t} checked={t === clock} onChange={() => { setClock(t); setMessage(""); count("time"); }} />
                 <span><bdi dir="ltr">{digitsIn(lang, t)}</bdi></span>
               </label>
             ))}

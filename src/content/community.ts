@@ -14,6 +14,7 @@ export const parts = {
 } as const;
 export type Part = keyof typeof parts;
 export const partIds = Object.keys(parts) as Part[];
+export const isPart = (x: unknown): x is Part => typeof x === "string" && Object.hasOwn(parts, x);
 
 /** The subjects someone can follow, and the treatments whose pages belong to each. */
 export const topics = {

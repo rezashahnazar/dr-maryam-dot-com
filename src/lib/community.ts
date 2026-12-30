@@ -1,7 +1,7 @@
 /** Which parts of what people can do together are open. The doctor or the admin decides; everything but sharing starts closed. */
 import { cache } from "react";
 import { randomBytes } from "node:crypto";
-import { partIds, type Part } from "@/content/community";
+import { isPart, partIds, type Part } from "@/content/community";
 import { hasDb, one, pool, type Db, type Q } from "./db";
 import { Refused } from "./refused";
 import { orElse } from "./soon";
@@ -19,11 +19,12 @@ export const isOpen = async (q: Q, p: Part) => (await openParts(q))[p];
 export async function mustBeOpen(q: Q, p: Part, said = "این بخش هنوز باز نشده است.") { if (!(await isOpen(q, p))) throw new Refused(said); }
 /** The same for the pages of the site, read once for each page built. A database that is away closes everything that needs one. */
 export const siteParts = cache(async (): Promise<Open> => (hasDb() ? orElse("Could not read which parts are open", openParts(pool()), closed()) : closed()));
-export async function saveParts(db: Db, s: Staff, on: readonly string[]) {
+/** One switch. Two people at two switches do not undo each other. */
+export async function setPart(db: Db, s: Staff, part: string, on: boolean) {
   if (s.role === "assistant") throw new Refused("این کار با پزشک و مدیر است.");
-  const next = Object.fromEntries(partIds.map((p) => [p, on.includes(p)])) as Open;
-  await db.query("insert into clinic.settings (key, value) values ('community', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify(next)]);
-  await log(db, s.id, "community.save", { detail: { on: partIds.filter((p) => next[p]) } });
+  if (!isPart(part)) throw new Refused("پیدا نشد.");
+  await db.query("insert into clinic.settings (key, value) values ('community', $1) on conflict (key) do update set value = clinic.settings.value || excluded.value, at = now()", [JSON.stringify({ [part]: on })]);
+  await log(db, s.id, on ? "community.on" : "community.off", { detail: { part } });
 }
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";

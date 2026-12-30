@@ -12,5 +12,5 @@ import { hasDb, pool } from "@/lib/db";
 export async function comeIn(f: FormData) {
   const code = String(f.get("code") ?? "").toLowerCase(), known = hasDb() && /^[a-z0-9]{6}$/.test(code) ? await inviter(pool(), code).catch(() => null) : null;
   if (known) (await cookies()).set("friend", `${code}.${f.get("tell") === "1" ? 1 : 0}`, { path: "/api/visits", maxAge: 2_592_000, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
-  redirect("/book");
+  redirect(known ? "/book#from=friend" : "/book");
 }

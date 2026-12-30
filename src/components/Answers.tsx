@@ -3,7 +3,7 @@
 import { AiMark } from "@/app/clinic/ui/mark";
 import type { Live } from "@/client/times";
 import { at, type Lang } from "@/content/lang";
-import type { Slug } from "@/content/lexicon";
+import { treatmentsIn, type Slug } from "@/content/lexicon";
 import { officeIds, officeOn, type OfficeId } from "@/content/practice";
 import { careIn, doctorIn, officeIn, treatmentIn } from "@/content/said";
 import { bySlug } from "@/content/treatments";
@@ -12,9 +12,11 @@ import { closeness } from "@/lib/alike";
 import { cardsFor, firstFree, understand, type Card, type Found, type Site } from "@/lib/concierge";
 import { addDays, dayIn, digitsIn, today, weekdayOf } from "@/lib/days";
 import { dateIn, toman } from "@/lib/prices";
-import { alarmIn, alarmText, type Alarm } from "@/lib/warning";
+import { alarmIn, alarmText, flat, type Alarm } from "@/lib/warning";
 
 export { alarmIn, understand };
+/** Which treatments a question is about. For the counter, which hears nothing else of it. */
+export const aboutOf = (q: string) => treatmentsIn(flat(q));
 export type { Found, Site };
 
 /** The fixed words for a sign that must not wait. In Persian they are the ones the doctor settled; these say the same. */

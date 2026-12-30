@@ -70,7 +70,7 @@ export async function notify<E extends EventId>(q: Q, event: E, x: Telling<E>, n
 export const settle = (q: Q, about: string, why: Why, only: readonly EventId[] | null = null) => q.query("select clinic.settle($1, $2, $3)", [about, only, why]);
 
 /* how the practice wants it */
-export type Practice = { media: Partial<Record<EventId, MediumId[]>>; words: Edited; quiet: Span; news: Span & { max: number; days: number }; climb: number };
+export type Practice = { media: Partial<Record<EventId, MediumId[]>>; words: Edited; quiet: Span; news: Span & { max: number; days: number; /** Someone here stopped every letter with news or an offer. */ off?: boolean }; climb: number };
 export async function practiceOf(q: Q): Promise<Practice> {
   const v = (await one<{ value: Partial<Practice> }>(q, "select value from clinic.settings where key = 'notices'"))?.value ?? {};
   return { media: v.media ?? {}, words: v.words ?? {}, quiet: v.quiet ?? START.quiet, news: { ...START.news, ...v.news }, climb: v.climb ?? START.climb };
@@ -129,7 +129,32 @@ async function patientFor(q: Q, to: To, days: number): Promise<Person | null> {
 /** Whether one more piece of news may reach this person now, in whatever medium. For whoever counts people before writing to them. */
 export async function newsLeft(q: Q, patient: string): Promise<boolean> {
   const r = await practiceOf(q), p = await patientFor(q, { patient }, r.news.days);
-  return Boolean(p?.news && p.told < r.news.max);
+  return Boolean(!r.news.off && p?.news && p.told < r.news.max);
+}
+
+/**
+ * Stops every letter with news or an offer at once, or lets them go again. What has not left yet is taken back, wherever it
+ * waits, and whoever it was meant for is as if they had never been chosen: when it goes on, they are found again.
+ */
+export async function pauseNews(q: Q, off: boolean) {
+  await q.query("select pg_advisory_xact_lock(hashtext('news'))");
+  const r = await practiceOf(q);
+  await q.query("insert into clinic.settings (key, value) values ('notices', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ ...r, news: { ...r.news, off } })]);
+  if (!off) return 0;
+  const back = await many<{ about: string | null; event: string; person: string }>(q, `with gone as (update clinic.notice_sends s set state = 'dropped', why = 'paused', words = null, at = now() from clinic.notices n
+        where n.id = s.notice_id and n.kind = 'news' and s.state in ('waiting', 'held') and not exists (select 1 from clinic.outbox o where o.id = s.id and o.status = 'handed' and o.send_at <= now()) returning s.id, n.id as notice, n.about, n.event, n.person),
+      out as (update clinic.outbox o set status = 'dropped' from gone where o.id = gone.id and (o.status = 'waiting' or (o.status = 'handed' and o.send_at > now())))
+    select distinct g.about, g.event, g.person from gone g where not exists (select 1 from clinic.notice_sends x where x.notice_id = g.notice and x.medium <> 'app' and x.state in ('sending', 'sent', 'reached', 'opened'))`);
+  const keys = back.flatMap((x) => (x.about?.startsWith("letter:") ? [x.about.slice(7)] : []));
+  if (keys.length) {
+    await q.query("update clinic.campaign_people set step = step - 1, next_at = (now() at time zone 'Asia/Tehran')::date where key = any($1) and step > 1 and over_at is null", [keys]);
+    // A gift that was given stays given, and its letter stays counted, so that nobody gets two.
+    await q.query("delete from clinic.campaign_people x using clinic.campaigns c where c.id = x.campaign_id and x.key = any($1) and x.step = 1 and c.gift is null", [keys]);
+  }
+  // Whoever follows a subject is written down with each letter, so that nobody gets it twice. This one never came.
+  const topics = back.filter((x) => x.event === "topic.letter" && x.about);
+  if (topics.length) await q.query("delete from clinic.topic_letters l using clinic.followers f, jsonb_to_recordset($1::jsonb) as g(about text, person text) where f.id = l.follower_id and l.item = g.about and g.person = 'mail:' || left(encode(sha256(convert_to(f.email, 'UTF8')), 'hex'), 24)", [JSON.stringify(topics)]);
+  return back.length;
 }
 
 /* what they chose */
@@ -175,6 +200,8 @@ async function tell(q: Q, id: EventId, x: Loose, now: Date): Promise<Told> {
   if (missing.length) throw new Misuse(`${id}: not told ${missing.join(", ")}`);
   if (x.href && !/^\/(?![/\\])/.test(x.href)) throw new Misuse(`${id}: a link leads out`);
 
+  // Whoever stops all news waits for the letters being written at this moment, and the next ones wait for them.
+  if (e.kind === "news") await q.query("select pg_advisory_xact_lock_shared(hashtext('news'))");
   const r = await practiceOf(q), office = x.office ?? null, at = x.at ?? now, until = x.until === undefined ? new Date(at.getTime() + e.hours * 36e5) : x.until;
   const people = (e.to === "patient" ? [await patientFor(q, x.to!, r.news.days)].filter((p) => p !== null) : await staffFor(q, e, x)).filter((p) => p.staff?.id !== x.not || !p.staff);
   const opens = e.to !== "patient" && e.kind === "know" && people.some((p) => p.devices) ? await nextOpening(q, office, now) : null, out: Told = { went: 0, again: 0, people: people.length };

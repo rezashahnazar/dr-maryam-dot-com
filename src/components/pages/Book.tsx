@@ -43,7 +43,7 @@ export async function Book({ lang, query }: { lang: Lang; query: Query }) {
       <main className="page narrow">
         <Crumbs lang={lang} trail={trail} />
         <h1>{words[lang].book}</h1>
-        <BookPanel lang={lang} pair={(await siteParts()).pair} open={open} offers={offers} office={office} error={one("error")} done={done} />
+        <BookPanel lang={lang} pair={(await siteParts()).pair} open={open} offers={offers} office={office} day={one("day")} clock={one("clock")} error={one("error")} done={done} />
       </main>
       <Footer lang={lang} path={path} />
     </>

@@ -25,7 +25,7 @@ export function CloseForm({ office, day, label, tills }: { office: string; day: 
           <div key={t.id} className="till">
             <div className="f row"><span>{t.name}<small>باید {fa(t.expected)} باشد{t.note && `، ${t.note}`}{t.free && "، اگر شمردید"}</small></span><div onInput={(e) => setN((x) => ({ ...x, [t.id]: num((e.target as HTMLInputElement).value) }))}><Toman name={`n.${t.id}`} value={t.expected === 0 ? 0 : null} required={!t.free} label={`شمرده‌شده در ${t.name}`} /></div></div>
             {n[t.id] !== null && n[t.id] !== undefined && off === 0 && t.expected !== 0 && <p className="ok">درست است</p>}
-            {off !== 0 && <div className="why"><b className="bad">{fa(Math.abs(off))} {off > 0 ? "بیشتر" : "کمتر"}</b><input name={`why.${t.id}`} required minLength={3} maxLength={200} placeholder="چرا؟ اگر نمی‌دانید، بنویسید نمی‌دانم" aria-label={`دلیل اختلاف ${t.name}`} autoComplete="off" /></div>}
+            {off !== 0 && <div className="off-by"><b className="bad">{fa(Math.abs(off))} {off > 0 ? "بیشتر" : "کمتر"}</b><input name={`why.${t.id}`} required minLength={3} maxLength={200} placeholder="چرا؟ اگر نمی‌دانید، بنویسید نمی‌دانم" aria-label={`دلیل اختلاف ${t.name}`} autoComplete="off" /></div>}
           </div>
         );
       })}

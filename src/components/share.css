@@ -6,8 +6,8 @@
 .pass-on .pick-size{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--r2);background:var(--fill)}
 .pass-on .pick-size button{min-height:36px;border-radius:var(--r1);font-size:var(--t2);font-weight:500;color:var(--soft);transition:background-color var(--fast) ease,color var(--fast) ease}
 .pass-on .pick-size button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-.pass-on .words{padding:12px 14px;border-radius:var(--r2);background:var(--fill);font-size:var(--t2);line-height:1.9;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
-.pass-on .words bdi{display:block;margin-top:6px;color:var(--wine);font-weight:500;text-align:start}
+.pass-on .to-send{padding:12px 14px;border-radius:var(--r2);background:var(--fill);font-size:var(--t2);line-height:1.9;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.pass-on .to-send bdi{display:block;margin-top:6px;color:var(--wine);font-weight:500;text-align:start}
 .pass-on .two-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pass-on .two-acts .btn{padding:0 12px;background:var(--fill);color:var(--ink)}
 @media (hover:hover) and (pointer:fine){.pass-on .two-acts .btn:hover{background:var(--press)}}

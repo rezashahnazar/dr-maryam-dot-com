@@ -80,7 +80,7 @@ export async function payGift(db: Db, s: Staff, id: string, x: { office: string;
 }
 /** At the desk both happen in one press. */
 export async function sellNow(db: Db, s: Staff, x: NewGift & { office: string; method: string }, now = new Date()): Promise<string> {
-  await mustBeOpen(db, "gifts", "هدیه از راه دور خاموش است. در «تنظیمات، پرسش و دعوت» روشن می‌شود.");
+  await mustBeOpen(db, "gifts", "هدیه از راه دور خاموش است. در «رشد، کنترل» روشن می‌شود.");
   mayWorkAt(s, x.office);
   const { id, own } = await transaction(db, async (c) => write(c, read(x, now)));
   try { await payGift(db, s, id, x, now); } catch (e) { await db.query("delete from clinic.gifts where id = $1 and state = 'asked'", [id]); throw e; }

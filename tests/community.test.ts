@@ -5,13 +5,13 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { START } from "@/content/club";
-import { inviteWords, topicIds, withWords } from "@/content/community";
+import { inviteWords, partIds, topicIds, withWords } from "@/content/community";
 import { TREATMENT } from "@/content/campaigns";
 import { readAnswer, replyTo, plainShape, saysTooMuch } from "@/lib/asked-ai";
 import { exportAll, importAll } from "@/lib/backup";
 import { bared, isRude } from "@/lib/bare";
 import { afterVisit, invitation, join, lots, memberOf, moves, nameInvite, newInvite, saveRules, useGift } from "@/lib/club";
-import { openParts, saveParts } from "@/lib/community";
+import { openParts, setPart } from "@/lib/community";
 import { addDays, nextOpen, persianParts, today } from "@/lib/days";
 import { many, one, steady, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
@@ -26,6 +26,9 @@ import { patientOf } from "@/lib/patients";
 import { acceptPair, declinePair, pairBy, pairOf } from "@/lib/pairs";
 import { broughtBy, publicOf, shareLink, shortOf } from "@/lib/passon";
 import { newPiece, publishPiece, savePiece } from "@/lib/pieces";
+import { setStopped } from "@/lib/growth";
+import { agenda, topics } from "@/lib/agenda";
+import { senses } from "@/lib/patient-sense";
 import { againPost, dropPost, planPost, postsList, sendPosts, type NewPost } from "@/lib/posts";
 import { askDoctor, byTopic, closeness, joinQuestions, LIMIT, publishAnswer, questionOf, questionsIn, saveAnswer, setAside, siteAnswers, turnInto } from "@/lib/questions";
 import { Refused } from "@/lib/refused";
@@ -40,7 +43,8 @@ const shared = globalThis as unknown as { clinicDb?: Db };
 type Sent = { url: string; body: Record<string, unknown> | FormData };
 let sent: Sent[] = [], answer: (s: Sent) => Response | Promise<Response>, db: Db, pool: pg.Pool | undefined, doctor: Staff, desk: Staff, other: Staff, admin: Staff, k = 0;
 const letters = (email: string) => many<{ kind: string; subject: string; body: string; status: string; send_at: Date }>(db, "select kind, subject, body, status, send_at from clinic.outbox where email = $1 order by created_at", [email]);
-const open = (...on: string[]) => saveParts(db, doctor, on);
+/** Exactly these are open. */
+const open = async (...on: string[]) => { for (const p of partIds) await setPart(db, doctor, p, on.includes(p)); };
 const ALL = ["share", "ask", "topics", "pair", "invite", "gifts", "family", "posts", "reviews"];
 
 beforeAll(async () => {
@@ -78,9 +82,9 @@ const LONG = "پاسخ آزمایشی که کمی بلندتر است و فقط 
 describe("what is open", () => {
   it("starts closed, all but passing on what is already public, and only the doctor or the admin opens it", async () => {
     expect(await openParts(db)).toEqual({ share: true, ask: false, topics: false, pair: false, invite: false, gifts: false, family: false, posts: false, reviews: false });
-    await expect(saveParts(db, desk, ALL)).rejects.toThrow(Refused);
-    await saveParts(db, admin, ["share", "ask", "nonsense"]); expect(await openParts(db)).toMatchObject({ ask: true, topics: false });
-    await saveParts(db, admin, ["share"]);
+    await expect(setPart(db, desk, "ask", true)).rejects.toThrow(Refused); await expect(setPart(db, admin, "nonsense", true)).rejects.toThrow(Refused);
+    await Promise.all([setPart(db, admin, "ask", true), setPart(db, doctor, "gifts", true)]); expect(await openParts(db)).toMatchObject({ share: true, ask: true, gifts: true, topics: false });
+    await open("share");
   });
   it("refuses everything while it is closed, except a warning sign, which always gets its answer", async () => {
     await expect(ask("بعد از بوتاکس چند روز ورزش نکنم؟")).rejects.toThrow("باز نیست");
@@ -216,6 +220,27 @@ describe("following a subject", () => {
     await setFollow(db, "patient@example.com", "laser", true); const q = await item("laser", "چند جلسه لیزر برای جای جوش لازم است؟"); expect(await tellFollowers(db)).toBe(1);
     await publishAnswer(db, doctor, q.id, false); expect((await letters("patient@example.com")).map((x) => x.status)).toEqual(["dropped"]);
     await setFollow(db, "patient@example.com", "laser", false); expect(await followsOf(db, "patient@example.com")).toEqual([]);
+  });
+});
+
+describe("the one switch that stops all news", () => {
+  it("holds the letters of a subject as well, takes back what has not left, and sends them once it goes on", async () => {
+    await setFollow(db, "still@example.com", "laser", true); const q = await signed("بعد از لیزر خال چند روز آفتاب نبینم؟", LONG, { topic: "laser" }), mine = async () => (await letters("still@example.com")).map((x) => x.status);
+    expect(await tellFollowers(db)).toBeGreaterThan(0); expect(await mine()).toEqual(["waiting"]); await setStopped(db, doctor, true); expect(await mine()).toEqual(["dropped"]); expect(await tellFollowers(db)).toBe(0); expect(await mine()).toEqual(["dropped"]);
+    // Something a person asked for with their own press is no news, and still goes.
+    await follow(db, { email: "fresh@example.com", topic: "hair", visitor: "stopped" }); expect(await letters("fresh@example.com")).toHaveLength(1);
+    await setStopped(db, doctor, false); expect(await tellFollowers(db)).toBeGreaterThan(0); expect(await mine()).toEqual(["dropped", "waiting"]); expect(await tellFollowers(db)).toBe(0); await publishAnswer(db, doctor, q.id, false);
+  });
+});
+
+describe("what the room for growth learns from it", () => {
+  it("counts subjects and never a person's words, keeps a page someone handed on apart from a reel, and does not count a friend who said no", async () => {
+    await open(...ALL); for (const [i, w] of ["پلن جلسات میکرونیدلینگ برای ریزش مو چطور است؟", "برای ریزش مو از کی باید درمان را شروع کرد؟", "ریزش مو در شیردهی را چه کار کنم؟"].entries()) await ask(w, { visitor: `idea${i}` });
+    const ideas = await topics(db); expect(ideas.map((t) => t.slug)).toContain("hair-loss"); expect(JSON.stringify(ideas)).not.toMatch(/شیردهی|میکرونیدلینگ/);
+    expect((await agenda(db, addDays(today(), -3), addDays(today(), 3))).some((e) => e.kind === "reel" && e.title.startsWith("هم‌رسانی"))).toBe(false);
+    const giver = await person("میزبان چهار", { member: true }), code = (await memberOf(db, giver))!.invite, day = nextOpen("karaj", addDays(today(), 1)), guest = await person("مهمان چهار"), r = await createRequest(db, { office: "karaj", day, name: "مهمان چهار", mobile: await mobileOf(guest) }, "web", new Date(), { friend: code, friendOk: false }); if (!r.ok) throw new Error(r.why);
+    await db.query("update clinic.visits set status = 'done', day = $2 where id = $1", [r.id, addDays(today(), -25)]); const known = async () => (await senses(db, today(), [giver]))[0]!.friends; expect(await known()).toBe(0); await db.query("update clinic.visits set friend_ok = true where id = $1", [r.id]); expect(await known()).toBe(1);
+    expect(await one(db, "select found from clinic.visits where id = $1", [r.id])).toEqual({ found: "friend" });
   });
 });
 
@@ -366,7 +391,7 @@ describe("passing on, and her channels", () => {
     const id = about.slice(6), slug = shortOf("piece", id); expect(await openLink(db, slug)).toBeNull(); await expect(planPost(db, doctor, post(about))).rejects.toThrow("اول آن را در سایت");
     await publishPiece(db, doctor, id, true); expect(shareLink("piece", id)).toMatch(/\/r\/w-[0-9a-f]{8}$/); expect(await openLink(db, slug)).toBe("/read/why-not-day-one"); await openLink(db, slug);
     await createRequest(db, { office: "karaj", day: nextOpen("karaj", addDays(today(), 6)), name: "از هم‌رسانی", mobile: "09190000001" }, "web", new Date(), { link: slug });
-    expect((await broughtBy(db, [about])).get(about)).toEqual({ opens: 2, asked: 1 }); expect((await links(db)).some((l) => l.slug === slug)).toBe(false); expect(await openLink(db, "w-00000000")).toBeNull();
+    expect((await broughtBy(db, [about])).get(about)).toEqual({ opens: 2, asked: 1 }); expect(await one(db, "select found from clinic.visits where name = 'از هم‌رسانی'")).toEqual({ found: "share" }); expect((await links(db)).some((l) => l.slug === slug)).toBe(false); expect(await openLink(db, "w-00000000")).toBeNull();
   });
   it("goes once, at its hour, with picture and link, after her yes", async () => {
     await expect(planPost(db, admin, post(about))).rejects.toThrow("پزشک"); const at = addDays(today(), 1); await planPost(db, doctor, post(about, { at: { day: at, clock: "18:30" } })); await expect(planPost(db, doctor, post(about))).rejects.toThrow("در نوبت");
