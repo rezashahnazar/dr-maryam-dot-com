@@ -30,6 +30,7 @@ import { need } from "../../session";
 import { Act, Copy, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
 import { PairMaker } from "../../ui/gallery";
+import { FinanceSettings } from "../../ui/money/settings";
 import { Empty, Hidden, Panel, Phone, Top } from "../../ui/parts";
 import { Time } from "../../ui/time";
 import { AiMark } from "../../ui/mark";
@@ -43,7 +44,7 @@ export const maxDuration = 300;
 const did: Record<string, string> = {
   "patient.open": "پرونده را باز کرد", "patient.reason": "دلیل باز کردن پرونده را نوشت", "patient.add": "پرونده ساخت", "patient.edit": "مشخصات را تغییر داد", "treatment.add": "درمان ثبت کرد", "treatments.void": "درمان را خط زد", "notes.void": "یادداشت را خط زد",
   "photo.add": "عکس اضافه کرد", "photo.remove": "عکس را پاک کرد", "consent.given": "رضایت ثبت کرد", "consent.withdrawn": "پس گرفتن رضایت را ثبت کرد", "payment.add": "پرداخت ثبت کرد", "payments.void": "پرداخت را خط زد", "charges.void": "هزینه را خط زد", "expenses.void": "هزینه‌ی مطب را خط زد",
-  "stock.in": "بسته به انبار اضافه کرد", "stock.waste": "دور ریختن ثبت کرد", "stock.count": "موجودی را اصلاح کرد", "product.add": "کالا تعریف کرد", "day.close": "حساب روز را بست", "prices.save": "قیمت‌ها را ذخیره کرد", "staff.email": "ایمیلش را تأیید کرد", "staff.offices": "مطب‌های دستیار را تغییر داد", "online.on": "رزرو آنلاین را باز کرد", "online.off": "رزرو آنلاین را بست", "staff.reset": "رمزش را با کد عوض کرد", "staff.invite": "دعوت فرستاد", "staff.join": "حسابش را فعال کرد", "staff.first": "حساب اول را ساخت", "staff.on": "حساب را باز کرد", "staff.off": "حساب را بست",
+  "stock.in": "بسته به انبار اضافه کرد", "stock.waste": "دور ریختن ثبت کرد", "stock.count": "موجودی را اصلاح کرد", "product.add": "کالا تعریف کرد", "day.close": "حساب روز را بست", "payment.undo": "پرداختی را همان لحظه برگرداند", "payment.refund": "پول برگرداند", "payment.way": "روش پرداخت را اصلاح کرد", "discount.add": "تخفیف داد", "agreement.add": "قرار قسط گذاشت", "agreements.void": "قرار قسط را بست", "money.asked": "یادآوری پرداخت فرستاد", "money.move": "پول جابه‌جا کرد", "transfers.void": "جابه‌جایی پول را خط زد", "money.ask": "تأیید مالی خواست", "money.yes": "درخواست مالی را تأیید کرد", "money.no": "درخواست مالی را رد کرد", "expense.add": "هزینه ثبت کرد", "account.save": "حساب یا صندوق را تغییر داد", "finance.save": "تنظیمات حساب را تغییر داد", "receipt.mail": "رسید را ایمیل کرد", "receipt.names": "رسید با نام خدمات گرفت", "bank.import": "فایل بانک وارد کرد", "bank.aside": "ردیف‌های بی‌ربط بانک را کنار گذاشت", "import.add": "فایل وارد کرد", "import.undo": "فایل واردشده را برگرداند", "month.close": "ماه را بست", "month.send": "حساب ماه را برای حسابدار فرستاد", "money.export": "خروجی حساب گرفت", "paper.add": "عکس فاکتور گرفت", "stock.paid": "قیمت خرید سری را نوشت", "payments.fix": "پرداخت ماه بسته را اصلاح کرد", "charges.fix": "صورت‌حساب ماه بسته را اصلاح کرد", "expenses.fix": "هزینه‌ی ماه بسته را اصلاح کرد", "prices.save": "قیمت‌ها را ذخیره کرد", "staff.email": "ایمیلش را تأیید کرد", "staff.offices": "مطب‌های دستیار را تغییر داد", "online.on": "رزرو آنلاین را باز کرد", "online.off": "رزرو آنلاین را بست", "staff.reset": "رمزش را با کد عوض کرد", "staff.invite": "دعوت فرستاد", "staff.join": "حسابش را فعال کرد", "staff.first": "حساب اول را ساخت", "staff.on": "حساب را باز کرد", "staff.off": "حساب را بست",
   "plan.sign": "برنامه‌ی بیمار را امضا کرد", "ai.switch": "کارهای هوش مصنوعی را تغییر داد", "ai.exam": "از مدل آزمون گرفت", "passkey.add": "ورود با چهره یا اثر انگشت را روشن کرد", "passkey.drop": "یک دستگاه را از ورود با چهره برداشت", "reviews.save": "درخواست نظر را تغییر داد", "piece.post": "نوشته‌ای به کانال فرستاد",
   "piece.publish": "نوشته‌ای در سایت منتشر کرد", "piece.withdraw": "نوشته‌ای را از سایت برداشت", "followup.heard": "احوال بیمار را پرسید",
   "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "پاسخ به سؤال‌های سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
@@ -65,6 +66,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <details className="menu narrow-only"><summary>{title}</summary>{links}</details>
         <div>
           {view === "staff" && <StaffView />}
+          {view === "finance" && <FinanceSettings s={s} />}
           {view === "prices" && <Prices />}
           {view === "hours" && <HoursView />}
           {view === "online" && <Online />}

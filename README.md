@@ -57,7 +57,7 @@ language. A treatment, a question or a price row without its English fails `test
 | Patients | One record across both offices: notes, treatments, photos, consent, warnings, balance |
 | Returns | Who should be back, from the dates set with each treatment |
 | Messages | Instagram, WhatsApp, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
-| Money | Payments, daily close against what was counted, month, expenses, due dates, and how the practice is doing: first visits, attendance, reviews kept, waste |
+| Money | How the month is going, bills and receipts, instalments and who owes, drawers and the daily close, spending with photos of bills, the bank's list beside ours, what each treatment leaves, months that close, files in and out |
 | Stock | Batches with expiry, what is left, who received a lot. The code on a box is read with the camera |
 | Club | Members, credit that comes back from payments, thanks, printed cards. Off until the doctor or an administrator opens it |
 | Campaigns | Letters by email to people who asked for news, signed by the doctor, with what each one really changed |
@@ -70,6 +70,22 @@ deleted; the database refuses it.
 **Who sees what** (`src/lib/access.ts`): the doctor sees everything. An assistant sees their own office:
 calendar, payments, stock, treatments and warnings, but no notes. The system administrator runs settings and
 opens a patient only after writing a reason, which the doctor reads in the log.
+
+### Money
+
+Payments are written down here, never made here: the card reader, card to card, and cash.
+
+- **Whole tomans.** Every amount is an integer, and shares are cut without a decimal point (`part` in `src/lib/books.ts`). Rials in a file are turned into tomans, and what does not divide is named.
+- **A payment** is two presses from the day's list. It gets a receipt at once, numbered without a gap for each office and Persian year; a computer in an office counts in a series of its own. Whoever wrote it can take it back for three minutes. The same amount again within three minutes is asked about.
+- **Limits** are in **Settings → Money**: how much off an assistant may give, and what may be spent from the small-cash box. What is above waits for the doctor. Everything there has a start value.
+- **A drawer** begins with what was counted last. A difference asks for a reason, and the app points at the entry that may explain it.
+- **The bank's file** (Excel or CSV, any order of columns, any digits, rials or tomans) may be given as often as one likes. Each line finds its payment by the tracking number, then by amount and time; only the rest is shown.
+- **A closed month** takes no change, in the app or past it. A correction is an entry of its own day that points back. The accountant gets a private link to that month for three weeks, without a name or a treatment.
+- **What leaves** as a file can never run as a formula. Names are in it only when the doctor asks.
+- `tell` in `src/lib/books.ts` is the one place where something unusual is written down. A new way of sending news joins there.
+
+With a real Postgres, `RACE_DATABASE_URL=postgres://… pnpm vitest run tests/races.test.ts` proves what happens when two
+people press at the same moment. It empties that database first.
 
 ### Turning it on
 

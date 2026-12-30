@@ -13,16 +13,16 @@ export type Photo = { id: string; angle: Angle; width: number; height: number; a
 export const MAX_BYTES = 3_500_000;
 
 const inStore = () => !demo() && Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
-const tag = (id: string) => Buffer.from(`photo:${id}`);
-function seal(key: Buffer, id: string, plain: Buffer) {
+const tag = (id: string, what: string) => Buffer.from(`${what}:${id}`);
+export function seal(key: Buffer, id: string, plain: Buffer, what = "photo") {
   const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
-  c.setAAD(tag(id));
+  c.setAAD(tag(id, what));
   const body = Buffer.concat([c.update(plain), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]);
 }
-function unseal(key: Buffer, id: string, sealed: Buffer) {
+export function unseal(key: Buffer, id: string, sealed: Buffer, what = "photo") {
   const d = createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12));
-  d.setAAD(tag(id));
+  d.setAAD(tag(id, what));
   d.setAuthTag(sealed.subarray(12, 28));
   return Buffer.concat([d.update(sealed.subarray(28)), d.final()]);
 }
@@ -34,7 +34,7 @@ async function keyOf(q: Q, patient: string) {
 export const photosOf = (q: Q, patient: string) =>
   many<Photo>(q, "select f.id, f.angle, f.width, f.height, f.at, s.name as by, f.visit_id from clinic.photos f left join clinic.staff s on s.id = f.staff_id where f.patient_id = $1 and f.removed_at is null order by f.at desc", [patient]);
 
-const isJpeg = (b: Buffer) => b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+export const isJpeg = (b: Buffer) => b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 export async function addPhoto(db: Db, s: Staff, d: { /** Given by the device that took it, so sending it twice keeps one. */ id?: string; patient: string; visit: string | null; angle: string; width: number; height: number; bytes: Buffer }) {
   needClinical();
   await mayOpen(db, s, d.patient);
@@ -50,15 +50,15 @@ export async function addPhoto(db: Db, s: Staff, d: { /** Given by the device th
   return id;
 }
 
-async function store(id: string, sealed: Buffer) {
+export async function store(id: string, sealed: Buffer, folder = "photos") {
   if (inStore()) {
     const { put } = await import("@vercel/blob");
-    return (await put(`photos/${id}`, sealed, { access: "private", contentType: "application/octet-stream", addRandomSuffix: false, allowOverwrite: true, abortSignal: AbortSignal.timeout(40_000) })).pathname;
+    return (await put(`${folder}/${id}`, sealed, { access: "private", contentType: "application/octet-stream", addRandomSuffix: false, allowOverwrite: true, abortSignal: AbortSignal.timeout(40_000) })).pathname;
   }
   if (process.env.VERCEL && !demo()) throw new Refused("محل نگهداری عکس وصل نیست.");
   return null;
 }
-async function sealedOf(f: { path: string | null; bytes: Uint8Array | null }) {
+export async function sealedOf(f: { path: string | null; bytes: Uint8Array | null }) {
   if (f.bytes) return Buffer.from(f.bytes);
   if (!f.path) return null;
   const { get } = await import("@vercel/blob");
@@ -66,27 +66,33 @@ async function sealedOf(f: { path: string | null; bytes: Uint8Array | null }) {
   return res?.stream ? Buffer.from(await new Response(res.stream).arrayBuffer()) : null;
 }
 
-/* Between the two copies of the clinic a photo travels as it is stored: encrypted. */
-export const missingPhotos = async (q: Q) => (await many<{ id: string }>(q, "select id from clinic.photos where path is null and bytes is null and removed_at is null order by at desc limit 40")).map((r) => r.id);
-export async function sealedPhoto(q: Q, id: string) {
-  const f = isId(id) ? await one<{ path: string | null; bytes: Uint8Array | null }>(q, "select path, bytes from clinic.photos where id = $1 and removed_at is null", [id]) : undefined;
+/* Between the two copies of the clinic a photo travels as it is stored: encrypted. Photos of paper bills travel with them. */
+export const missingPhotos = async (q: Q, patients = true) => (await many<{ id: string }>(q, "select id from (select id, at from clinic.photos where $1 and path is null and bytes is null and removed_at is null union all select id, at from clinic.papers where path is null and bytes is null and removed_at is null) x order by at desc limit 40", [patients])).map((r) => r.id);
+const ofPaper = async (q: Q, id: string) => Boolean(isId(id) && (await one(q, "select 1 from clinic.papers where id = $1", [id])));
+/** Without `patients`, only papers: the other side may not hold health records yet. */
+export async function sealedPhoto(q: Q, id: string, patients = true) {
+  const table = (await ofPaper(q, id)) ? "papers" : "photos";
+  if (table === "photos" && !patients) return null;
+  const f = isId(id) ? await one<{ path: string | null; bytes: Uint8Array | null }>(q, `select path, bytes from clinic.${table} where id = $1 and removed_at is null`, [id]) : undefined;
   return f ? sealedOf(f) : null;
 }
-export async function keepSealed(q: Q, id: string, sealed: Buffer) {
-  if (!isId(id) || sealed.length < 1000 || sealed.length > MAX_BYTES + 100 || !(await one(q, "select 1 from clinic.photos where id = $1 and path is null and bytes is null and removed_at is null", [id]))) return false;
-  const path = await store(id, sealed);
-  await q.query("update clinic.photos set path = $2, bytes = $3 where id = $1", [id, path, path ? null : sealed]);
+export async function keepSealed(q: Q, id: string, sealed: Buffer, patients = true) {
+  const table = (await ofPaper(q, id)) ? "papers" : "photos";
+  if (table === "photos" && !patients) return false;
+  if (!isId(id) || sealed.length < 1000 || sealed.length > MAX_BYTES + 100 || !(await one(q, `select 1 from clinic.${table} where id = $1 and path is null and bytes is null and removed_at is null`, [id]))) return false;
+  const path = await store(id, sealed, table);
+  await q.query(`update clinic.${table} set path = $2, bytes = $3 where id = $1`, [id, path, path ? null : sealed]);
   return true;
 }
 /** Photos removed on the other side are deleted here too. */
 export async function dropRemoved(q: Q) {
-  for (const f of await many<{ id: string; path: string | null }>(q, "select id, path from clinic.photos where removed_at is not null and (path is not null or bytes is not null) limit 100")) {
-    if (f.path) await drop(q, f.id, f.path); else await q.query("update clinic.photos set bytes = null where id = $1", [f.id]);
+  for (const table of ["photos", "papers"] as const) for (const f of await many<{ id: string; path: string | null }>(q, `select id, path from clinic.${table} where removed_at is not null and (path is not null or bytes is not null) limit 100`)) {
+    if (f.path) await drop(q, f.id, f.path, table); else await q.query(`update clinic.${table} set bytes = null where id = $1`, [f.id]);
   }
 }
-async function drop(q: Q, id: string, path: string) {
+async function drop(q: Q, id: string, path: string, table: "photos" | "papers" = "photos") {
   await (await import("@vercel/blob")).del(path, { abortSignal: AbortSignal.timeout(15_000) });
-  await q.query("update clinic.photos set path = null, bytes = null where id = $1", [id]);
+  await q.query(`update clinic.${table} set path = null, bytes = null where id = $1`, [id]);
 }
 
 /** The doctor opens any photo. An assistant sees one only on the day it was taken, to check that it is sharp. */

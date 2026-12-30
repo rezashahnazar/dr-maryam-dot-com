@@ -118,3 +118,16 @@ export const onlyNumbersFrom = (text: string, material: string) => { const known
 const BANNED = /(?:نگران نباش|جای نگرانی|خطری? ?ندار|بی ?خطر|طبیعی (?:است|ه)|طبیعیه|چیزی نیست|تضمین|صد ?در ?صد|قطعا|حتما نتیجه|میلی ?گرم|انتی ?بیوتیک|مسکن|قرص|کپسول|مصرف کن|تشخیص (?:من|ما)|شما (?:مبتلا|دچار))/g;
 /** With `material`, words the doctor herself wrote there may be repeated. */
 export const mayTellPatient = (text: string, material = "") => { const own = flat(material); return (flat(text).match(BANNED) ?? []).every((w) => own.includes(w)) && !/[<>]/.test(text); };
+
+/**
+ * Reads a picture of a printed page. Only papers of the clinic itself come here, such as the bill for its electricity, and
+ * never a picture of a person. The same providers as for text, which keep nothing.
+ */
+export async function see(kind: string, system: string, jpeg: Buffer, wait = 45_000): Promise<string | null> {
+  if (demo()) { await asIfThinking(1400); return sample(kind, "", system); }
+  const own = process.env.AI_MODEL ? {} : { models: [NEXT] };
+  const out = await work<Used & { choices?: { finish_reason?: string; message?: { content?: string } }[] }>(kind, modelName(), "chat/completions",
+    { ...own, max_tokens: 700 + THINKING, reasoning: { effort: "low", exclude: true }, messages: [{ role: "system", content: system }, { role: "user", content: [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpeg.toString("base64")}` } }] }] },
+    { wait, total: wait + 5_000, tries: 2 }, (b) => (b.choices?.[0]?.finish_reason === "length" ? { ended: "cut" as const } : b.choices?.[0]?.message?.content?.trim()));
+  return out?.choices?.[0]?.message?.content?.trim() || null;
+}

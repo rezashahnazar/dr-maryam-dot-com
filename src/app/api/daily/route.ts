@@ -11,6 +11,7 @@ import { digest, flush, flushAll } from "@/lib/mail";
 import { clinicalOn } from "@/lib/mode";
 import { forgetMornings, mornings, type Step } from "@/lib/morning";
 import { note } from "@/lib/note";
+import { moneyMorning } from "@/lib/monthpack";
 import { forgetOnce } from "@/lib/once";
 import { dropRemoved } from "@/lib/photos";
 import { askReviews } from "@/lib/reviews";
@@ -22,7 +23,7 @@ export const maxDuration = 300;
 /** What people wait for comes first, and what can wait another day comes last. */
 const letters: Step[] = [
   { name: "followups", work: sendFollowups }, { name: "reviews", work: (db) => askReviews(db) }, { name: "club", work: (db) => morning(db) },
-  { name: "campaigns", work: (db) => campaignsMorning(db), wait: 90_000 }, { name: "digest", work: (db) => digest(db) },
+  { name: "campaigns", work: (db) => campaignsMorning(db), wait: 90_000 }, { name: "money", work: (db) => moneyMorning(db) }, { name: "digest", work: (db) => digest(db) },
 ];
 const rest: Step[] = [
   { name: "mailbox", work: lookForLetters }, { name: "instagram", work: (db) => renewInstagram(db) },

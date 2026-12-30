@@ -5,4 +5,4 @@ import { clinicalOn } from "@/lib/mode";
 import { missingPhotos } from "@/lib/photos";
 import { forHub } from "../caller";
 
-export const GET = (req: Request) => forHub(req, async () => Response.json({ epoch: await epoch(pool()), clinical: clinicalOn(), version: await version(pool()), missing: clinicalOn() ? await missingPhotos(pool()) : [], now: new Date().toISOString() } satisfies Hello));
+export const GET = (req: Request) => forHub(req, async (hub) => Response.json({ office: hub.office, epoch: await epoch(pool()), clinical: clinicalOn(), version: await version(pool()), missing: await missingPhotos(pool(), clinicalOn()), now: new Date().toISOString() } satisfies Hello));

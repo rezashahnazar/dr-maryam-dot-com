@@ -4,9 +4,9 @@ import { faDigits, near, shortDay, today, when } from "@/lib/days";
 import { pool } from "@/lib/db";
 import { batchOf, movesOf, recipients } from "@/lib/stock";
 import { sees } from "@/lib/access";
-import { stockFix } from "../../../actions";
+import { batchPaid, stockFix } from "../../../actions";
 import { need } from "../../../session";
-import { Act, Sheet } from "../../../ui/client";
+import { Act, Sheet, Toman } from "../../../ui/client";
 import { Empty, Hidden, Panel, Phone, Top } from "../../../ui/parts";
 
 const kinds = { in: "رسید", use: "مصرف", waste: "دور ریخته شد", count: "اصلاح شمارش" } as const;
@@ -25,6 +25,7 @@ export default async function BatchPage({ params }: { params: Promise<{ batch: s
           <Act action={stockFix} className="stack"><Hidden batch={b.id} kind="waste" /><label className="f"><span>چند {b.unit}</span><input name="qty" inputMode="decimal" required /></label><label className="f"><span>دلیل</span><input name="note" required maxLength={200} /></label><button className="btn ghost wide" type="submit">ثبت</button></Act>
         </Sheet>
       </Top>
+      {s.role !== "assistant" && <Act action={batchPaid} className="set paid-for" stay><Hidden batch={b.id} /><label className="f row"><span>این سری را چند خریدید؟<small>برای دانستن هزینه‌ی مواد هر درمان</small></span><Toman name="paid" value={b.paid} label="قیمت خرید همه‌ی این سری" /></label><button className="btn ghost" type="submit">ذخیره</button></Act>}
       {b.code && <p className="hint">کد اصالت: <bdi dir="ltr">{b.code}</bdi></p>}
       <div className="two">
         {doctor && (

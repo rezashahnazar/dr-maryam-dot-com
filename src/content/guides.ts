@@ -4,6 +4,7 @@
  * `{patient}` in a path becomes a real record when there is one, `{card}` a card that nobody has yet, and `{campaign}` one still being written.
  */
 import type { Role } from "@/lib/staff";
+import { moneyGuides } from "./moneyguides";
 
 export type GuideStep = { path: string; at?: string; title: string; text: string };
 export type Guide = { id: string; group: string; title: string; line: string; roles?: readonly Role[]; needs?: "clinical" | "ai" | "mail"; steps: readonly GuideStep[] };
@@ -44,10 +45,10 @@ export const guides: readonly Guide[] = [
     { path: "{patient}", at: "rec-page", title: "صفحه‌ی خود بیمار", text: "بیمار با یک لینک، برنامه‌ی خودش، سری ساخت و نوبت بعدی‌اش را می‌بیند. هر وقت بخواهید می‌توانید آن را ببندید." },
   ] },
   { id: "pay", group: "هر روز", title: "پرداخت و بستن روز", line: "دریافتی، هزینه، حساب آخر شب", steps: [
-    { path: "{patient}", at: "rec-pay", title: "ثبت پرداخت", text: "مبلغ مانده از پیش نوشته شده است. روش را انتخاب کنید و ثبت کنید. هزینه‌ی دیگر و برگشت پول زیر همین دکمه است." },
-    { path: "/clinic/money", at: "money-day", title: "دریافتی‌های روز", text: "پرداخت را در پرونده‌ی بیمار ثبت می‌کنید و اینجا جمع می‌شود. اشتباه را پاک نکنید؛ خط بزنید تا ردش بماند." },
-    { path: "/clinic/money", at: "money-close", title: "بستن حساب روز", text: "آخر شب، پول شمرده‌شده را بنویسید. اگر با ثبت‌ها فرق داشته باشد، همان‌جا گفته می‌شود." },
-    { path: "/clinic/money", at: "money-tabs", title: "هزینه‌ها و ماه", text: "هزینه‌ها جدا ثبت می‌شود. پزشک و مدیر، ماه، سررسیدها و گزارش کار مطب را هم می‌بینند." },
+    { path: "{patient}", at: "rec-pay", title: "ثبت پرداخت", text: "مبلغ مانده از پیش نوشته شده است. روش پرداخت را بزنید؛ همان لحظه ثبت می‌شود." },
+    { path: "/clinic/money?view=day", at: "money-day", title: "دریافتی‌های روز", text: "پرداخت را در پرونده‌ی بیمار ثبت می‌کنید و اینجا جمع می‌شود. اشتباه را پاک نکنید؛ خط بزنید تا ردش بماند." },
+    { path: "/clinic/money?view=day", at: "money-close", title: "بستن حساب روز", text: "آخر شب، آنچه در هر کارت‌خوان و صندوق هست بنویسید. اگر با ثبت‌ها فرق داشته باشد، همان‌جا گفته می‌شود و دلیلش را می‌نویسید." },
+    { path: "/clinic/money", at: "money-tabs", title: "هزینه‌ها و ماه", text: "مانده‌ی بیماران و هزینه‌ها هر کدام بخش خودش را دارد. پزشک و مدیر، خلاصه‌ی ماه، بانک و گزارش را هم می‌بینند." },
   ] },
   { id: "messages", group: "هر روز", title: "پیام‌ها", line: "ایمیل، پیام‌رسان و تلفن در یک فهرست", steps: [
     { path: "/clinic/messages", at: "msg-list", title: "یک فهرست برای همه", text: "پاسخ از همین‌جا به همان ایمیل یا پیام‌رسان می‌رود. اگر دو نفر هم‌زمان جواب بدهند، فقط یکی فرستاده می‌شود." },
@@ -160,5 +161,6 @@ export const guides: readonly Guide[] = [
     { path: set("device"), at: "passkey", title: "ورود بدون رمز", text: "یک بار روی هر گوشی یا رایانه ثبت کنید. بعد از آن نه رمز لازم است نه کد." },
     { path: set("device"), at: "offline", title: "بدون اینترنت", text: "نوبت‌های یک هفته، رمزشده روی همین دستگاه می‌ماند. هرچه ثبت کنید، بعد از وصل شدن فرستاده می‌شود." },
   ] },
+  ...moneyGuides,
 ];
 export const guideOf = (id: string) => guides.find((g) => g.id === id);

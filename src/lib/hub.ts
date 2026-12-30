@@ -29,25 +29,28 @@ const id = ["id"] as const;
 export const synced: readonly Table[] = [
   { name: "staff", key: id }, { name: "audit", key: id, veil: { patient_id: null, detail: {} } }, { name: "links", key: id }, { name: "link_days", key: ["link_id", "day"] },
   { name: "patients", key: id }, { name: "visits", key: id }, { name: "visit_events", key: id },
+  { name: "accounts", key: id }, { name: "imports", key: id }, { name: "papers", key: id }, { name: "receipts", key: id }, { name: "agreements", key: id, veil: { note: null, void_why: null } },
   { name: "notes", key: id, clinical: true }, { name: "consents", key: id, clinical: true }, { name: "photo_keys", key: ["patient_id"], clinical: true }, { name: "photos", key: id, clinical: true },
   { name: "products", key: id }, { name: "batches", key: id }, { name: "treatments", key: id, clinical: true },
   { name: "stock_moves", key: id, veil: { treatment_id: null, note: null, void_why: null } }, { name: "rules", key: ["item"] },
   { name: "returns", key: id, veil: { treatment_id: null, note: null } }, { name: "prices", key: ["item", "office", "since"] },
-  { name: "charges", key: id, veil: { treatment_id: null, label: "خدمت مطب", void_why: null } }, { name: "payments", key: id, veil: { note: null, void_why: null } },
+  { name: "charges", key: id, veil: { treatment_id: null, label: "خدمت مطب", void_why: null, item: null, why: null } }, { name: "payments", key: id, veil: { note: null, void_why: null } },
   { name: "obligations", key: id }, { name: "expenses", key: id }, { name: "closes", key: ["office", "day"] },
+  { name: "transfers", key: id }, { name: "counts", key: id }, { name: "month_closes", key: ["first"] }, { name: "bank_lines", key: id }, { name: "matches", key: id },
+  { name: "money_asks", key: id, veil: { why: "دلیل در رایانه‌ی مطب است." } }, { name: "money_events", key: id, veil: { detail: {} } },
   { name: "messages", key: id, veil: { body: "متن در رایانه‌ی مطب است.", reply: null, hint: null } },
   { name: "passes", key: id, clinical: true }, { name: "checkins", key: id, clinical: true }, { name: "intakes", key: id, clinical: true },
   { name: "loose_ends", key: id, clinical: true }, { name: "plans", key: id, clinical: true }, { name: "followups", key: id, clinical: true }, { name: "pieces", key: id },
   { name: "hours", key: ["office", "weekday"] }, { name: "closures", key: id }, { name: "gallery", key: id, veil: { patient_id: null } }, { name: "members", key: ["patient_id"] }, { name: "credits", key: id }, { name: "credit_uses", key: id }, { name: "card_batches", key: id }, { name: "cards", key: id }, { name: "waitlist", key: id }, { name: "freed", key: id },
-  // The same list is in migrations 0014 and 0016. A key or a cursor of one copy must never reach the other.
-  { name: "settings", key: ["key"], only: ["club", "ai", "booking", "online", "reviews", "guide", "agents", "facts"] },
+  // The same list is in migrations 0014, 0016 and 0021. A key or a cursor of one copy must never reach the other.
+  { name: "settings", key: ["key"], only: ["club", "ai", "booking", "online", "reviews", "guide", "agents", "facts", "finance"] },
   { name: "decisions", key: ["topic"] },
 ];
 const tableOf = (name: string) => synced.find((t) => t.name === name);
 /** Written once and only ever crossed out, so the crossed-out copy is always the newer one. */
-const keptTables = new Set(["notes", "treatments", "stock_moves", "charges", "payments", "expenses", "credits", "credit_uses"]);
+const keptTables = new Set(["notes", "treatments", "stock_moves", "charges", "payments", "expenses", "credits", "credit_uses", "transfers", "agreements", "matches"]);
 /** Where a photo's bytes are is each copy's own business. */
-const LOCAL = new Set(["bytes", "path"]);
+const LOCAL = new Set(["bytes", "path"]), pictures = new Set(["photos", "papers"]);
 
 export type Row = { t: string; k: string; at: string; r: Record<string, unknown> };
 export type Page = { rows: Row[]; next: { i: number; k: string } | null };
@@ -69,7 +72,7 @@ export async function changes(q: Q, after: string, notFrom: string, clinical: bo
     if (t.clinical && !clinical) continue;
     const step = t.name === "gallery" ? 2 : 250;
     for (let k = i === from.i ? from.k : ""; ; ) {
-      const got = await many<{ k: string; at: Date; r: Record<string, unknown> }>(q, `select s.key as k, s.at, to_jsonb(x)${t.name === "photos" ? " - 'bytes' - 'path'" : ""} as r from clinic.stamps s join clinic.${t.name} x on ${t.key.length === 1 && t.key[0] === "id" ? "x.id = s.key::uuid" : `${keyOf(t)} = s.key`}
+      const got = await many<{ k: string; at: Date; r: Record<string, unknown> }>(q, `select s.key as k, s.at, to_jsonb(x)${pictures.has(t.name) ? " - 'bytes' - 'path'" : ""} as r from clinic.stamps s join clinic.${t.name} x on ${t.key.length === 1 && t.key[0] === "id" ? "x.id = s.key::uuid" : `${keyOf(t)} = s.key`}
         where s.tbl = $1 and s.tx >= $2::xid8 and s.origin <> $3 and s.key > $4 order by s.key limit ${step}`, [t.name, after, notFrom, k]);
       for (const g of got) {
         const r = clinical || !t.veil ? g.r : { ...g.r, ...t.veil };
@@ -122,7 +125,7 @@ export async function apply(db: Db, rows: readonly Row[], side: Side): Promise<A
       if (!t || (t.only && (!t.only.includes(row.k) || row.r?.key !== row.k)) || typeof row.k !== "string" || !row.r || typeof row.r !== "object" || (t.clinical && !clinicalOn()) || (t.key[0] === "id" && !isId(row.k))) continue;
       const at = new Date(new Date(row.at).getTime() + side.skew), veil = new Set(side.veiled && t.veil ? Object.keys(t.veil) : []);
       if (Number.isNaN(at.getTime())) continue;
-      const here = await one<{ r: Record<string, unknown>; at: Date; origin: string; fresh: boolean }>(c, `select to_jsonb(x)${t.name === "photos" ? " - 'bytes' - 'path'" : ""} as r, s.at, s.origin, s.tx >= $3::xid8 as fresh from clinic.${t.name} x join clinic.stamps s on s.tbl = $1 and s.key = $2::text where ${t.key[0] === "id" ? "x.id = $2::text::uuid" : `${keyOf(t)} = $2::text`}`, [t.name, row.k, side.unseen]);
+      const here = await one<{ r: Record<string, unknown>; at: Date; origin: string; fresh: boolean }>(c, `select to_jsonb(x)${pictures.has(t.name) ? " - 'bytes' - 'path'" : ""} as r, s.at, s.origin, s.tx >= $3::xid8 as fresh from clinic.${t.name} x join clinic.stamps s on s.tbl = $1 and s.key = $2::text where ${t.key[0] === "id" ? "x.id = $2::text::uuid" : `${keyOf(t)} = $2::text`}`, [t.name, row.k, side.unseen]);
       // Who someone is here, and what lets them in, is decided on the internet copy and never by an office computer.
       if (t.name === "staff" && !isHub() && side.from !== "cloud") { if (!here) continue; for (const k of ["role", "password", "email", "email_ok", "invite_hash", "invite_until"]) veil.add(k); if (here.r.active === false) veil.add("active"); }
       if (here && equal(here.r, row.r, veil)) continue;

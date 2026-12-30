@@ -11,12 +11,14 @@ import { dropRemoved, keepSealed, missingPhotos, sealedPhoto } from "./photos";
 export type HubState = {
   /** The internet copy's own name, and how far this computer has read it and told it. */
   cloud: string; pulled: string; pushed: string;
+  /** Which office this computer stands in. Its receipts have a series of their own. */
+  office?: string;
   clinical: boolean; at: string | null; problem: string | null; tried: string | null;
   /** The same rows waiting for something that never came, counted so they cannot hold up the rest forever. */
   stuck: { keys: string; n: number };
 };
 const EMPTY: HubState = { cloud: "", pulled: "0", pushed: "0", clinical: false, at: null, problem: null, tried: null, stuck: { keys: "", n: 0 } };
-export type Hello = { epoch: string; now: string; clinical: boolean; version: string; missing: string[] };
+export type Hello = { office?: string; epoch: string; now: string; clinical: boolean; version: string; missing: string[] };
 const GIVE_UP = 6;
 
 export const hubState = async (q: Q): Promise<HubState> => ({ ...EMPTY, ...((await one<{ value: Partial<HubState> }>(q, "select value from clinic.settings where key = 'hub'"))?.value ?? {}) });
@@ -46,6 +48,7 @@ export async function syncOnce(db: Db, base: string, key: string): Promise<HubSt
     // When the internet copy is first allowed to hold health records, everything kept back until now is sent.
     if (hello.clinical && !s.clinical) s = { ...s, pushed: "0" };
     s.clinical = hello.clinical;
+    if (hello.office) s.office = hello.office;
     const share = hello.clinical && clinicalOn(), waiting: string[] = [];
 
     const upTo = await cursor(db);
@@ -73,10 +76,9 @@ export async function syncOnce(db: Db, base: string, key: string): Promise<HubSt
       s = { ...sent, pulled: readTo || s.pulled, stuck: { keys: "", n: 0 } };
     }
 
-    if (share) {
-      for (const p of hello.missing) { const sealed = await sealedPhoto(db, p); if (sealed) await ask(`photo/${p}`, sealed, "PUT"); }
-      for (const p of await missingPhotos(db)) { const res = await ask(`photo/${p}`).catch(() => null); if (res) await keepSealed(db, p, Buffer.from(await res.arrayBuffer())); }
-    }
+    // Photos of patients travel only once both sides may hold health records; photos of paper bills always do.
+    for (const p of hello.missing) { const sealed = await sealedPhoto(db, p, share); if (sealed) await ask(`photo/${p}`, sealed, "PUT"); }
+    for (const p of await missingPhotos(db, share)) { const res = await ask(`photo/${p}`).catch(() => null); if (res) await keepSealed(db, p, Buffer.from(await res.arrayBuffer()), share); }
     await dropRemoved(db);
     s = { ...s, at: new Date().toISOString(), tried: new Date().toISOString(), problem: null };
   } catch (e) {

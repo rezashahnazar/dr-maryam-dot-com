@@ -30,7 +30,7 @@ export function Said() {
   return <div className="said" role="status" aria-live="polite">{now && <p key={now.n}><Tick />{now.words}</p>}</div>;
 }
 
-const Close = createContext<(() => void) | null>(null);
+export const Close = createContext<(() => void) | null>(null);
 
 /** One line of a list whose state changes on the screen the moment it is pressed, and goes back if the clinic says no. */
 const Moving = createContext<{ now: string; to: (s: string) => void } | null>(null);

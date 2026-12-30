@@ -64,6 +64,7 @@ export const cardWhy = {
 export const looking: Record<string, string> = {
   today: "امروز مطب", how_to: "راهنمای برنامه", list_visits: "نوبت‌ها", free_times: "وقت‌های خالی", find_patients: "بیماران", get_patient: "مشخصات بیمار", list_returns: "پیگیری‌ها", waitlist: "فهرست وقت زودتر", visit_counts: "شمار ویزیت‌ها", find_prices: "قیمت‌ها",
   list_messages: "پیام‌ها", day_money: "دریافتی روز", patient_account: "حساب بیمار", who_owes: "بدهی‌ها", income_between: "دریافتی‌ها", list_expenses: "هزینه‌های مطب", month_report: "گزارش ماه", list_stock: "انبار", club_overview: "باشگاه", read_card: "کارت",
+  money_overview: "حساب این ماه", money_rows: "ردیف‌های حساب", months_report: "سود و زیان ماه‌ها", earnings_report: "درآمد هر درمان", worth_a_look: "موارد نیازمند نگاه", bank_left: "ردیف‌های باز بانک",
   campaign_ideas: "کمپین‌ها", list_articles: "نوشته‌ها", reel_links: "لینک‌های ریل", get_settings: "تنظیمات", treatment_counts: "درمان‌های ثبت‌شده", treated_patients: "بیماران این درمان", last_treatments: "درمان‌های بیمار", supplies_for_day: "نیاز آن روز و انبار", get_record: "پرونده", treatment_items: "فهرست درمان‌ها",
 };
 
