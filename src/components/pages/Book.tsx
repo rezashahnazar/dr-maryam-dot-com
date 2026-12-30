@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import type { Lang } from "@/content/lang";
 import { doctor, isOfficeId, officeIds } from "@/content/practice";
 import { words } from "@/content/words";
+import { siteParts } from "@/lib/community";
 import { DAYS_OFFERED, nextDays } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { publicFacts } from "@/lib/facts";
@@ -42,7 +43,7 @@ export async function Book({ lang, query }: { lang: Lang; query: Query }) {
       <main className="page narrow">
         <Crumbs lang={lang} trail={trail} />
         <h1>{words[lang].book}</h1>
-        <BookPanel lang={lang} open={open} offers={offers} office={office} error={one("error")} done={done} />
+        <BookPanel lang={lang} pair={(await siteParts()).pair} open={open} offers={offers} office={office} error={one("error")} done={done} />
       </main>
       <Footer lang={lang} path={path} />
     </>

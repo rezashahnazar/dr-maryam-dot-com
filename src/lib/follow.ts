@@ -24,7 +24,7 @@ export async function follow(db: Db, x: { email: string; topic: string; visitor:
   const email = readEmail(x.email);
   if (!email) throw new Refused("نشانی ایمیل درست نیست.");
   if (!isTopic(x.topic)) throw new Refused("موضوع را انتخاب کنید.");
-  if (!(await allow(db, `follow:${x.visitor}`, 10, 60))) throw new Refused("درخواست‌های زیادی رسیده است. کمی بعد دوباره امتحان کنید.");
+  if (!(await allow(db, `follow:${x.visitor}`, 30, 60))) throw new Refused("درخواست‌های زیادی رسیده است. کمی بعد دوباره امتحان کنید.");
   // Nobody's mailbox can be filled from here by someone else.
   if (!(await allow(db, `follow-mail:${sha(email).slice(0, 24)}`, 4, 1440))) return;
   await transaction(db, async (c) => {

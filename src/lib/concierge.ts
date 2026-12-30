@@ -54,7 +54,7 @@ export function understand(raw: string, now = today()): Found | null {
 
 /* what is shown */
 export type PriceRow = { id: string; name: string; note?: string; for?: readonly string[]; at: readonly [number | null, number | null] };
-export type Site = { prices: { asOf: string; rows: PriceRow[] } | null; faq: { q: string; a: string }[]; open: boolean; hours: Record<OfficeId, string | null>; fee: string | null };
+export type Site = { prices: { asOf: string; rows: PriceRow[] } | null; faq: { q: string; a: string }[]; open: boolean; hours: Record<OfficeId, string | null>; fee: string | null; /** Whether she takes questions, and what she has answered so far. */ ask?: boolean; asked?: { q: string; a: string; href: string }[] };
 export type Offered = Record<OfficeId, { day: string; times: string[] | null }[]>;
 export type Card =
   | { kind: "prices"; about: Slug[]; rows: PriceRow[]; asOf: string; office?: OfficeId }

@@ -18,7 +18,7 @@ const linkOf = (e: Event) => (e.target as Element).closest?.<HTMLAnchorElement>(
  * Every "book" link on the site points to /book. With scripts running, it opens this sheet instead, so the page underneath
  * stays where it was. The free times are asked for when a hand comes near the link, so they are usually here by the press.
  */
-export function BookingDialog({ lang, open: accepting }: { lang: Lang; open: boolean }) {
+export function BookingDialog({ lang, open: accepting, pair }: { lang: Lang; open: boolean; pair?: boolean }) {
   const sheet = useSheet(), { show } = sheet, w = words[lang];
   const [visit, setVisit] = useState<{ n: number; office: OfficeId; day?: string; clock?: string; offers: Offered | null } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -49,7 +49,7 @@ export function BookingDialog({ lang, open: accepting }: { lang: Lang; open: boo
       ) : done ? (
         <Received lang={lang} done={done} onClose={sheet.close} />
       ) : visit?.offers ? (
-        <BookingForm lang={lang} key={visit.n} offers={visit.offers} office={visit.office} day={visit.day} clock={visit.clock} onDone={(d) => { forgetTimes(); setDone(d); }} />
+        <BookingForm lang={lang} pair={pair} key={visit.n} offers={visit.offers} office={visit.office} day={visit.day} clock={visit.clock} onDone={(d) => { forgetTimes(); setDone(d); }} />
       ) : <p className="note" role="status">{w.form.reading}</p>}
     </SheetFrame>
   );

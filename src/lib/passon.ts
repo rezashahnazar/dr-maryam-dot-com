@@ -36,5 +36,8 @@ export function wordsFor(p: Pick<Public, "title" | "body" | "caption">, room = 7
   if (p.caption.trim()) return p.caption.trim().slice(0, room);
   return `${p.title}\n\n${firstWords(p.body.replace(/^## .*$/gm, ""), room - p.title.length)}`;
 }
-/** What stands in the picture: the title large, and under it at most two sentences. */
-export const pictureLine = (p: Pick<Public, "body">, room = 170) => firstWords(p.body.replace(/^## .*$/gm, ""), room);
+/** What stands under the title in the picture: whole sentences, as many as there is room for. */
+export function pictureLine(p: Pick<Public, "body">, room = 420) {
+  const t = p.body.replace(/^## .*$/gm, "").replace(/\s+/g, " ").trim(), cut = t.slice(0, room), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("؟ "));
+  return t.length <= room ? t : end > 60 ? cut.slice(0, end + 1) : firstWords(t, room);
+}

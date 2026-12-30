@@ -8,6 +8,7 @@ import { hasDb, one, pool } from "@/lib/db";
 import { publicFacts, visitFee } from "@/lib/facts";
 import { askGuide, roomToday, stageOf } from "@/lib/guide";
 import { aiOn } from "@/lib/model";
+import { askPage, firstWords } from "@/lib/questions";
 import { currentPrices } from "@/lib/pricebook";
 import { priced } from "@/lib/prices";
 import { hoursText } from "@/lib/schedule";
@@ -17,11 +18,11 @@ import { alarmIn } from "@/lib/warning";
 
 /** Everything the field needs to answer by itself. The same for everyone, so it waits close to each reader. */
 export async function GET(req: Request) {
-  const lang = asLang(new URL(req.url).searchParams.get("lang")), [prices, open, hours, facts] = await Promise.all([currentPrices(), bookingOpen(), publicHours(), publicFacts()]);
+  const lang = asLang(new URL(req.url).searchParams.get("lang")), [prices, open, hours, facts, ask] = await Promise.all([currentPrices(), bookingOpen(), publicHours(), publicFacts(), askPage()]);
   const text = Object.fromEntries(officeIds.map((o) => [o, hoursText(o, hours, lang)])) as Record<OfficeId, string | null>;
   const site: Site = {
     prices: prices && { asOf: prices.asOf, rows: pricesIn(lang, priced(prices)).flatMap((g) => g.items.map((i) => ({ id: i.id, name: i.name, note: i.note, for: i.for, at: prices.figures[i.id]! }))) },
-    faq: [...faq(open, text, lang, { unit: facts.unit, fee: visitFee(facts, lang) })], open, hours: text, fee: visitFee(facts, lang),
+    faq: [...faq(open, text, lang, { unit: facts.unit, fee: visitFee(facts, lang) })], open, hours: text, fee: visitFee(facts, lang), ...(lang === "fa" && { ask: ask.open, asked: ask.all.slice(0, 80).map((a) => ({ q: a.title, a: firstWords(a.answer, 90), href: `/ask/${a.slug}` })) }),
   };
   // What was put together while the database was away knows no booking and no fee. It must not be handed out for the rest of the day.
   if (hasDb() && !(await one(pool(), "select 1 as up").catch(() => null))) return Response.json(site, { headers: { "Cache-Control": "no-store" } });

@@ -38,7 +38,7 @@ function read(x: NewGift, now: Date) {
 export async function askGift(db: Db, x: NewGift, visitor: string, now = new Date()): Promise<{ own: string }> {
   await mustBeOpen(db, "gifts");
   const g = read(x, now);
-  if (!(await allow(db, `gift:${visitor}`, 6, 60)) || !(await allow(db, `gift-of:${g.mobile}`, 6, 1440))) throw new Refused("درخواست‌های زیادی رسیده است. کمی بعد دوباره امتحان کنید یا به مطب زنگ بزنید.");
+  if (!(await allow(db, `gift:${visitor}`, 20, 60)) || !(await allow(db, `gift-of:${g.mobile}`, 6, 1440))) throw new Refused("درخواست‌های زیادی رسیده است. کمی بعد دوباره امتحان کنید یا به مطب زنگ بزنید.");
   return transaction(db, async (c) => {
     // The same request again, because the answer to the first was lost.
     const was = await one<{ own: string }>(c, "select own from clinic.gifts where state = 'asked' and buyer_mobile = $1 and buyer_name = $2 and for_name = $3 and toman = $4 and send_on = $5 and created_at > now() - interval '15 minutes'", [g.mobile, g.buyer, g.for_name, g.toman, g.send_on]);

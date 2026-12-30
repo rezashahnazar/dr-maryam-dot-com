@@ -3,9 +3,11 @@ import { BookingDialog } from "@/components/BookingDialog";
 import { Fast } from "@/components/Fast";
 import { Root } from "@/components/Root";
 import { rootViewport, siteMeta } from "@/lib/meta";
+import { siteParts } from "@/lib/community";
 import { currentPrices } from "@/lib/pricebook";
 import { bookingOpen } from "@/lib/site";
 import "./site.css";
+import "./together.css";
 
 export const metadata = siteMeta("fa");
 export const viewport = rootViewport;
@@ -17,7 +19,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <Root lang="fa">
       {children}
       <AskDialog lang="fa" prices={Boolean(await currentPrices())} />
-      <BookingDialog lang="fa" open={await bookingOpen()} />
+      <BookingDialog lang="fa" open={await bookingOpen()} pair={(await siteParts()).pair} />
       <Fast lang="fa" />
     </Root>
   );

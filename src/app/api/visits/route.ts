@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { at, isLang } from "@/content/lang";
+import { isOpen } from "@/lib/community";
 import { pool } from "@/lib/db";
 import { note } from "@/lib/note";
 import { allow, giveBack, visitorKey } from "@/lib/staff";
@@ -40,22 +41,24 @@ export async function POST(req: Request) {
     if (!(await allow(p, `book-ask:${key}`, 300, 60))) return reply(429, { why: "rate" });
     // The same press again, because the answer to the first was lost. Its time is no longer on offer, and is theirs.
     const before = await alreadyAsked(p, data);
-    if (before) return reply(201, { code: before.code, day: before.day, ...(before.clock ? { clock: before.clock } : {}) });
+    if (before) return reply(201, { code: before.code, day: before.day, ...(before.clock ? { clock: before.clock } : {}), ...(data.together && before.with ? { with: before.with } : {}) });
     const free = await offers(p);
     // Without scripts the times are not shown, so the day alone is enough and the office phones.
     if (isForm && !data.clock) for (const list of Object.values(free)) for (const o of list) o.times = null;
     const read = readRequest(data, new Date(), free);
     if (!read.ok) return reply(422, { why: read.why });
-    const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null, friend = /(?:^|;\s*)friend=([a-z0-9]{6})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+    const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null, sent = /(?:^|;\s*)friend=([a-z0-9]{6})(?:\.([01]))?(?:;|$)/.exec(req.headers.get("cookie") ?? ""), friend = sent?.[1] ?? null;
+    // They come with someone else, where that is open. The name is the one they want the other to read.
+    const together = data.together && (await isOpen(p, "pair")) ? { as: typeof data.as === "string" ? data.as.slice(0, 80) : "" } : null;
     if (!(await allow(p, saved, 40, 60))) return reply(429, { why: "rate" });
-    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend });
+    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend, friendOk: sent?.[2] ? sent[2] === "1" : null, together });
     if (!made.ok || made.repeat) await giveBack(p, saved);
     if (!made.ok) return reply(409, { why: made.why });
     // The visit is saved. Whatever fails after this must not tell them that it was not.
     if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id }).catch((e) => note("A wish to come sooner was not saved", e));
     if (!made.repeat) after(() => tellOffice(p, read.value.office, read.value.day, read.value.lang, made.id).then(() => deliver(p)).catch((e) => note("The office was not told", e)));
     // The visit itself is named only to whoever has just made it. Someone who repeats another person's request learns nothing.
-    return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}), ...(made.repeat || isForm ? {} : { visit: made.id }) });
+    return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}), ...(made.repeat || isForm ? {} : { visit: made.id }), ...(made.with ? { with: made.with } : {}) });
   } catch (e) {
     note("Booking failed", e);
     return reply(500, { why: "server" });

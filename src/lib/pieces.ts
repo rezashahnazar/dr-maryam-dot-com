@@ -60,8 +60,8 @@ export async function postPiece(db: Db, s: Staff, id: string, to: string) {
   await db.query("update clinic.pieces set posted = posted || jsonb_build_object($2::text, now()) where id = $1", [id, to]);
   await log(db, s.id, "piece.post", { detail: { slug: p.slug, to } });
 }
-export type Page = Pick<Saved, "title" | "body" | "treatment" | "updated_at"> & { slug: string; published_at: Date };
+export type Page = Pick<Saved, "id" | "title" | "body" | "treatment" | "updated_at"> & { slug: string; published_at: Date };
 /** What the site shows. Read once for each page built. */
-export const sitePieces = cache(async (): Promise<Page[]> => (hasDb() ? orElse("Could not read the articles", many<Page>(pool(), "select slug, title, body, treatment, published_at, updated_at from clinic.pieces where published_at is not null and slug is not null order by published_at desc limit 200"), []) : []));
+export const sitePieces = cache(async (): Promise<Page[]> => (hasDb() ? orElse("Could not read the articles", many<Page>(pool(), "select id, slug, title, body, treatment, published_at, updated_at from clinic.pieces where published_at is not null and slug is not null order by published_at desc limit 200"), []) : []));
 /** Headings and paragraphs. Nothing in it is ever read as HTML. */
 export const blocks = (body: string) => body.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => (x.startsWith("## ") ? { h: x.slice(3) } : { p: x }));

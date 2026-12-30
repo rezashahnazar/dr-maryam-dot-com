@@ -5,7 +5,8 @@ import type { OfficeId } from "@/content/practice";
 import { mayWorkAt } from "./access";
 import { addDays, today } from "./days";
 import { letters, tellCancelled } from "./mail";
-import { beside, bookingRules, isFree, offers } from "./schedule";
+import { beside } from "./beside";
+import { bookingRules, isFree, offers } from "./schedule";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { normalMobile, tidyName, type NewRequest } from "./input";
 import { openRecord } from "./patients";
@@ -93,7 +94,7 @@ export async function requestIn(c: Q, r: NewRequest, source: Source, now: Date, 
 export async function alreadyAsked(q: Q, data: Record<string, unknown>) {
   const text = (k: string) => (typeof data[k] === "string" ? (data[k] as string).slice(0, 200) : ""), mobile = normalMobile(text("mobile")), day = text("day");
   if (!mobile || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
-  return one<{ code: string; day: string; clock: string | null }>(q, "select code, day, clock from clinic.visits where mobile = $1 and name = $2 and office = $3 and day::text = $4 and source = 'web' and status in ('new', 'confirmed') and created_at > now() - interval '15 minutes'", [mobile, tidyName(text("name")), text("office"), day]);
+  return one<{ code: string; day: string; clock: string | null; with: string | null }>(q, "select code, day, clock, (select p.key from clinic.pairs p where p.first_visit = visits.id and p.state = 'open' and p.created_at > now() - interval '3 minutes' limit 1) as with from clinic.visits where mobile = $1 and name = $2 and office = $3 and day::text = $4 and source = 'web' and status in ('new', 'confirmed') and created_at > now() - interval '15 minutes'", [mobile, tidyName(text("name")), text("office"), day]);
 }
 
 export const visitOf = async (q: Q, s: Staff, id: string) =>

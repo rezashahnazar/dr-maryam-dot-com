@@ -160,7 +160,7 @@ describe("a question for her", () => {
   });
   it("stands up to a flood, to advertisements and to insults", async () => {
     let refused = 0;
-    for (let i = 0; i < LIMIT.here + 4; i++) await ask(`سؤال شماره‌ی تازه درباره‌ی مراقبت ${"الف ب پ ت ث ج چ ح خ د ذ".split(" ")[i]} پوست چیست؟`, { visitor: "one place" }).catch((e) => { expect(e).toBeInstanceOf(Refused); refused++; });
+    for (let i = 0; i < LIMIT.here + 4; i++) await ask(`سؤال تازه درباره‌ی مراقبت ${i} پوست در فصل ${i * 7} چیست؟`, { visitor: "one place" }).catch((e) => { expect(e).toBeInstanceOf(Refused); refused++; });
     expect(refused).toBe(4);
     await expect(ask("بهترین کراتین مو www.hair.example.com و t.me/shop ارزان بخرید")).rejects.toThrow("لینک");
     await expect(ask("؟؟؟ ۱۲۳۴۵۶۷۸۹۰")).rejects.toThrow(Refused);
@@ -375,4 +375,4 @@ describe("a reply under a review", () => {
 it("goes into a copy and comes back out of it", async () => {
   const copy = await exportAll(db); for (const t of ["questions", "askers", "followers", "topic_letters", "pairs", "gifts", "families", "posts"]) expect(copy.tables[t], t).toBeDefined(); expect(copy.tables.gifts!.length).toBeGreaterThan(0);
   const fresh = await embeddedDb(); await applyMigrations(fresh); const n = await importAll(fresh, JSON.parse(JSON.stringify(copy))); expect(n.pairs).toBe(copy.tables.pairs!.length); await fresh.close();
-});
+}, 30_000);

@@ -16,6 +16,7 @@ import { words } from "@/content/words";
 import { pairNote, sitePairs } from "@/lib/gallery";
 import { homeTitle, pageMeta } from "@/lib/meta";
 import { currentPrices } from "@/lib/pricebook";
+import { askPage } from "@/lib/questions";
 import { dateIn } from "@/lib/prices";
 import { publicFacts, visitFee } from "@/lib/facts";
 import { hoursText } from "@/lib/schedule";
@@ -121,6 +122,8 @@ export async function Home({ lang }: { lang: Lang }) {
                 <p>{x.a}</p>
               </details>
             ))}
+            {/* She writes in Persian, so only the Persian side leads there. */}
+            {fa && (await askPage()).open && <p className="note ask-her">سؤال دیگری دارید؟ <a href="/ask">از خود دکتر بپرسید</a></p>}
           </div>
         </section>
       </main>

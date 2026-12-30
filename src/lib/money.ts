@@ -271,6 +271,8 @@ export async function voidLine(db: Db, s: Staff, table: "charges" | "payments" |
       // A gift card is sold as one thing: its bill and its payment are crossed out together, and only while nobody has used it.
       if (row.note?.startsWith("card:")) {
         if (!(await one(c, "update clinic.cards set state = 'ended', ended_at = now(), updated_at = now() where id = $1 and state = 'active' returning 1", [row.note.slice(5)]))) throw new Refused("این کارت هدیه استفاده شده است و فروشش خط نمی‌خورد.");
+        // A gift that was to arrive on another day no longer does.
+        await c.query("select clinic.settle('gift:' || id, null, 'stopped') from clinic.gifts where card_id = $1", [row.note.slice(5)]);
         await c.query("update clinic.charges set void_at = now(), void_by = $5, void_why = $6 where id = (select id from clinic.charges where patient_id = $1 and day = $2 and toman = $3 and label = $4 and void_at is null order by at desc limit 1)", [row.patient_id, row.day, row.toman, GIFT, s.id, why.trim()]);
       }
       await tell(c, { kind: "void", about: id, office: row.office as OfficeId, toman: row.toman, day: row.day, link: `/clinic/patients/${row.patient_id}`, staff: s.id, detail: { why: why.trim().slice(0, 120) } });

@@ -27,26 +27,19 @@ import { worry, worryText } from "./second";
 import { orElse } from "./soon";
 import { allow, giveBack, log, type Staff } from "./staff";
 import { alarmIn, alarmText, flat } from "./warning";
+import { closeness, firstWords } from "./alike";
+
+export { closeness, firstWords };
 
 /* asking */
-/** From one place in an hour, and from everywhere in a day. More than that is not people with questions. */
-export const LIMIT = { here: 6, day: 150 };
+/** From one place in an hour, and from everywhere in a day. A whole neighbourhood can share one address on a phone line, so the first is not tight; more than the second is not people with questions. */
+export const LIMIT = { here: 20, day: 150 };
 /** An address stands beside someone's own words only where health records may be kept. Elsewhere the question goes without one. */
 export const takesEmail = () => clinicalOn() && (mailOn() || demo());
 export type Like = { title: string; line: string; href: string };
 export type Took = { kind: "warning"; text: string } | { kind: "like"; like: Like } | { kind: "saved"; mail: boolean };
 export const warnIn = (raw: string) => { const a = alarmIn(raw); return a ? alarmText(a) : null; };
 
-const EMPTY = new Set("از به با در که را رو و یا تا بر برای این ان است هست می شود کنم کند ایا چرا چطور چه چقدر چند من ما شما ام ای یک هم اگر پس بعد قبل خوب خیلی دکتر سلام ممنون لطفا سوال هستم دارم دارد باید میشه کنید کرد شد های ها ی".split(" "));
-const stem = (w: string) => w.replace(/(?:هایم|هایش|هایی|های|هام|هاش|ها|مان|تان|شان|ترین|تر|ام|ات|اش|ی|م|ش|ه)$/u, (m) => (w.length - m.length >= 3 ? "" : m));
-const keys = (t: string) => new Set(flat(t).replace(/(?<=^| )ن?می (?=\p{L})/gu, "").split(" ").filter((w) => w.length > 1 && !EMPTY.has(w)).map(stem));
-/** How much two questions share, from 0 to 1. Two that name different treatments are never the same. */
-export function closeness(a: string, b: string): number {
-  const x = keys(a), y = keys(b), ta = treatmentsIn(flat(a)), tb = treatmentsIn(flat(b));
-  if (!x.size || !y.size || (ta.length && tb.length && !ta.some((t) => tb.includes(t)))) return 0;
-  const both = [...x].filter((w) => y.has(w)).length;
-  return (2 * both) / (x.size + y.size);
-}
 const LIKE = 0.5, SAME = 0.72;
 /** An answer that is already on the site and may be what they came for. */
 export async function answeredLike(text: string): Promise<Like | null> {
@@ -61,7 +54,6 @@ export async function answeredLike(text: string): Promise<Like | null> {
   }
   return best && { title: best.title, line: firstWords(best.answer), href: `/ask/${best.slug}` };
 }
-export const firstWords = (t: string, room = 150) => { const s = t.replace(/\s+/g, " ").trim(); return s.length <= room ? s : `${s.slice(0, s.lastIndexOf(" ", room)).replace(/[،؛:.]$/, "")}…`; };
 
 const mayLeave = (raw: string) => { if (!raw.trim()) return null; const e = readEmail(raw); if (!e) throw new Refused("نشانی ایمیل درست نیست."); return e; };
 /** `visitor` is the mark of the place it came from. `sure`: they saw the answer that was offered, and ask all the same. */
