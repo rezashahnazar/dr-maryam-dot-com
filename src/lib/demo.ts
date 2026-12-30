@@ -12,6 +12,7 @@ import { addDays, today, weekdayOf } from "./days";
 import { many, one, type Db } from "./db";
 import { embeddedDb } from "./embedded";
 import { personText } from "./guide";
+import { demoNotices } from "./demo-notices";
 import { applyMigrations } from "./migrate";
 import { addPhoto } from "./photos";
 import { REEL_SAID } from "./samples";
@@ -214,6 +215,9 @@ export async function demoDb(): Promise<Db> {
     const input = { batch_id: shelf.id, kind: "count", quantity: shelf.left - 1, note: "شمارش آخر هفته" };
     await q("insert into clinic.agent_asks (agent_id, staff_id, tool, input, lines, at) values ($1, $2, 'adjust_stock', $3, $4, now() - interval '25 minutes')", [agent.id, doctor.id, JSON.stringify(input), JSON.stringify(await count.say!({ db, s: doctor }, input as never))]);
   }
+  // What everyone was told, and what became of it
+  await q("delete from clinic.notices");
+  await demoNotices(db, { doctor: doctor.id, karaj: assistant.id, tehran: tehran.id, admin: demoStaff.admin.id, patients: people.map((_, n) => id(3, n)) });
   (globalThis as unknown as { clinicReady?: boolean }).clinicReady = true;
   return db;
 }

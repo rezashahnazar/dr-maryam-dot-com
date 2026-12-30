@@ -1,4 +1,5 @@
 /* Keeps one page, the offline one, with its scripts, styles and fonts. Pages with patients in them are never kept. */
+importScripts("/bell.js");
 const NAME = "clinic-offline-2", PAGE = "/clinic/offline";
 
 async function keep() {

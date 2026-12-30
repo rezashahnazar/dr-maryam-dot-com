@@ -21,7 +21,7 @@ export const visitFor = (q: Q, id: string) => one<V>(q, "select v.id, v.office, 
 
 const place = (l: Lang, office: OfficeId, unit?: string) => { const o = officeIn(l, office, unit); return l === "fa" ? `${o.label}: ${o.address}\nنقشه: ${o.map}\nتلفن: ${o.phone}` : `${o.label}: ${o.address}\nMap: ${o.map}\nPhone: ${o.phone}`; };
 export const slot = (l: Lang, v: { day: string; clock: string | null }) => `${dayIn.long(l, v.day)}${v.clock ? (l === "fa" ? `، ساعت ${faDigits(v.clock)}` : `, ${v.clock}`) : ""}`;
-const about = (id: string) => `visit:${id}`;
+const about = (id: string) => `visit:${id}` as const;
 /** Until the visit begins; after that nobody needs to hear of it. */
 const start = (v: { day: string; clock: string | null }) => moment(v.day, v.clock ?? "23:59");
 
@@ -51,7 +51,7 @@ export async function letters(q: Q, id: string, now = new Date(), byThemselves =
 export async function soonerLetter(q: Q, to: { email: string | null; name: string; lang: Lang | null; /** They already have a later visit. */ has: boolean; patient?: string | null; visit?: string | null }, f: { office: OfficeId; day: string; clock: string }, path: string) {
   const l = to.lang ?? "fa", time = /time=([0-9a-f-]{36})/.exec(path)?.[1];
   const r = await notify(q, "visit.sooner", {
-    to: { patient: to.patient, visit: to.visit, email: to.email, name: to.name, lang: l }, about: time && `freed:${time}`, key: path, href: at(l, path), until: moment(f.day, f.clock),
+    to: { patient: to.patient, visit: to.visit, email: to.email, name: to.name, lang: l }, about: time ? `freed:${time}` : undefined, key: path, href: at(l, path), until: moment(f.day, f.clock),
     facts: { office: officeIn(l, f.office).label, when: slot(l, f), day: dayIn.long(l, f.day), link: `${ORIGIN}${at(l, path)}`, note: to.has ? (l === "fa" ? "تا آن را نگیرید، نوبت قبلی شما سر جایش هست." : "Until you take it, your present visit stays as it is.") : "" },
   });
   return r.went > 0;
@@ -76,7 +76,7 @@ export const tellCancelled = (q: Q, office: OfficeId, day: string, clock: string
 export const tellTaken = (q: Q, office: OfficeId, day: string, clock: string, visit: string) =>
   notify(q, "visit.took", { office, about: `left:${visit}`, key: `${visit} ${day} ${clock}`, href: `/clinic/calendar?day=${day}`, facts: { when: hour(day, clock), office: offices[office].name } });
 /** `from` says which message or report it is, so that it can be opened, and so that nobody is called for one already seen. */
-export const tellDoctor = (q: Q, from?: { about: string; office?: OfficeId | null; href?: string }) => notify(q, "warning", { about: from?.about, office: from?.office ?? null, ...(from?.href && { href: from.href }) });
+export const tellDoctor = (q: Q, from?: { about: `${string}:${string}`; office?: OfficeId | null; href?: string }) => notify(q, "warning", { about: from?.about, office: from?.office ?? null, ...(from?.href && { href: from.href }) });
 /** A note from the doctor for whoever looks after the system. It is about a text on the site or in the app, never about a patient. */
 export const tellAdmins = (q: Q, subject: string, body: string) => notify(q, "doctor.note", { key: sha(`${today()} ${subject} ${body}`).slice(0, 24), words: { title: subject, letter: { subject, body } } });
 
@@ -106,3 +106,13 @@ export async function tellMessage(q: Q, id: string, by?: string) {
 export const tellQuestion = (q: Q, checkin: string, office: OfficeId, patient: string) => notify(q, "page.question", { office, about: `checkin:${checkin}`, href: `/clinic/patients/${patient}` });
 export const tellPlan = (q: Q, plan: string, patient: string) => notify(q, "plan.ready", { to: { patient }, about: `plan:${plan}`, href: "/me#plan", facts: { link: `${ORIGIN}/me#plan` } });
 export const tellAnswer = (q: Q, checkin: string, patient: string) => notify(q, "page.answered", { to: { patient }, about: `answer:${checkin}`, href: "/me#told", facts: { link: `${ORIGIN}/me#told` } });
+
+/** Rows that came from the other copy tell whoever works at this one, in one burst after hours apart. What is answered or long gone rings nobody. */
+export async function tellArrived(q: Q, came: readonly { t: string; k: string }[]) {
+  const ids = (t: string) => came.filter((r) => r.t === t && isId(r.k)).map((r) => r.k), young = "> now() - interval '3 days'";
+  if (ids("visits").length) for (const v of await many<{ id: string; office: OfficeId; day: string; lang: Lang }>(q, `select id, office, day, lang from clinic.visits where id = any($1) and status = 'new' and day >= $2 and created_at ${young} order by created_at limit 40`, [ids("visits"), today()])) await tellOffice(q, v.office, v.day, v.lang, v.id);
+  if (ids("messages").length) for (const m of await many<{ id: string }>(q, `select id from clinic.messages where id = any($1) and status = 'open' and created_at ${young} order by created_at limit 40`, [ids("messages")])) await tellMessage(q, m.id);
+  if (ids("checkins").length) for (const k of await many<{ id: string; patient_id: string; office: OfficeId; feeling: string }>(q, `select k.id, k.patient_id, k.feeling, p.office from clinic.checkins k join clinic.patients p on p.id = k.patient_id where k.id = any($1) and k.seen_at is null and k.feeling <> 'fine' and k.at ${young} order by k.at limit 40`, [ids("checkins")])) {
+    if (k.feeling === "warning") await tellDoctor(q, { about: `checkin:${k.id}`, office: k.office, href: `/clinic/patients/${k.patient_id}` }); else await tellQuestion(q, k.id, k.office, k.patient_id);
+  }
+}

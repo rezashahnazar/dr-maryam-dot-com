@@ -10,7 +10,7 @@ import { many, one, type Db, type Q } from "./db";
 import { faDigits } from "./days";
 import { askGuide, guideOn, roomToday } from "./guide";
 import { mailOn, tellDoctor, tellMessage } from "./mail";
-import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, type Hook } from "./mailbox";
+import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, widenMailbox, type Hook } from "./mailbox";
 import { clinicalOn, demo } from "./mode";
 import { deliver, mailEvent } from "./notify";
 import { ORIGIN } from "./origin";
@@ -213,6 +213,9 @@ export async function fromResend(db: Db, e: { type?: string; data?: { email_id?:
 /** Once a day, letters that Resend could not hand over are looked for. */
 export async function sweepLetters(db: Db) {
   if (!connected("email")) return;
+  // Asked again here, so a mailbox that was connected long ago learns it too, and a day without an answer changes nothing.
+  const had = await mailHook(db), wide = had && (await widenMailbox(had));
+  if (wide) await db.query("update clinic.settings set value = $1, at = now() where key = 'hook.email' and value->>'id' = $2", [JSON.stringify(wide), wide.id]);
   try { for (const l of (await recentLetters()).reverse()) await takeLetter(db, l.id); } catch (e) { console.error("The mailbox was not read", (e as Error).message); }
 }
 

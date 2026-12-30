@@ -31,7 +31,7 @@ type To = { patient?: string | null; visit?: string | null; /** Where the record
 type Words = { title?: string; line?: string; letter?: Letter };
 type Common = {
   /** What it is about, such as `visit:<id>`. When that matter ends the notice goes. */
-  about?: string;
+  about?: `${string}:${string}`;
   /** Tells one thing from the next where `about` is not enough. The same key is told once. */
   key?: string;
   at?: Date; until?: Date | null;
@@ -158,6 +158,7 @@ async function tell(q: Q, id: EventId, x: Loose, now: Date): Promise<Told> {
   if (e.to === "patient" ? !x.to : e.to === "one" ? !isId(x.staff) : false) throw new TypeError(`${id}: nobody named`);
   if (Boolean(e.given) !== Boolean(x.words)) throw new TypeError(e.given ? `${id}: words are missing` : `${id}: its words are in the catalogue`);
   const base = wordsOf(id, x.to?.lang ?? "fa"), missing = e.given ? [] : [...new Set(asksFor([base.title, base.line, base.letter?.subject, base.letter?.body].join(" ")))].filter((t) => !LOOSE.includes(t as Token) && x.facts?.[t as Token] === undefined);
+  if (x.about && !/^[a-z]{2,12}:[\w:-]{1,80}$/.test(x.about)) throw new TypeError(`${id}: about is not like "visit:<id>"`);
   if (missing.length) throw new TypeError(`${id}: not told ${missing.join(", ")}`);
   if (x.href && !/^\/(?![/\\])/.test(x.href)) throw new TypeError(`${id}: a link leads out`);
 
@@ -223,7 +224,7 @@ const SILENT = "interval '3 hours'";
 export async function deliver(db: Db, now = new Date()): Promise<{ sent: number; failed: number }> {
   await tidy(db, now);
   const out = await flush(db, now), ways = [...media.values()].filter((m) => m.send);
-  const failed: string[] = [];
+  let lost = 0;
   for (let round = 0; round < 40; round++) {
     // A row is claimed first and called afterwards, so nobody holds the database while a slow service thinks. One that was
     // claimed by a process that died is free again after two minutes.
@@ -254,7 +255,9 @@ export async function deliver(db: Db, now = new Date()): Promise<{ sent: number;
         if (got.state === "sent") { out.sent++; await end("sent", null, got); continue; }
         const next = got.state === "again" ? new Date(now.getTime() + nextTry(s.tries, got.wait)) : null;
         if (next && s.tries < GIVE_UP && (!s.until || next < s.until)) { await end("waiting", "again", { at: next }); continue; }
-        out.failed++; failed.push(s.id);
+        out.failed++;
+        // A phone that is gone was not a failure of anything, and news that was missed is no loss.
+        if (e.kind !== "news" && got.why !== "gone" && got.why !== "no-device") lost++;
         await end("failed", got.why);
       } catch (err) {
         console.error("A notice was not handed over", s.medium, err instanceof Error ? err.message.slice(0, 120) : "");
@@ -263,8 +266,12 @@ export async function deliver(db: Db, now = new Date()): Promise<{ sent: number;
     } }));
   }
   await fallBack(db, now);
+  // A letter that was refused goes again by itself. Only the last refusal is told.
+  if (lost || (out.failed && (await one(db, "select 1 from clinic.outbox where status = 'failed' and handed_at > now() - interval '5 minutes' limit 1")))) await tellLost(db, now);
   return out;
 }
+/** Whoever looks after the system hears that something did not arrive: inside the app only, once a day, and never about this very notice. */
+const tellLost = (q: Q, now = new Date()) => notify(q, "notices.failed", { key: today(now) }, now);
 /** Where the first medium could not reach someone, or nothing was heard of it for hours, the next one goes. */
 async function fallBack(db: Db, now: Date) {
   const rows = await many<{ id: string }>(db, `select distinct on (h.notice_id) h.id from clinic.notice_sends h join clinic.notices n on n.id = h.notice_id where h.state = 'held' and n.settled_at is null and n.seen_at is null and n.opened_at is null and (n.until is null or n.until > $1)
@@ -310,7 +317,10 @@ export async function receipt(q: Q, id: string, did: "shown" | "opened"): Promis
 type MailEvent = { type?: string; data?: { email_id?: string; bounce?: { type?: string } } };
 /** What the mail service says about a letter of ours. */
 export async function mailEvent(q: Q, e: MailEvent) {
-  const l = e.data?.email_id ? await one<{ id: string; email: string }>(q, "select id, email from clinic.outbox where provider_id = $1", [e.data.email_id]) : undefined;
+  const id = e.data?.email_id, find = () => one<{ id: string; email: string }>(q, "select id, email from clinic.outbox where provider_id = $1", [id]);
+  let l = id ? await find() : undefined;
+  // The news can be faster than our own note of the letter's number. While one is being handed over, it is looked for once more.
+  if (id && !l && (await one(q, "select 1 from clinic.outbox where (status = 'waiting' and send_at < now() + interval '29 days') or handed_at > now() - interval '1 minute' limit 1"))) { await new Promise((ok) => setTimeout(ok, 1_500)); l = await find(); }
   if (!l) return;
   if (e.type === "email.sent") await mark(q, l.id, "sent");
   else if (e.type === "email.delivered") await mark(q, l.id, "reached");
@@ -318,7 +328,8 @@ export async function mailEvent(q: Q, e: MailEvent) {
   else if (e.type === "email.bounced" || e.type === "email.suppressed" || e.type === "email.failed" || e.type === "email.complained") {
     // A full mailbox is not a wrong address.
     const why: Why = e.type === "email.complained" ? "spam" : e.type === "email.failed" || (e.data?.bounce?.type ?? "").toLowerCase() === "transient" ? "refused" : "bounced";
-    await q.query("update clinic.notice_sends set state = 'failed', why = $2, at = now() where id = $1 and (state <> 'opened') and why is distinct from $2", [l.id, why]);
+    const lost = await one(q, "update clinic.notice_sends set state = 'failed', why = $2, at = now() where id = $1 and (state <> 'opened') and why is distinct from $2 returning 1", [l.id, why]);
+    if (lost && why !== "spam") await tellLost(q);
     // Someone who calls it spam has said no to news as clearly as one can.
     if (why === "spam") await q.query("update clinic.patients set news = false, news_at = now(), updated_at = now() where email = $1 and news", [l.email]);
   }

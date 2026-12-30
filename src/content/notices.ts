@@ -13,7 +13,7 @@ export type Kind = "now" | "know" | "care" | "news";
 export const kinds: Record<Kind, string> = { now: "همین حالا کاری لازم دارد", know: "خوب است بدانید", care: "مراقبت بعد از ویزیت", news: "خبر و پیشنهاد" };
 /** `one` is a person named by whoever tells it. */
 export type Audience = "patient" | "office" | "doctor" | "admin" | "one";
-export const audiences: Record<Audience, string> = { patient: "بیمار", office: "دستیارهای همان مطب", doctor: "پزشک", admin: "مدیر سیستم", one: "همان همکار" };
+export const audiences: Record<Audience, string> = { patient: "بیمار", office: "دستیارهای همان مطب", doctor: "پزشک", admin: "مدیر سیستم", one: "خود هر نفر" };
 export type MediumId = "app" | "push" | "email" | (string & {});
 /** Parts of a sentence that are filled in, under the name each language gives them. Someone who edits the words keeps them. */
 export const tokens = {

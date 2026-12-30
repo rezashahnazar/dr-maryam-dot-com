@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { doctorOnly, mayWorkAt } from "./access";
 import { isId, many, one, transaction, type Client, type Db, type Q } from "./db";
-import { letters } from "./mail";
+import { letters, tellArrived } from "./mail";
 import { clinicalOn } from "./mode";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
@@ -111,7 +111,7 @@ const rank: Record<string, number> = { done: 4, arrived: 3, confirmed: 2, new: 1
 
 /** Puts another copy's rows in place. Rows that point to something not here yet are named, and come again next time. */
 export async function apply(db: Db, rows: readonly Row[], side: Side): Promise<Applied> {
-  const out: Applied = { done: 0, later: [], touched: [], conflicts: 0, visits: [] }, touched = new Set<string>();
+  const out: Applied = { done: 0, later: [], touched: [], conflicts: 0, visits: [] }, touched = new Set<string>(), came: { t: string; k: string }[] = [];
   await transaction(db, async (c) => {
     await c.query("select set_config('clinic.sync', 'on', true), set_config('clinic.sync_from', $1, true)", [side.from]);
     const order = [...rows].sort((a, b) => synced.findIndex((t) => t.name === a.t) - synced.findIndex((t) => t.name === b.t));
@@ -147,11 +147,13 @@ export async function apply(db: Db, rows: readonly Row[], side: Side): Promise<A
       }
       out.done++;
       touched.add(t.name);
+      if (!here || (t.name === "messages" && here.r.need !== row.r.need)) came.push(row);
       if (t.name === "visits" && (!here || ["status", "day", "clock", "email"].some((k) => here.r[k] !== row.r[k]))) out.visits.push(row.k);
     }
     await c.query("select set_config('clinic.sync', '', true), set_config('clinic.sync_from', '', true), set_config('clinic.sync_at', '', true)");
     // A visit confirmed in the office reaches the patient's email from here.
     for (const v of out.visits) await letters(c, v);
+    await tellArrived(c, came);
   });
   out.touched = [...touched];
   return out;

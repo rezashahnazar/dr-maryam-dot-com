@@ -14,6 +14,7 @@ import { inviteLetter } from "@/lib/letters";
 import { sendNow } from "@/lib/mail";
 import { ORIGIN } from "@/lib/origin";
 import type { State } from "./actions";
+import { quietHere } from "@/app/quiet";
 import { deviceToken, endSession, endStep, holder, homeFrom, open, setDevice, setStep, stepHere, token } from "./session";
 
 /* Everything that happens before someone is inside. */
@@ -50,6 +51,7 @@ export async function login(_: State, f: FormData): Promise<State> {
 export async function logout() {
   const t = await token();
   if (t && !demo()) await signOut(pool(), t);
+  await quietHere("staff");
   await endSession();
   redirect(demo() ? "/clinic" : "/clinic/login");
 }

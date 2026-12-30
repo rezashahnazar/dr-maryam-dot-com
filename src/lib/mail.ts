@@ -20,7 +20,7 @@ const API = process.env.RESEND_URL || "https://api.resend.com";
 export const moment = (day: string, clock: string) => new Date(`${day}T${clock}:00+03:30`);
 
 /* What each journey says is in tells.ts, and goes out through notify.ts. This file is the medium. */
-export { digest, followupLetter, letters, reviewLetter, slot, soonerLetter, tellAdmins, tellAnswer, tellCancelled, tellDoctor, tellMessage, tellOffice, tellPlan, tellQuestion, tellTaken } from "./tells";
+export { digest, followupLetter, letters, reviewLetter, slot, soonerLetter, tellAdmins, tellAnswer, tellArrived, tellCancelled, tellDoctor, tellMessage, tellOffice, tellPlan, tellQuestion, tellTaken } from "./tells";
 
 /* to the people who work here: no names, only that there is something to look at */
 /** Everyone who is told about an office, or about warnings, each at their own proved address. */
