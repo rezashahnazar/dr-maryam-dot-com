@@ -11,7 +11,7 @@ import { cardNumber } from "@/lib/cardno";
 import { cardUrl, clubRules, memberOf } from "@/lib/club";
 import { courseOf } from "@/lib/course";
 import { dayDate, daysBetween, faDigits, longDay, near, shortDay, today } from "@/lib/days";
-import { pool } from "@/lib/db";
+import { one, pool } from "@/lib/db";
 import { stageOf } from "@/lib/guide";
 import { comingOf, receiptsOf, type Mine } from "@/lib/me";
 import { clinicalOn, demo } from "@/lib/mode";
@@ -27,6 +27,10 @@ import { eraseMine, giftMine, goOut, joinMine, saveMine } from "./actions";
 import { Born } from "./enter";
 import { Course } from "./course";
 import { AskMine, Book, Phones, Share, Turn } from "./ui";
+import { ChoiceList } from "@/app/n/choices";
+import { Ring } from "@/components/Ring";
+import { choicesBy, toldPatient } from "@/lib/notice-room";
+import { MineBell } from "./told";
 
 const money = (n: number) => n.toLocaleString("fa-IR");
 export const Frame = ({ children, side }: { children: React.ReactNode; side?: React.ReactNode }) => <main className="me-page"><header className="me-top"><a href="/" aria-label="سایت مطب"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={199} height={40} /></a>{side}</header>{children}</main>;
@@ -37,13 +41,14 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
   const db = pool(), full = m.scope === "full", health = full && clinicalOn();
   const [rules, club, open, stage] = await Promise.all([clubRules(db), memberOf(db, m.id), bookingOpen(), stageOf(db)]);
   const [next, due, plan, all, ask, paid] = await Promise.all([full ? comingOf(db, m.id) : [], health ? returnsOf(db, m.id) : [], health ? planOf(db, m.id) : undefined, health ? treatmentsOf(db, m.id) : [], health && wantsIntake(db, m.id), full ? receiptsOf(db, m.id) : []]);
+  const told = await toldPatient(db, m), choices = full ? await choicesBy(db, (await one<{ news_key: string }>(db, "select news_key from clinic.patients where id = $1", [m.id]))!.news_key) : null, who = { as: "me", token } as const;
   const slips = full && !token ? (await receiptsFor(db, m.id, officeIds, 12)).filter((r) => !r.void) : [];
   const done = all.filter((t) => !t.void_at), first = next[0], back1 = due.find((r) => !r.booked && r.kind !== "call"), times = open && !(first && next.length > 2) ? await offers(db) : null;
   const fresh = done.filter((t) => daysBetween(t.day, today()) <= 14), kinds = [...new Set(fresh.map((t) => careFor(t.item)).filter((x) => x !== null))], card = club?.cards[0];
   const hidden = <input type="hidden" name="token" value={token ?? ""} />, phones = officeIds.map((o) => ({ name: offices[o].name, tel: offices[o].tel, phone: offices[o].phone }));
   const level = club?.level, step = level?.next ? Math.min(1, (club!.visits - level.visits) / (level.next.visits - level.visits)) : 1;
   return (
-    <Frame side={!token && <form action={goOut}><button className="text" type="submit">خروج</button></form>}>
+    <Frame side={<div className="side"><MineBell first={told} token={token} demo={demo()} />{!token && <form action={goOut}><button className="text" type="submit">خروج</button></form>}</div>}>
       <h1>{m.name}</h1>
       <div className="me-grid">
         <div>
@@ -54,6 +59,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
                 <p className="big">{longDay(first.day)}{first.clock && <>، <bdi dir="ltr">{faDigits(first.clock)}</bdi></>}</p>
                 <p className="soft">مطب {offices[first.office].name}، {near(first.day)}</p>
                 <div className="acts"><a className="btn" href={offices[first.office].map} target="_blank" rel="noopener">مسیریابی</a><a className="btn ghost" href={`/visit/${first.id}`}>تغییر یا لغو</a></div>
+                {full && <Ring who={who} at={first.status === "new" ? "booked" : "visit"} />}
               </>
             ) : (
               <>
@@ -117,9 +123,10 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
             {paid.length > 0 && <details><summary><Row name="پرداخت‌ها" /></summary><dl>{paid.map((r) => <Line key={`${r.day}${r.office}`} name={dayDate(r.day)} value={<>{money(r.paid)}{r.credit > 0 && <small>{money(r.credit)} با اعتبار</small>}{r.billed > r.paid + r.credit && <small className="owes">{money(r.billed - r.paid - r.credit)} مانده</small>}</>} />)}</dl>{slips.length > 0 && <ul className="slips">{slips.map((r) => <li key={r.id}><a href={`/me/receipt/${r.id}`} target="_blank" rel="noopener">رسید {r.no}</a><a href={`/me/receipt/${r.id}?names=1`} target="_blank" rel="noopener">با نام خدمات</a></li>)}</ul>}</details>}
             {club && <details><summary><Row name="دعوت دوستان" /></summary><div className="stack"><p className="soft">{rules.friend.giver ? `اولین ویزیت هر دوست، ${money(rules.friend.giver)} تومان اعتبار برای شما.` : "با این لینک، مطب می‌داند چه کسی معرف بوده است."}</p><Share url={`${ORIGIN}/f/${club.invite}`} words="مطب دکتر مریم حاجی‌بابایی" /></div></details>}
             {club && <details><summary><Row name="کارت هدیه دارم" /></summary><Act action={giftMine} className="set">{hidden}<input name="card" required inputMode="numeric" dir="ltr" placeholder="شماره‌ی کارت" aria-label="شماره‌ی کارت هدیه" autoComplete="off" /><button className="btn" type="submit">اضافه شود</button></Act></details>}
+            {choices && <details id="told-what"><summary><Row name="چه خبرهایی برایم بیاید" /></summary><div className="stack"><ChoiceList c={{ key: choices.key, on: choices.on, record: true, devices: choices.devices, lang: "fa" }} /><Ring who={who} at="mine" always /></div></details>}
             {full && (
               <details><summary><Row name="اطلاعات من" /></summary><div className="stack">
-                <Act action={saveMine} className="stack" stay>{hidden}{club && <Born value={club.born} />}<label className="check"><input type="checkbox" name="news" value="1" defaultChecked={m.news} /><span>خبر و پیشنهاد برایم بفرستید</span></label><button className="btn ghost" type="submit">ذخیره</button></Act>
+                <Act action={saveMine} className="stack" stay>{hidden}{club && <Born value={club.born} />}<input type="hidden" name="news" value={m.news ? "1" : ""} />{club && <button className="btn ghost" type="submit">ذخیره</button>}</Act>
                 <form method="post" action="/me/file">{hidden}<button className="btn ghost wide" type="submit">گرفتن همه‌ی اطلاعات من</button></form>
                 <Sheet label="درخواست حذف اطلاعات" title="حذف اطلاعات" className="text"><p>مطب با شما تماس می‌گیرد. طبق قانون، پرونده‌ی پزشکی باید تا مدتی نگه داشته شود. بقیه حذف می‌شود.</p><Act action={eraseMine}>{hidden}<button className="btn wide" type="submit">درخواست حذف</button></Act></Sheet>
               </div></details>

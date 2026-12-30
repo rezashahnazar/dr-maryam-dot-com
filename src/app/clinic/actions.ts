@@ -31,7 +31,11 @@ import { saveReviews } from "@/lib/reviews";
 import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
-import { alertsTo, flush, flushAll, mailOn, sendNow } from "@/lib/mail";
+import { mailOn, sendNow } from "@/lib/mail";
+import { deliver, deliverAll, notify, whyText } from "@/lib/notify";
+import { mediumName } from "@/lib/media";
+import { answerPage, myChoices, saveLimits, saveMedia, saveMine, saveWords, sendAgain, testMine } from "@/lib/notice-room";
+import { dropDevice } from "@/lib/push";
 import { withdraw } from "@/lib/gallery";
 import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
@@ -75,7 +79,7 @@ function act(work: (s: Staff, f: FormData) => Promise<State>) {
       const out = await once(pool(), s.id, f.get("once"), () => work(s, f));
       revalidatePath("/clinic", "layout");
       // Letters this change made go out after the answer, so nobody waits for them.
-      if (mailOn()) after(() => flushAll(pool()).catch((e) => note("Letters stayed behind", e)));
+      after(() => deliverAll(pool()).catch((e) => note("Letters stayed behind", e)));
       return out;
     } catch (e) {
       if (e instanceof Refused) return { error: e.message, n: ++turn };
@@ -363,11 +367,11 @@ export const alertsSave = act(async (s, f) => {
   const next = Object.fromEntries(f.getAll("person").filter((x): x is string => typeof x === "string").map((id) => [id, f.getAll(`to.${id}`).filter((x): x is string => typeof x === "string")]));
   await setAlerts(pool(), s, next);
   if (text(f, "test") && mailOn()) {
-    const to = new Set((await Promise.all((["doctor", ...officeIds] as const).map((k) => alertsTo(pool(), k)))).flat());
-    if (!to.size) throw new Refused("ذخیره شد، ولی کسی انتخاب نشده که ایمیل آزمایشی بگیرد.");
-    for (const t of to) await pool().query("insert into clinic.outbox (kind, email, subject, body) values ('office', $1, 'ایمیل آزمایشی برنامه‌ی مطب', 'اگر این را می‌خوانید، خبرهای مطب به این نشانی می‌رسد.')", [t]);
-    const r = await flush(pool());
-    if (r.failed) throw new Refused("ذخیره شد، ولی ایمیل آزمایشی فرستاده نشد. دلیلش پایین همین صفحه هست.");
+    const to = Object.entries(next).filter(([, k]) => k.length).map(([id]) => id);
+    let went = 0;
+    for (const id of to) went += (await notify(pool(), "test", { staff: id, only: ["email"] })).went;
+    if (!went) throw new Refused("ذخیره شد، ولی کسی انتخاب نشده که ایمیل آزمایشی بگیرد.");
+    if ((await deliver(pool())).failed) throw new Refused("ذخیره شد، ولی ایمیل آزمایشی فرستاده نشد. دلیلش پایین همین صفحه هست.");
     return said("ذخیره شد و ایمیل آزمایشی فرستاده شد.");
   }
   return said("ذخیره شد.");
@@ -490,6 +494,33 @@ export const factsSave = act(async (s, f) => {
   return said("ذخیره شد و در سایت آمد.", { go: next ? `/clinic/start?q=${next.id}` : "/clinic/start?done=begin" });
 });
 export const noteHandled = act(async (s, f) => (await handled(pool(), s, text(f, "topic")), said("ثبت شد. پزشک دوباره آن را می‌بیند.")));
+
+/* what people are told: one's own choices, how the practice wants it, and an answer to a question from someone's page */
+export const noticeMine = act(async (s, f) => {
+  const on = new Set(f.getAll("on").map(String)), waits = Boolean(text(f, "summary")), { rows } = await myChoices(pool(), s);
+  const set = Object.fromEntries(rows.flatMap((r) => r.media.map((m) => { const k = `${m.id}.${r.id}`; return [k, !on.has(k) ? "no" : m.mayWait && waits ? "summary" : "yes"]; })));
+  await saveMine(pool(), s, { set, quiet: { on: Boolean(text(f, "quiet")), from: clockOf(f, "from"), to: clockOf(f, "to") }, wakes: Boolean(text(f, "wakes")) });
+  return said("ذخیره شد.");
+});
+export const noticeDrop = act(async (s, f) => (await dropDevice(pool(), { staff: s.id }, text(f, "id")), said("برداشته شد.")));
+export const noticeTest = act(async (s) => {
+  if (!(await allow(pool(), `test:${s.id}`, 6, 60))) throw new Refused("کمی بعد دوباره امتحان کنید.");
+  const out = await testMine(pool(), s);
+  return said("", { data: out.map((x) => ({ medium: x.medium, name: mediumName(x.medium), ok: x.state === "waiting" || x.state === "sent", why: x.state === "waiting" || x.state === "sent" ? "فرستاده شد. تا یک دقیقه‌ی دیگر می‌رسد." : `نرفت: ${whyText(x.why)}` })) });
+});
+export const noticeMedia = act(async (s, f) => (await saveMedia(pool(), s, text(f, "event"), f.getAll("on").map(String)), said("ذخیره شد.")));
+export const noticeLimits = act(async (s, f) => {
+  const num = (k: string) => Number(latinDigits(text(f, k)) || "NaN");
+  await saveLimits(pool(), s, { quiet: { from: clockOf(f, "quiet.from"), to: clockOf(f, "quiet.to") }, news: { from: clockOf(f, "news.from"), to: clockOf(f, "news.to"), max: num("news.max"), days: num("news.days") }, climb: num("climb") });
+  return said("ذخیره شد.");
+});
+export const noticeWords = act(async (s, f) => {
+  const reset = Boolean(text(f, "reset"));
+  await saveWords(pool(), s, text(f, "event"), text(f, "lang"), reset ? null : { title: text(f, "title"), line: text(f, "line"), subject: text(f, "subject"), body: text(f, "body", 3200) });
+  return said(reset ? "متن اول برگشت." : "متن ذخیره شد و از همین حالا می‌رود.");
+});
+export const noticeAgain = act(async (s, f) => (await sendAgain(pool(), s, text(f, "id")), said("دوباره فرستاده می‌شود.")));
+export const pageAnswer = act(async (s, f) => (await answerPage(pool(), s, text(f, "id"), text(f, "reply", 2000)), said("پاسخ در صفحه‌ی بیمار گذاشته شد.")));
 
 /* ---- the books: bills, receipts, drawers, the bank, months ---- */
 import { closeTills, saveAccount, transfer, voidTransfer } from "@/lib/accounts";

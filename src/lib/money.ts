@@ -4,6 +4,7 @@ import { offices as officeFacts, type OfficeId } from "@/content/practice";
 import { mayOpen, mayWorkAt } from "./access";
 import { accountFor, accountOf, boxOf, closeTills, dayTills, tillOf, type Parts } from "./accounts";
 import { finance, hold, isDay, isShut, mustBeOpen, owedBy, part, tell, whole } from "./books";
+import { tellApproval } from "./mail";
 import { earn, spend, takeBack, undo } from "./club";
 import { addDays, addPersianMonths, persianMonth, persianParts, today, weekdayOf } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
@@ -310,7 +311,8 @@ export type Ask = { id: string; kind: "discount" | "expense" | "refund"; office:
 async function askHer(c: Q, s: Staff, x: { kind: Ask["kind"]; office: string; patient?: string; toman: number; why: string; input: object }) {
   const same = await one(c, "select 1 from clinic.money_asks where kind = $1 and staff_id = $2 and toman = $3 and patient_id is not distinct from $4::uuid and state = 'waiting'", [x.kind, s.id, x.toman, x.patient ?? null]);
   if (same) throw new Refused("همین درخواست منتظر تأیید پزشک است.");
-  await c.query("insert into clinic.money_asks (kind, office, patient_id, toman, why, input, staff_id) values ($1, $2, $3, $4, $5, $6, $7)", [x.kind, x.office, x.patient ?? null, x.toman, x.why.trim().slice(0, 200), JSON.stringify(x.input), s.id]);
+  const { id } = (await one<{ id: string }>(c, "insert into clinic.money_asks (kind, office, patient_id, toman, why, input, staff_id) values ($1, $2, $3, $4, $5, $6, $7) returning id", [x.kind, x.office, x.patient ?? null, x.toman, x.why.trim().slice(0, 200), JSON.stringify(x.input), s.id]))!;
+  await tellApproval(c, id);
   await log(c, s.id, "money.ask", { patient: x.patient, detail: { kind: x.kind, toman: x.toman } });
 }
 export const moneyAsks = (q: Q, s: Staff) => many<Ask>(q, `select a.id, a.kind, a.office, a.patient_id, p.name, a.toman, a.why, s.name as by, a.at from clinic.money_asks a join clinic.staff s on s.id = a.staff_id left join clinic.patients p on p.id = a.patient_id where a.state = 'waiting' and a.office = any($1) ${s.role === "assistant" ? "and a.staff_id = $2" : "and $2::uuid is not null"} order by a.at`, [s.offices, s.id]);
@@ -321,6 +323,8 @@ export async function answerMoney(db: Db, s: Staff, id: string, yes: boolean) {
     const a = isId(id) ? await one<{ kind: Ask["kind"]; office: string; patient_id: string | null; toman: number; why: string; input: Record<string, unknown>; staff_id: string }>(c, "update clinic.money_asks set state = $2, closed_by = $3, closed_at = now() where id = $1 and state = 'waiting' returning kind, office, patient_id, toman, why, input, staff_id", [id, yes ? "yes" : "no", s.id]) : undefined;
     if (!a) throw new Refused("این درخواست قبلاً بسته شده است.");
     await log(c, s.id, yes ? "money.yes" : "money.no", { patient: a.patient_id ?? undefined, detail: { kind: a.kind, toman: a.toman } });
+    // If her yes cannot be carried out after all, this goes back with it.
+    await tellApproval(c, id);
     if (!yes) return a.kind;
     if (a.kind === "discount") {
       await hold.patient(c, a.patient_id!);

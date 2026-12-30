@@ -10,10 +10,11 @@ import { many, one, transaction, type Db, type Q } from "./db";
 import { faDigits } from "./days";
 import { askGuide, guideOn, roomToday } from "./guide";
 import { call, type Ways } from "./line";
-import { bounced, flush, mailOn, tellDoctor } from "./mail";
-import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, type Hook } from "./mailbox";
+import { bounced, mailOn, tellDoctor, tellMessage } from "./mail";
+import { answerLetter, byMachine, enclosures, fetchLetter, forged, forUs, isResend, nameIn, openMailbox, ownWords, recentLetters, sender, vouched, widenMailbox, type Hook } from "./mailbox";
 import { clinicalOn, demo } from "./mode";
 import { note } from "./note";
+import { deliver, mailEvent } from "./notify";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
@@ -119,15 +120,19 @@ export async function receive(db: Db, c: Direct, m: Incoming) {
   const row = await transaction(db, async (q) => {
     const r = await one<{ id: string }>(q, "insert into clinic.messages (channel, who, body, need, thread, external_id, patient_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (channel, external_id) where external_id is not null do nothing returning id",
       [c, m.who.slice(0, 80) || "ناشناس", [clinicalOn() ? said.slice(0, 1900) : c === "email" ? HIDDEN_LETTER : HIDDEN, m.note].filter(Boolean).join("\n"), alarm ? "doctor" : "assistant", m.thread, m.id, patient]);
-    if (r && alarm) await tellDoctor(q);
+    if (r && alarm) await tellDoctor(q, { about: `message:${r.id}`, href: "/clinic/messages" });
     return r;
   });
   if (alarm) {
     // The other side calls again when it did not hear from us. If we stopped before the warning went out, it goes now.
     const id = row?.id ?? (await one<{ id: string }>(db, "select id from clinic.messages where channel = $1 and external_id = $2 and status = 'open' and created_at > now() - interval '1 hour'", [c, m.id]))?.id;
     if (id && warned && !m.quiet) await warn(db, c, m.thread, id, warned);
-    if (row) await flush(db);
-  } else if (row && !(await guided(db, c, m, row.id))) await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e) => note("A message was not sorted", e));
+  } else if (row && !(await guided(db, c, m, row.id))) {
+    await sortMessage(db, row.id, clinicalOn() ? undefined : m.text).catch((e) => note("A message was not sorted", e));
+    // After sorting, because that may hand it up to the doctor.
+    await tellMessage(db, row.id);
+  }
+  if (row) await deliver(db);
   return Boolean(row);
 }
 /** One fixed answer an hour is enough for one person. What someone from the office wrote does not count as one. */
@@ -219,12 +224,17 @@ const mailHook = async (q: Q) => (await one<{ value: Hook }>(q, "select value fr
 export const isMailbox = async (q: Q, raw: string, h: Pick<Headers, "get">) => connected("email") && isResend((await mailHook(q))?.secret ?? "", raw, h);
 export async function fromResend(db: Db, e: { type?: string; data?: { email_id?: string } }) {
   if (!e.data?.email_id) return;
-  if (e.type === "email.received") await takeLetter(db, e.data.email_id);
+  if (e.type === "email.received") return void (await takeLetter(db, e.data.email_id));
+  // First the letter itself, then the line of whoever it was for, which knows a full mailbox from a wrong address.
   if (e.type === "email.bounced" || e.type === "email.complained") await bounced(db, e.data.email_id, e.type === "email.complained");
+  await mailEvent(db, e);
 }
 /** Looks for letters that Resend could not hand over. One that cannot be read does not hold up the others. */
 export async function lookForLetters(db: Db) {
   if (!connected("email")) return;
+  // Asked again here, so a mailbox that was connected long ago learns it too, and a day without an answer changes nothing.
+  const had = await mailHook(db), wide = had && (await widenMailbox(had));
+  if (wide) await db.query("update clinic.settings set value = $1, at = now() where key = 'hook.email' and value->>'id' = $2", [JSON.stringify(wide), wide.id]);
   let failed: unknown;
   for (const l of (await recentLetters()).reverse()) await takeLetter(db, l.id).catch((e) => { failed ??= e; });
   if (failed) throw failed;

@@ -9,7 +9,8 @@ import { hasDb, pool, type Db } from "@/lib/db";
 import { faDigits, longDay, near, today } from "@/lib/days";
 import { askGuide, roomToday, stageOf, type Answer, type Page } from "@/lib/guide";
 import { normalMobile } from "@/lib/input";
-import { flush, mailOn, tellOffice } from "@/lib/mail";
+import { mailOn, tellOffice } from "@/lib/mail";
+import { deliver } from "@/lib/notify";
 import { askErase, askMyCode, chooseMine, comingOf, enterByCard, passMyCode, signOutMine, type Mine } from "@/lib/me";
 import { clinicalOn, demo } from "@/lib/mode";
 import { setNews } from "@/lib/news";
@@ -24,6 +25,7 @@ import { createRequest } from "@/lib/visits";
 import { saidOf } from "@/lib/trouble";
 import { alarmIn, alarmText } from "@/lib/warning";
 import { isOfficeId, offices } from "@/content/practice";
+import { quietHere } from "@/app/quiet";
 import { askedToken, endMine, mine, mineToken, openMine, setAsked } from "./session";
 
 const text = (f: FormData, k: string, max = 300) => { const v = f.get(k); return typeof v === "string" ? v.slice(0, max) : ""; };
@@ -94,6 +96,7 @@ export async function byCard(_: State, f: FormData): Promise<State> {
 export async function goOut() {
   const t = await mineToken();
   if (t && !demo()) await signOutMine(pool(), t);
+  await quietHere("patient");
   await endMine();
   redirect(demo() ? "/" : "/me");
 }
@@ -107,7 +110,7 @@ export const bookMine = own(async (db, m, f) => {
   if (!o || (o.times && !(clock && o.times.includes(clock)))) throw new Refused("این وقت دیگر خالی نیست. وقت دیگری انتخاب کنید.");
   const made = await createRequest(db, { office, day, clock: o.times ? clock : null, name: m.name, mobile: m.mobile, email: m.email }, "web", new Date(), { patient: m.id });
   if (!made.ok) throw new Refused(made.why === "taken" ? "این وقت همین حالا گرفته شد. وقت دیگری انتخاب کنید." : "سه درخواست باز دارید. برای نوبت دیگر با مطب تماس بگیرید.");
-  if (!made.repeat) after(async () => { await tellOffice(db, office, day); await flush(db); });
+  if (!made.repeat) after(async () => { await tellOffice(db, office, day, "fa", made.id); await deliver(db); });
   return { ok: `درخواست ${longDay(day)} ثبت شد. مطب تماس می‌گیرد.` };
 }, 12);
 export const joinMine = own(async (db, m, f) => { await join(db, null, m.id, { news: Boolean(text(f, "news")), born: text(f, "born"), friend: text(f, "friend") }); return { ok: "عضو باشگاه شدید." }; }, 12);
@@ -117,7 +120,7 @@ export const saveMine = own(async (db, m, f) => {
   return { ok: "ذخیره شد." };
 });
 export const giftMine = own(async (db, m, f) => { const n = await takeGift(db, null, text(f, "card"), m.id); return { ok: `${n.toLocaleString("fa-IR")} تومان به اعتبارتان اضافه شد.` }; }, 8);
-export const eraseMine = own(async (db, m) => { await askErase(db, m); return { ok: "درخواست رسید. مطب با شما تماس می‌گیرد." }; }, 6);
+export const eraseMine = own(async (db, m) => { await askErase(db, m); after(() => deliver(db)); return { ok: "درخواست رسید. مطب با شما تماس می‌گیرد." }; }, 6);
 
 /** Asks the site's own guide, which here may also read what the doctor wrote for this person. A warning sign never reaches a model. */
 export async function askMine(question: string, link = ""): Promise<Answer | { error: string }> {

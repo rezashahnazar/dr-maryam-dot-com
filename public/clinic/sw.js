@@ -1,4 +1,5 @@
 /* Keeps one page, the offline one, with its scripts, styles and fonts. Pages with patients in them are never kept. */
+importScripts("/bell.js");
 const NAME = "clinic-offline-2", PAGE = "/clinic/offline", WAIT = 15000;
 
 const get = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error("part"); return r; };

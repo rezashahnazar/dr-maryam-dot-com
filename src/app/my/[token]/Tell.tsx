@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useForm } from "@/client/form";
+import { Ring } from "@/components/Ring";
 import { patience } from "@/client/again";
 import { trouble } from "@/content/trouble";
 import { tell, type Told } from "./actions";
@@ -24,7 +25,7 @@ export function Tell({ token = "", letter = "", signs, phones }: { token?: strin
       {call}
     </div>
   );
-  if (state.how) return <div className="result" role="status"><h3>{state.how === "fine" ? "ممنون که خبر دادید." : "سؤال شما رسید."}</h3><p>{state.how === "fine" ? "اگر چیزی تغییر کرد، از همین صفحه بگویید." : "مطب با شما تماس می‌گیرد. اگر عجله دارید، خودتان تماس بگیرید."}</p>{state.how === "question" && call}</div>;
+  if (state.how) return <div className="result" role="status"><h3>{state.how === "fine" ? "ممنون که خبر دادید." : "سؤال شما رسید."}</h3><p>{state.how === "fine" ? "اگر چیزی تغییر کرد، از همین صفحه بگویید." : "مطب همین‌جا جواب می‌دهد یا با شما تماس می‌گیرد. اگر عجله دارید، خودتان تماس بگیرید."}</p>{state.how === "question" && !letter && <Ring who={{ as: "me", token }} at="asked" />}{state.how === "question" && call}</div>;
   return (
     <form {...form} className="asks" onChange={(e) => setSome({ signs: e.currentTarget.querySelectorAll("input:checked").length, words: Boolean(e.currentTarget.querySelector("textarea")?.value.trim()) })}>
       <input type="hidden" name="token" value={token} /><input type="hidden" name="letter" value={letter} />

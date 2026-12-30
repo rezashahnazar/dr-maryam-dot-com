@@ -9,11 +9,12 @@ import { problem } from "@/content/messages";
 import { officeIn } from "@/content/said";
 import { words } from "@/content/words";
 import { dayIn, digitsIn } from "@/lib/days";
+import { Ring } from "./Ring";
 import { normalMobile, readEmail, tidyName, validName, type OnOffer } from "@/lib/input";
 
 /** What can be asked for at each office. A day without times is asked for as a day, and the office phones. */
 export type Offered = Record<OfficeId, OnOffer>;
-export type Done = { code: string; office: OfficeId; day: string; clock?: string };
+export type Done = { code: string; office: OfficeId; day: string; clock?: string; /** Known only to whoever has just made it. */ visit?: string };
 
 /** What was typed stays with the page, so closing the sheet by mistake costs nothing. It goes once the request is saved. */
 let typed: { name?: string; mobile?: string; email?: string } = {};
@@ -45,6 +46,7 @@ export function Received({ lang, done, onClose }: { lang: Lang; done: Done; onCl
         <div><dt>{w.code}</dt><dd><bdi dir="ltr">{done.code}</bdi></dd></div>
         <div><dt>{w.phone}</dt><dd><a href={`tel:${office.tel}`}><bdi dir="ltr">{office.phone}</bdi></a></dd></div>
       </dl>
+      {done.visit && <Ring who={{ as: "visit", visit: done.visit }} at="booked" lang={lang} />}
       {onClose ? (
         <button type="button" className="btn wide" onClick={onClose}>{w.ok}</button>
       ) : (
@@ -90,9 +92,9 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
     setMessage("");
     try {
       // The same person, office and day is one request, so asking again after a lost answer is safe.
-      const body = await reach<{ code: string; clock?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }, { wait: 25_000, again: true });
+      const body = await reach<{ code: string; clock?: string; visit?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }, { wait: 25_000, again: true });
       typed = {};
-      return onDone({ code: body.code, office, day: data.day, clock: body.clock });
+      return onDone({ code: body.code, office, day: data.day, clock: body.clock, visit: body.visit });
     } catch (e) {
       const why = whyNot(e), said = (e as Unreached).said;
       fail(why === "offline" || why === "slow" ? why : said || "server");

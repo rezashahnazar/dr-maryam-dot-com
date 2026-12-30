@@ -13,6 +13,7 @@ import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { mailOn, moment } from "./mail";
 import { demo } from "./mode";
 import { mayTellPatient } from "./model";
+import { newsLeft, notify, settle } from "./notify";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { closedOn, closuresFrom, hoursOf } from "./schedule";
@@ -129,6 +130,7 @@ export async function startCampaign(db: Db, s: Staff, id: string, now = new Date
 export async function stopCampaign(db: Db, s: Staff, id: string) {
   canWrite(s);
   if (!isId(id) || !(await one(db, "update clinic.campaigns set state = 'stopped', ended_at = now(), updated_at = now() where id = $1 and state = 'on' returning 1", [id]))) throw new Refused("این کمپین روشن نیست.");
+  await settle(db, `campaign:${id}`, "stopped");
   await db.query("update clinic.outbox set status = 'dropped' where campaign_id = $1 and (status = 'waiting' or (status = 'handed' and send_at > now()))", [id]);
   await log(db, s.id, "campaign.stop", { detail: { id } });
 }
@@ -148,16 +150,21 @@ async function enroll(db: Db, c: Campaign, now = new Date()) {
   let sent = 0;
   for (const p of list) sent += await transaction(db, async (q) => {
     const k = key(), off = held(c, p.id);
+    // At the ceiling for news in all media together, they are neither written to nor counted among those held back.
+    if (!(await newsLeft(q, p.id))) return 0;
     if (!(await one(q, "select 1 from clinic.patients where id = $1 and news and not exists (select 1 from clinic.outbox where campaign_id = $2 and email = $3 and created_at > now() - interval '21 days') for share", [p.id, c.id, p.email]))) return 0;
     if (!(await one(q, `insert into clinic.campaign_people (campaign_id, patient_id, arm, key, at) values ($1, $2, $3, $4, $5) on conflict (campaign_id, patient_id) do update set arm = excluded.arm, key = excluded.key, at = excluded.at, opened_at = null where clinic.campaign_people.at < $5::timestamptz - interval '180 days' returning 1`, [c.id, p.id, off ? "held" : "sent", k, now]))) return 0;
     if (off) return 0;
     if (c.gift && rules?.on) await giveFor(q, rules, { patient: p.id, toman: c.gift, tag: `campaign:${c.id}:${day}`, why: c.name, ends: addDays(day, c.gift_days ?? 30) }, day);
     const link = c.kind === "friends" && p.invite ? `${ORIGIN}/f/${p.invite}` : `${ORIGIN}/g/${k}`;
-    await q.query("insert into clinic.outbox (kind, email, subject, body, send_at, campaign_id) values ('campaign', $1, $2, $3, $4, $5)", [p.email, c.subject, letterOf(c, { name: p.name, link, stop: stopLink(p.news_key) }, day), at, c.id]);
+    const told = await notify(q, "news.letter", { to: { patient: p.id }, about: `campaign:${c.id}`, key: `${c.id} ${k}`, at, campaign: c.id, href: new URL(link).pathname, words: { title: c.subject, letter: { subject: c.subject, body: letterOf(c, { name: p.name, link, stop: stopLink(p.news_key) }, day) } } }, now);
+    // The gift and their place among the counted belong to the letter. Without it, nothing of this happened.
+    if (!told.went) throw new Unreached();
     return 1;
-  });
+  }).catch((e) => { if (!(e instanceof Unreached)) throw e; return 0; });
   return sent;
 }
+class Unreached extends Error {}
 export async function campaignsMorning(db: Db, now = new Date()) {
   let n = 0;
   for (const c of await many<Campaign>(db, `select ${cols} from clinic.campaigns c left join clinic.staff s on s.id = c.signed_by where c.state = 'on' and c.standing order by array_position(array['due', 'second', 'lapsed'], c.kind)`)) n += await enroll(db, c, now);

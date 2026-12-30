@@ -122,11 +122,20 @@ export async function answerLetter(q: Q, to: string, text: string, auto = false)
 }
 
 /* asking Resend to tell us */
-export type Hook = { url: string; id?: string; secret?: string };
+export type Hook = { url: string; id?: string; secret?: string; /** What Resend tells us of. Missing on one that was opened when only letters coming in were asked for. */ events?: string[] };
 export async function openMailbox(url: string, old?: Hook): Promise<Hook | string> {
   const res = await resend("/webhooks", { method: "POST", body: JSON.stringify({ endpoint: url, events: ["email.received", "email.bounced", "email.complained"] }) }).catch(() => null);
   const out = ((await res?.json().catch(() => null)) ?? {}) as { id?: string; signing_secret?: string };
   if (!res?.ok || !out.id || !out.signing_secret) return res ? String(res.status) : "slow";
   if (old?.id) await resend(`/webhooks/${encodeURIComponent(old.id)}`, { method: "DELETE" }).catch(() => null);
   return { url, id: out.id, secret: out.signing_secret };
+}
+/** Letters coming in, and what became of ours. Whether a letter was opened is not asked: that takes a hidden picture in every letter. */
+const HEARS = ["email.received", "email.sent", "email.delivered", "email.bounced", "email.complained", "email.failed", "email.suppressed"];
+/** Asks to be told what became of our letters too. The mailbox works without it, so a refusal changes nothing. */
+export async function widenMailbox(h: Hook): Promise<Hook | null> {
+  if (!h.id || HEARS.every((e) => h.events?.includes(e))) return null;
+  const res = await resend(`/webhooks/${encodeURIComponent(h.id)}`, { method: "PATCH", body: JSON.stringify({ endpoint: h.url, events: HEARS, status: "enabled" }) }).catch(() => null);
+  if (!res?.ok) { console.error("The mail service was not asked for receipts", res?.status ?? "no answer"); return null; }
+  return { ...h, events: HEARS };
 }

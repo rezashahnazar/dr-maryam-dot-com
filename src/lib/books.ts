@@ -11,6 +11,7 @@ import { faDigits, monthName, today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import { isHub } from "./hub";
 import { readEmail } from "./input";
+import { tellMoney } from "./mail";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
@@ -85,17 +86,18 @@ export const receiptNo = (r: { year: number; series: string; n: number }) => faD
 export type MoneyEvent = { kind: EventKind; /** What it is about: the same thing is told once. */ about: string; office?: OfficeId | null; toman?: number | null; day?: string; link?: string; detail?: Record<string, string | number | null>; staff?: string | null };
 /**
  * The one place from which the doctor hears that something in the books is unusual. It writes the event down, where the list
- * "worth a look" reads it. Whatever carries news to her phone or her email is joined here and nowhere else.
+ * "worth a look" reads it. From here it goes to her through notify.ts, which knows when and how she wants to hear of it.
  * No patient's name and nothing about health belongs in an event.
  */
 export async function tell(q: Q, e: MoneyEvent) {
-  await q.query("insert into clinic.money_events (id, kind, office, toman, day, about, link, detail, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing",
-    [idOf("event", e.kind, e.about), e.kind, e.office ?? null, e.toman ?? null, e.day ?? today(), e.about, e.link ?? "/clinic/money", JSON.stringify(e.detail ?? {}), e.staff ?? null]);
+  const id = idOf("event", e.kind, e.about), fresh = await one(q, "insert into clinic.money_events (id, kind, office, toman, day, about, link, detail, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing returning 1",
+    [id, e.kind, e.office ?? null, e.toman ?? null, e.day ?? today(), e.about, e.link ?? "/clinic/money", JSON.stringify(e.detail ?? {}), e.staff ?? null]);
+  if (fresh) await tellMoney(q, id);
 }
 export type Told = { id: string; kind: EventKind; office: OfficeId | null; toman: number | null; day: string; link: string; detail: Record<string, string | number | null>; by: string | null; at: Date; seen_at: Date | null };
 export const events = (q: Q, offices: readonly OfficeId[], seen = false, limit = 60) => many<Told>(q, `select e.id, e.kind, e.office, e.toman, e.day, e.link, e.detail, s.name as by, e.at, e.seen_at from clinic.money_events e left join clinic.staff s on s.id = e.staff_id where (e.office is null or e.office = any($1)) and e.seen_at is ${seen ? "not null" : "null"} order by e.at desc limit ${Math.trunc(limit)}`, [offices]);
 export async function eventSeen(db: Db, s: Staff, id: string | "all") {
   if (s.role === "assistant") throw new Refused("این کار با پزشک است.");
   if (id !== "all" && !isId(id)) return;
-  await db.query(`update clinic.money_events set seen_at = now(), seen_by = $1 where seen_at is null and (office is null or office = any($2)) ${id === "all" ? "" : "and id = $3"}`, id === "all" ? [s.id, s.offices] : [s.id, s.offices, id]);
+  await db.query(`with seen as (update clinic.money_events set seen_at = now(), seen_by = $1 where seen_at is null and (office is null or office = any($2)) ${id === "all" ? "" : "and id = $3"} returning id) select clinic.settle('money:' || id, null, 'handled') from seen`, id === "all" ? [s.id, s.offices] : [s.id, s.offices, id]);
 }

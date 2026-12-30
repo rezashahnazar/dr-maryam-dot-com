@@ -65,6 +65,7 @@ const config: NextConfig = {
     { source: "/clinic/:path*", headers: [{ key: "Content-Security-Policy", value: clinicCsp }] },
     // The offline worker looks after /clinic itself, one level above its own file.
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
+    { source: "/me/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/me" }] },
     {
       source: "/:private(clinic|me|my|c|g|n|how|visit|sooner|paper)/:path*",
       headers: secret,

@@ -1,5 +1,6 @@
 import { hasDb, pool } from "@/lib/db";
 import { fromResend, isMailbox } from "@/lib/inbound";
+import { turn } from "@/app/turn";
 import { note } from "@/lib/note";
 
 export async function POST(req: Request) {
@@ -10,5 +11,6 @@ export async function POST(req: Request) {
     // Resend tries again after an error.
     return new Response(null, { status: 500 });
   }
+  turn();
   return new Response("ok");
 }

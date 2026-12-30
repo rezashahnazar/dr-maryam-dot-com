@@ -8,6 +8,7 @@ import { words } from "@/content/words";
 import { dayIn, digitsIn, today } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
 import { ownVisit } from "@/lib/visits";
+import { Ring } from "@/components/Ring";
 import { leave } from "./actions";
 
 const text = {
@@ -49,6 +50,7 @@ export async function Visit({ lang, id }: { lang: Lang; id: string }) {
                 <details className="leave"><summary className="link">{t.cannot}</summary><form action={leave}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="lang" value={lang} /><p>{t.given}</p><button className="btn" type="submit">{t.cancel}</button></form></details>
               </div>
             ) : <div className="acts"><a className="btn" href={at(lang, `/book?office=${v.office}`)}>{t.another}</a></div>}
+            {open && <Ring who={{ as: "visit", visit: v.id }} at={v.status === "new" ? "booked" : "visit"} lang={lang} />}
           </>
         )}
       </main>

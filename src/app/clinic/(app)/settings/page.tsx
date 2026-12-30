@@ -26,6 +26,7 @@ import { everyOfficeStaffed, invites, members, roleName } from "@/lib/staff";
 import { agentAnswer, agentEnd, agentRecord, aiExam, aiSwitches, alertsSave, channelConnect, channelsSave, closureAdd, closureEnd, conflictOk, emailChange, guideMark, guideStage, hoursSave, hubEnd, hubNew, hubSync, inviteEnd, inviteMore, keyDrop, onlineSet, pairDrop, pricesSave, reviewsSave, staffActive, staffAgain, staffInvite, staffOffices } from "../../actions";
 import { agentsOf, asksFor, recordOpen } from "@/lib/agents";
 import { areasOf, toolOf } from "@/lib/tools";
+import { MineView, RoomView } from "./notices";
 import { need } from "../../session";
 import { Act, Copy, Sheet, Toman } from "../../ui/client";
 import { BackupMake, DeviceSetup } from "../../ui/device";
@@ -50,6 +51,7 @@ const did: Record<string, string> = {
   "gallery.add": "قبل و بعد منتشر کرد", "gallery.withdraw": "قبل و بعد را از سایت برداشت", "guide.stage": "پاسخ به سؤال‌های سایت را تغییر داد", "inbox.connect": "پیام‌رسان وصل کرد", "hub.add": "برای رایانه‌ی مطب کلید ساخت", "hub.end": "دسترسی رایانه‌ی مطب را بست",
   "agent.did": "از دستیار هوشمند خواست", "agent.on": "دستیار هوشمند وصل کرد", "agent.off": "دستیار هوشمند را قطع کرد", "agent.record.on": "پرونده‌ی پزشکی را برای دستیار هوشمند باز کرد", "agent.record.off": "پرونده‌ی پزشکی را برای دستیار هوشمند بست", "campaign.new": "پیش‌نویس کمپین ساخت", "campaign.start": "کمپینی را امضا و روشن کرد", "campaign.stop": "کمپینی را بست", "club.join": "عضو باشگاه کرد", "club.leave": "عضویت را پایان داد", "club.card": "کارت باشگاه داد", "club.cards": "کارت سفارش داد", "club.lost": "کارت گم‌شده را بست", "club.gift": "اعتبار هدیه داد", "club.giftcard": "کارت هدیه فروخت", "club.giftused": "کارت هدیه را به اعتبار بیمار اضافه کرد", "club.rules": "قانون‌های باشگاه را تغییر داد",
   decide: "به پرسشی جواب داد", "decide.handled": "نکته‌ی پزشک را انجام داد", "facts.save": "مشخصات مطب را ذخیره کرد", "club.print": "فایل چاپ کارت گرفت", "link.on": "لینکی را روشن کرد", "link.off": "لینکی را خاموش کرد", "hours.save": "ساعت کار را تغییر داد", "closure.add": "تعطیلی ثبت کرد",
+  "notices.save": "تنظیم خبرها را تغییر داد", "notices.again": "خبری را دوباره فرستاد", "checkin.reply": "به سؤال بیمار جواب داد",
   signin: "وارد شد", backup: "نسخه‌ی پشتیبان گرفت", "pass.make": "لینک صفحه‌ی بیمار ساخت", "pass.end": "صفحه‌ی بیمار را بست", "link.add": "لینک ساخت", "obligation.done": "سررسید را انجام داد", "return.done": "پیگیری را بست", "return.dropped": "پیگیری را کنار گذاشت", "return.later": "پیگیری را عقب انداخت", "checkin.seen": "به خبر بیمار رسیدگی کرد",
 };
 
@@ -76,6 +78,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {view === "agents" && <Agents />}
           {view === "mail" && <Mail />}
           {view === "channels" && <Channels />}
+          {view === "mine" && <MineView s={s} />}
+          {view === "notices" && <RoomView s={s} q={q} />}
           {view === "log" && <Log />}
           {view === "device" && <DeviceView />}
           {view === "hub" && <HubView />}

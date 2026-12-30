@@ -12,6 +12,7 @@ import { doctorOnly, mayOpen, needClinical } from "./access";
 import { areas, returnsOf, treatmentsOf } from "./care";
 import { addDays, faDigits, latinDigits, longDay, shortDay, today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
+import { tellPlan } from "./mail";
 import { clinicalOn, demo } from "./mode";
 import { aiOn, complete, list, mayTellPatient, modelLabel, numbersIn, objectIn, onlyNumbersFrom, str } from "./model";
 import { note } from "./note";
@@ -183,7 +184,8 @@ export async function signPlan(db: Db, s: Staff, patient: string, visit: string 
   needClinical(); doctorOnly(s); await mayOpen(db, s, patient);
   if (body.trim().length < 5) throw new Refused("متن برنامه خالی است.");
   await db.query("update clinic.plans set ended_at = now() where patient_id = $1 and ended_at is null", [patient]);
-  await db.query("insert into clinic.plans (patient_id, visit_id, body, signed_by) values ($1, $2, $3, $4)", [patient, isId(visit) ? visit : null, body.trim().slice(0, 3000), s.id]);
+  const plan = await one<{ id: string }>(db, "insert into clinic.plans (patient_id, visit_id, body, signed_by) values ($1, $2, $3, $4) returning id", [patient, isId(visit) ? visit : null, body.trim().slice(0, 3000), s.id]);
+  await tellPlan(db, plan!.id, patient);
   await log(db, s.id, "plan.sign", { patient });
 }
 export async function endPlan(db: Db, s: Staff, patient: string) {

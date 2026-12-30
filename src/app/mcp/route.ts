@@ -3,7 +3,7 @@ import { hasDb, pool } from "@/lib/db";
 import { longDay, today } from "@/lib/days";
 import { answer, cors, goodOrigin, notThis, preflight, wrongOrigin, type McpTool, type Prompt } from "@/lib/mcp";
 import { isHub } from "@/lib/hub";
-import { flushAll, mailOn } from "@/lib/mail";
+import { deliverAll } from "@/lib/notify";
 import { demo } from "@/lib/mode";
 import { ORIGIN } from "@/lib/origin";
 import { roleName } from "@/lib/staff";
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     ].join("\n"),
     use: (name, input) => callTool(db, a, name, input),
   });
-  if (mailOn()) after(() => flushAll(db).catch((e) => note("Letters stayed behind", e)));
+  after(() => deliverAll(db).catch((e) => note("Letters stayed behind", e)));
   return res;
 }
 export const dynamic = "force-dynamic";

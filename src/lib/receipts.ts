@@ -6,7 +6,7 @@ import { hold, idOf, owedBy, receiptNo, seriesHere } from "./books";
 import { faDigits, persianParts, shortDay, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { factsOf } from "./facts";
-import { mailOn } from "./mail";
+import { mailOn, tellReceipt } from "./mail";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { log, secret, sha, type Staff } from "./staff";
@@ -92,8 +92,7 @@ export async function mailReceipt(db: Db, s: Staff, id: string, names = false) {
   if (r.state === "void") throw new Refused("این رسید باطل شده است.");
   await transaction(db, async (c) => {
     const { url } = await share(c, s, "receipt", `${id}${names ? " names" : ""}`, r.email);
-    // Goes out as a confirmation does. It belongs to no visit, so a change of the visit leaves it alone.
-    await c.query("insert into clinic.outbox (kind, email, subject, body) values ('confirm', $1, $2, $3)", [r.email, `رسید پرداخت، مطب ${doctor.name}`, `سلام ${r.name}،\n\n${r.total.toLocaleString("fa-IR")} تومان در ${shortDay(r.day)} دریافت شد. شماره‌ی رسید: ${r.no}\n\nدیدن رسید:\n${url}\n\nاین لینک تا ${faDigits(DAYS.receipt)} روز باز می‌شود و فقط برای شماست.`]);
+    await tellReceipt(c, { id, patient: r.patient, email: r.email!, name: r.name, total: r.total, day: r.day, no: r.no }, url, DAYS.receipt, names);
     await log(c, s.id, "receipt.mail", { patient: r.patient });
   });
 }

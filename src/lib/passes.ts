@@ -1,10 +1,12 @@
 /** The patient's own page: what was used, when to come back, and how to say that something is wrong. */
 import { randomBytes } from "node:crypto";
+import type { OfficeId } from "@/content/practice";
 import { priceGroups } from "@/content/price-list";
 import { emergency, signs, type Sign } from "@/content/signs";
 import { bySlug, type CareId } from "@/content/treatments";
 import { doctorOnly, mayOpen, needClinical, patientScope } from "./access";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
+import { tellDoctor, tellQuestion } from "./mail";
 import { Refused } from "./refused";
 import { log, sha, type Staff } from "./staff";
 
@@ -26,6 +28,7 @@ export async function endPass(db: Db, s: Staff, patient: string) {
   await mayOpen(db, s, patient);
   await db.query("update clinic.passes set revoked_at = now() where patient_id = $1 and revoked_at is null", [patient]);
   await db.query("delete from clinic.patient_sessions where patient_id = $1", [patient]);
+  await db.query("update clinic.pushes set ended_at = now(), why = 'off' where patient_id = $1 and ended_at is null", [patient]);
   await log(db, s.id, "pass.end", { patient });
 }
 export const passOf = (q: Q, patient: string) => one<{ created_at: Date; until: Date }>(q, "select created_at, until from clinic.passes where patient_id = $1 and revoked_at is null and until > now()", [patient]);
@@ -45,7 +48,11 @@ export type Checkin = { id: string; patient_id: string; name: string; mobile: st
 export async function checkIn(db: Db, patient: string, feeling: string, marked: readonly string[], body: string) {
   const found = marked.filter((x): x is Sign => x in signs);
   const how = found.length ? "warning" : feeling === "question" || body.trim() ? "question" : "fine";
-  await db.query("insert into clinic.checkins (patient_id, feeling, signs, body) values ($1, $2, $3, $4)", [patient, how, found, body.trim().slice(0, 1000) || null]);
+  await transaction(db, async (c) => {
+    const k = (await one<{ id: string; office: OfficeId }>(c, "with k as (insert into clinic.checkins (patient_id, feeling, signs, body) values ($1, $2, $3, $4) returning id, patient_id) select k.id, p.office from k join clinic.patients p on p.id = k.patient_id", [patient, how, found, body.trim().slice(0, 1000) || null]))!;
+    if (how === "warning") await tellDoctor(c, { about: `checkin:${k.id}`, office: k.office, href: `/clinic/patients/${patient}` });
+    else if (how === "question") await tellQuestion(c, k.id, k.office, patient);
+  });
   return { how, urgent: found.some((x) => emergency.includes(x)) } as const;
 }
 /** What patients reported and nobody has answered, from patients this person may see. */

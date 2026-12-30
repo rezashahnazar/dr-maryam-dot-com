@@ -6,6 +6,7 @@ import { isId, many, one, type Db, type Q } from "./db";
 import type { Hint } from "./ai";
 import { sameId } from "./ids";
 import { isDirect, refusedSaid, sendTo, type Direct } from "./inbound";
+import { tellMessage } from "./mail";
 import { clinicalOn } from "./mode";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
@@ -21,11 +22,14 @@ export const messages = (q: Q, s: Staff, status: "open" | "done") =>
 export async function addMessage(db: Db, s: Staff, m: { office: string | null; channel: string; who: string; body: string; need: string }) {
   if (m.office) mayWorkAt(s, m.office);
   if (!(m.channel in channels) || !m.who.trim() || !m.body.trim()) throw new Refused("نام فرستنده و متن پیام را وارد کنید.");
-  return (await one<{ id: string }>(db, "insert into clinic.messages (office, channel, who, body, need, created_by) values ($1, $2, $3, $4, $5, $6) returning id", [m.office, m.channel, m.who.trim().slice(0, 80), m.body.trim().slice(0, 2000), m.need === "doctor" ? "doctor" : "assistant", s.id]))!.id;
+  const { id } = (await one<{ id: string }>(db, "insert into clinic.messages (office, channel, who, body, need, created_by) values ($1, $2, $3, $4, $5, $6) returning id", [m.office, m.channel, m.who.trim().slice(0, 80), m.body.trim().slice(0, 2000), m.need === "doctor" ? "doctor" : "assistant", s.id]))!;
+  await tellMessage(db, id, s.id);
+  return id;
 }
 export async function handMessage(db: Db, s: Staff, id: string, to: "assistant" | "doctor") {
   const row = isId(id) ? await one(db, "update clinic.messages m set need = $2 from clinic.messages x where x.id = $1 and x.status = 'open' and (x.office is null or x.office = any($3)) and m.status = 'open' and (m.id = x.id or (m.thread = x.thread and m.channel = x.channel)) returning m.id", [id, to, s.offices]) : undefined;
   if (!row) throw new Refused("این پیام بسته شده است.");
+  await tellMessage(db, id, s.id);
 }
 /** Closes a message, and everything else that person wrote before the answer. A reply goes out by itself where the channel is connected. */
 export async function closeMessage(db: Db, s: Staff, id: string, reply: string) {

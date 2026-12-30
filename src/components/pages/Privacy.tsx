@@ -23,6 +23,8 @@ const Persian = () => (
     <p>وقتی درخواست نوبت می‌دهید، فقط نام، شماره‌ی موبایل، مطب، روز و ساعت انتخابی، زبان فرم و زمان ثبت ذخیره می‌شود. ایمیل اختیاری است و برای تأیید، یادآوری، تغییر و لغو نوبت و پرسیدن نظر شما بعد از ویزیت به کار می‌رود. در این فرم اطلاعات پزشکی نمی‌پرسیم.</p>
     <h2>چه کسی می‌بیند</h2>
     <p>پزشک و دستیارهای همان مطب. این اطلاعات فقط برای تماس و تنظیم نوبت استفاده می‌شود و فروخته نمی‌شود. خبر و پیشنهاد فقط برای کسی فرستاده می‌شود که خودش خواسته باشد، و زیر هر ایمیل لینکی برای قطع آن هست.</p>
+    <h2>اعلان روی گوشی</h2>
+    <p>فقط اگر خودتان روشن کنید. آن وقت نشانی‌ای را که مرورگر برای رساندن اعلان می‌سازد نگه می‌داریم و اعلان از سرویس همان مرورگر (گوگل، اپل یا موزیلا) رد می‌شود. متن آن رمز شده است و فقط می‌گوید پیامی از مطب دارید، نه نام شما را و نه چیزی از درمان. هر وقت خاموشش کنید یا از صفحه‌تان خارج شوید، دیگر چیزی فرستاده نمی‌شود. زیر هر ایمیل لینکی هست که انتخاب می‌کنید چه خبری، از چه راهی به شما برسد.</p>
     <h2>صفحه‌ی شما</h2>
     <p>در <a href="/me">صفحه‌ی خودتان</a> نوبت‌ها، برنامه‌ی درمان، پرداخت‌ها و اعتبار باشگاه را می‌بینید و همه را یک‌جا می‌گیرید. ورود با کدی است که به ایمیل ثبت‌شده در پرونده می‌رود. با کارت باشگاه فقط اعتبار دیده می‌شود، نه چیزی از درمان. روی کارت نامی نوشته نیست.</p>
     <h2>کجا نگهداری می‌شود</h2>
@@ -43,6 +45,8 @@ const English = () => (
     <p>When you request a visit, only your name, mobile number, office, chosen day and time, the language of the form and the time of the request are stored. Email is optional and is used only to confirm, remind you of or cancel that visit. We do not ask for medical information in this form.</p>
     <h2>Who sees it</h2>
     <p>The doctor and the reception of that office. This information is used only to phone you and arrange the visit, and it is not sold. News and offers are sent only to people who asked for them, and every such email has a one-press way to stop them.</p>
+    <h2>Notifications on your phone</h2>
+    <p>Only if you turn them on. We then keep the address your browser makes for delivering them, and they pass through that browser’s own service (Google, Apple or Mozilla). The words are encrypted and say only that the office has a message for you: never your name, never anything about treatment. Once you turn them off or sign out of your page, nothing more is sent. A link under every email lets you choose what you hear about, and how.</p>
     <h2>Your own page</h2>
     <p>On <a href="/me" hrefLang="fa">your own page</a> (in Persian) you can see your visits, treatment plan, payments and club credit, and take a copy of all of it. You enter with a code sent to the email address on your record. The club card shows only the credit and nothing about treatment. There is no name on the card.</p>
     <h2>Where it is kept</h2>

@@ -4,7 +4,7 @@ import { mayOpen, mayWorkAt, patientScope } from "./access";
 import { hold, isDay, owedBy, whole } from "./books";
 import { addPersianMonths, faDigits, longDay, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
-import { mailOn } from "./mail";
+import { mailOn, tellOwed } from "./mail";
 import { crossOut } from "./patients";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
@@ -84,8 +84,7 @@ export async function remindOf(db: Db, s: Staff, patient: string, how: "sms" | "
     if (!mailOn()) throw new Refused("ایمیل از اینجا فرستاده نمی‌شود.");
     if (text.length < 20) throw new Refused("متن کوتاه است.");
     if (await one(db, "select 1 from clinic.audit where patient_id = $1 and action = 'money.asked' and detail ->> 'how' = 'mail' and at > now() - interval '3 days'", [patient])) throw new Refused("در سه روز گذشته یک ایمیل یادآوری گرفته است.");
-    await db.query("insert into clinic.outbox (kind, email, subject, body) values ('remind', $1, 'یادآوری از مطب', $2)", [p.email, text]);
   }
-  await log(db, s.id, "money.asked", { patient, detail: { how } });
+  await transaction(db, async (c) => { if (how === "mail") await tellOwed(c, patient, text); await log(c, s.id, "money.asked", { patient, detail: { how } }); });
 }
 export const daysText = (n: number) => `${faDigits(n)} روز`;

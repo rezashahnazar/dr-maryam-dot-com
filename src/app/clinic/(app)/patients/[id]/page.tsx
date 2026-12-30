@@ -16,6 +16,9 @@ import { ledger, owedBy } from "@/lib/money";
 import { clubRules, memberOf, moves, spendable } from "@/lib/club";
 import { Born } from "@/app/me/enter";
 import { ClubPart } from "../../../ui/clubpart";
+import { timeline as heardBy } from "@/lib/notice-room";
+import { lookedAt } from "@/lib/notify";
+import { HeardList } from "../../settings/notices";
 import { checkinsOf, intakeOf, intakeQuestions, passOf, signs } from "@/lib/passes";
 import { consentName, consentsOf, notesOf, patientOf, warningsOf, type ConsentKind, type Note } from "@/lib/patients";
 import { angles, photosOf, type Photo } from "@/lib/photos";
@@ -25,7 +28,7 @@ import { VISIT_SAID } from "@/lib/samples";
 import { logOpen } from "@/lib/staff";
 import { batches } from "@/lib/stock";
 import { statusName, visitsOf, type Visit } from "@/lib/visits";
-import { clubJoin, consent, noteAdd, noteVoid, passEnd, passMake, patientEdit, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
+import { clubJoin, consent, noteAdd, noteVoid, pageAnswer, passEnd, passMake, patientEdit, planEnd, reason, returnAdd, returnClose, rxAdd, seen, step, treatVoid } from "../../../actions";
 import { need } from "../../../session";
 import { BillPart } from "../../../ui/billpart";
 import { Act, Sheet } from "../../../ui/client";
@@ -101,6 +104,8 @@ export default async function PatientPage({ params, searchParams }: Props) {
   const given = (k: ConsentKind) => consents.find((c) => c.kind === k)?.given ?? null;
   const shots: Shot[] = photos.map((f: Photo) => ({ id: f.id, angle: f.angle, angleName: angles[f.angle], width: f.width, height: f.height, day: shortDay(today(f.at)) }));
   const last = treatments.find((t) => !t.void_at), alarms = checkins.filter((c) => !c.seen_at && c.feeling !== "fine");
+  if (alarms.length) await lookedAt(db, s, alarms.map((c) => `checkin:${c.id}`));
+  const told = await heardBy(db, s, `patient:${id}`, 12);
   const age = p.birth_year ? persianParts(now)[0] - p.birth_year : null;
 
   let form: ReactNode = null;
@@ -136,7 +141,8 @@ export default async function PatientPage({ params, searchParams }: Props) {
       {alarms.map((c) => (
         <div key={c.id} className={`alarm ${c.feeling}`}>
           <p><b>{c.feeling === "warning" ? c.signs.map((x) => signs[x]).join("، ") : "سؤال بیمار"}</b>{c.body && <span>{c.body}</span>}<small>{when(c.at)}</small></p>
-          {(doctor || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className="btn small" type="submit">رسیدگی شد</button></Act>}
+          {c.feeling === "question" && s.role !== "admin" && <Sheet label="پاسخ" title={`پاسخ به ${p.name}`} className="btn small"><blockquote><p>{c.body}</p></blockquote><Act action={pageAnswer} className="stack" now="gone"><Hidden id={c.id} /><label className="f"><span>پاسخ</span><textarea name="reply" rows={5} required minLength={2} maxLength={2000} /></label><p className="hint">در صفحه‌ی خود بیمار خوانده می‌شود. روی گوشی‌اش فقط نوشته می‌شود که پیامی دارد.</p><button className="btn wide" type="submit">فرستادن</button></Act></Sheet>}
+          {(doctor || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className={c.feeling === "question" ? "text" : "btn small"} type="submit">رسیدگی شد</button></Act>}
         </div>
       ))}
 
@@ -220,6 +226,10 @@ export default async function PatientPage({ params, searchParams }: Props) {
                 {pass && <Act action={passEnd}><Hidden patient={id} /><button className="text" type="submit">بستن صفحه</button></Act>}
               </Fold>
             )}
+
+            <Fold guide="rec-told" title="خبرهایی که گرفته" side={told.items[0] ? when(told.items[0].at) : "ندارد"}>
+              {told.items.length > 0 ? <HeardList items={told.items} /> : <p className="hint">تأیید نوبت، یادآوری و هر خبر دیگری که برایش می‌رود اینجا می‌ماند، با اینکه رسید یا چرا نرفت.</p>}
+            </Fold>
 
             <Fold title="مشخصات" side={p.link ? `از ${p.link}` : undefined}>
               <Act action={patientEdit} className="stack">

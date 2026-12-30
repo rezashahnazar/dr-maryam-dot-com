@@ -4,7 +4,8 @@ import { pool } from "@/lib/db";
 import { note } from "@/lib/note";
 import { allow, giveBack, visitorKey } from "@/lib/staff";
 import { readRequest } from "@/lib/input";
-import { flush, tellOffice } from "@/lib/mail";
+import { tellOffice } from "@/lib/mail";
+import { deliver } from "@/lib/notify";
 import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
 import { wait } from "@/lib/sooner";
@@ -52,8 +53,9 @@ export async function POST(req: Request) {
     if (!made.ok) return reply(409, { why: made.why });
     // The visit is saved. Whatever fails after this must not tell them that it was not.
     if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id }).catch((e) => note("A wish to come sooner was not saved", e));
-    if (!made.repeat) after(() => tellOffice(p, read.value.office, read.value.day, read.value.lang).then(() => flush(p)).catch((e) => note("The office was not told", e)));
-    return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}) });
+    if (!made.repeat) after(() => tellOffice(p, read.value.office, read.value.day, read.value.lang, made.id).then(() => deliver(p)).catch((e) => note("The office was not told", e)));
+    // The visit itself is named only to whoever has just made it. Someone who repeats another person's request learns nothing.
+    return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}), ...(made.repeat || isForm ? {} : { visit: made.id }) });
   } catch (e) {
     note("Booking failed", e);
     return reply(500, { why: "server" });
