@@ -34,6 +34,8 @@
 .cl .post-rows em{flex:none;font-style:normal;font-size:var(--t2)}
 .cl .gift-rows strong{font-weight:600;font-variant-numeric:tabular-nums}
 .cl .gift-rows .do{display:flex;align-items:center;gap:10px}
+.cl .turns>summary::after{content:"";flex:none;width:6px;height:6px;margin-inline-start:10px;border:solid var(--soft);border-width:0 0 1.5px 1.5px;rotate:-45deg}
+.cl .turns[open]>summary::after{rotate:135deg}
 .cl dl.kv{display:grid;gap:2px;margin-bottom:12px;padding:8px 14px;border-radius:var(--r2);background:var(--fill)}
 .cl dl.kv>div{display:flex;justify-content:space-between;gap:16px;padding:5px 0}
 .cl dl.kv dt{flex:none;color:var(--soft);font-size:var(--t2)}

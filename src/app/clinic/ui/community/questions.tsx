@@ -53,7 +53,7 @@ export async function QuestionPage({ s, id }: { s: Staff; id: string }) {
     <>
       <Top title={live ? q.title : "پرسش سایت"} sub={live ? `در سایت، ${shortDay(today(q.published_at!))}` : `${topicName(q.topic)}، ${people(q.asks)}`}><a className="btn ghost" href="/clinic/content?view=questions">همه</a>{live && <a className="btn ghost" href={`/ask/${q.slug}`} target="_blank" rel="noopener">دیدن در سایت</a>}</Top>
       <div className="two">
-        <Panel guide="ask-answer" title={live ? "پاسخ شما" : "پاسخ"}>
+        <Panel guide="ask-answer" title={live && s.role === "doctor" ? "پاسخ شما" : "پاسخ"}>
           <blockquote className="asked"><p>{q.body}</p>{q.others.map((o, i) => <p key={i} className="soft">{o}</p>)}{alarmIn(`${q.body} ${q.others.join(" ")}`) && <p className="bad">در این پرسش علامت هشدار هست. در صفحه‌اش تلفن‌ها بالای پاسخ می‌آید.</p>}</blockquote>
           {q.hears > 0 && <p className="hint">{people(q.hears)} ایمیل گذاشته و همان لحظه‌ی انتشار خبردار می‌شود. نشانی‌ها بعد از آن پاک می‌شود.</p>}
           <AnswerEdit q={{ id: q.id, was: markOf(q.updated_at), title: q.title || (live ? "" : q.body.length <= 160 ? q.body : ""), answer: q.answer, topic: q.topic, treatment: q.treatment ?? "", slug: q.slug ?? "", doubts: q.doubts, drafted: q.drafted, published: live }} ai={ai} doctor={doctor} treatments={treatments.map((t) => [t.slug, t.name])} origin={ORIGIN.replace("https://www.", "")} />

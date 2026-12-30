@@ -30,3 +30,4 @@
 .sent-page .topics-on li{padding:5px 12px;border-radius:var(--r1);background:var(--fill);font-size:var(--t2)}
 .pass-on .btn{min-height:44px}
 .me .pass-on .two-acts .btn{background:var(--fill)}
+.sent-page p{text-wrap:pretty}
