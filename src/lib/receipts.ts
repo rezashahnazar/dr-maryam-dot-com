@@ -26,6 +26,8 @@ export type ReceiptLine = { label: string; qty: number; toman: number };
 export type Receipt = {
   id: string; no: string; office: OfficeId; day: string; name: string; patient: string; email: string | null;
   lines: ReceiptLine[]; paid: { method: Method | "credit"; toman: number; ref: string | null; void: boolean }[]; total: number;
+  /** What had been paid of the same bill before this one, so that the numbers on the paper add up. */
+  earlier: number;
   /** What is still owed after everything, today. */
   owed: number; state: "good" | "changed" | "void"; council: string | null; address: string; phone: string;
 };
@@ -37,17 +39,18 @@ type Row = { id: string; office: OfficeId; year: number; series: string; n: numb
 export async function receiptOf(q: Q, id: string, names = false): Promise<Receipt | null> {
   const r = isId(id) ? await one<Row>(q, "select r.id, r.office, r.year, r.series, r.n, r.patient_id, r.visit_id, r.at, p.name, p.email from clinic.receipts r join clinic.patients p on p.id = r.patient_id where r.id = $1", [id]) : undefined;
   if (!r) return null;
-  const day = today(r.at), [paid, bill, owed, facts] = await Promise.all([
+  const day = today(r.at), [paid, bill, owed, facts, before] = await Promise.all([
     many<Receipt["paid"][number]>(q, "select method, toman, ref, void_at is not null as void from clinic.payments where receipt_id = $1 order by void_at is not null, at, toman desc", [id]),
     many<{ label: string; qty: number; toman: number; kind: string }>(q, `select label, qty, toman, kind from clinic.charges where patient_id = $1 and void_at is null and ${r.visit_id ? "visit_id = $2" : "visit_id is null and day = $2::date"} order by kind = 'discount', at`, [r.patient_id, r.visit_id ?? day]),
     owedBy(q, r.patient_id), factsOf(q),
+    one<{ n: number }>(q, `select coalesce(sum(m.toman), 0)::bigint as n from clinic.payments m where m.patient_id = $1 and m.void_at is null and m.receipt_id is distinct from $3 and m.at < $4 and ${r.visit_id ? "m.visit_id = $2" : "m.visit_id is null and m.day = $2::date"}`, [r.patient_id, r.visit_id ?? day, id, r.at]),
   ]);
   const live = paid.filter((p) => !p.void), off = bill.filter((b) => b.toman < 0).reduce((n, b) => n + b.toman, 0), own = bill.filter((b) => b.toman > 0), known = (b: { label: string }) => b.label === VISIT;
   const lines: ReceiptLine[] = names ? own : [...(own.some(known) ? [{ label: VISIT, qty: 1, toman: own.filter(known).reduce((n, b) => n + b.toman, 0) }] : []), ...(own.some((b) => !known(b)) ? [{ label: NEUTRAL, qty: 1, toman: own.filter((b) => !known(b)).reduce((n, b) => n + b.toman, 0) }] : [])];
   if (off) lines.push({ label: "تخفیف", qty: 1, toman: off });
   const o = offices[r.office], unit = facts.unit[r.office];
   return {
-    id, no: receiptNo(r), office: r.office, day, name: r.name, patient: r.patient_id, email: r.email, lines: lines.map((l) => ({ label: l.label, qty: l.qty, toman: l.toman })), paid, total: live.reduce((n, p) => n + p.toman, 0), owed,
+    id, no: receiptNo(r), office: r.office, day, name: r.name, patient: r.patient_id, email: r.email, lines: lines.map((l) => ({ label: l.label, qty: l.qty, toman: l.toman })), paid, total: live.reduce((n, p) => n + p.toman, 0), earlier: live.length && own.length ? before!.n : 0, owed,
     state: !live.length ? "void" : live.length < paid.length ? "changed" : "good", council: facts.council, address: `${o.address}${unit ? `، واحد ${faDigits(unit)}` : ""}`, phone: o.phone,
   };
 }

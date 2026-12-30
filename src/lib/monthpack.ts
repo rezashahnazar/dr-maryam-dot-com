@@ -162,6 +162,6 @@ export async function moneyNeeds(q: Q, s: Staff, now = today()): Promise<Need[]>
     const e = await one<{ n: number }>(q, "select count(*)::int as n from clinic.money_events where seen_at is null and at > now() - interval '60 days' and (office is null or office = any($1))", [s.offices]);
     if (e?.n) out.push({ key: "money-look", tone: "soon", title: `${faDigits(e.n)} مورد مالی برای دیدن`, detail: "خط‌خورده، برگشت، تخفیف یا اختلاف", href: "/clinic/money?view=look" });
   }
-  if (s.role === "doctor") { const m = await monthWaiting(q, now); if (m) out.push({ key: "money-month", tone: "soon", title: `حساب ${monthName(m)} آماده‌ی بستن است`, detail: "بعد از بستن، برای حسابدار فرستاده می‌شود", href: `/clinic/money?view=report&part=months` }); }
+  if (s.role === "doctor") { const m = await monthWaiting(q, now); if (m) out.push({ key: "money-month", tone: "soon", title: `حساب ${monthName(m)} آماده‌ی بستن است`, detail: "بعد از بستن، برای حسابدار فرستاده می‌شود", href: `/clinic/money?view=report&at=${m}` }); }
   return out;
 }

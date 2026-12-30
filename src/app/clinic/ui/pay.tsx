@@ -62,11 +62,11 @@ type Look = Awaited<ReturnType<typeof payLook>>;
  * day until the patient leaves. Several ways, a tracking number and credit wait behind one line.
  */
 export function PayForm({ patient, name, visit, office, owed, leaves, agreement, amount, tills = [], look: early, close }: { patient: string; name: string; visit?: string | null; office: string; owed: number; leaves?: boolean; agreement?: string; amount?: number; tills?: Till[]; look?: Look; close?: () => void }) {
-  const inSheet = useContext(Close), [first, setFirst] = useState<Method>("pos"), [split, setSplit] = useState(false), [look, setLook] = useState<Look>(early ?? null), form = useRef<HTMLFormElement>(null), [error, setError] = useState(""), [sum, setSum] = useState<number | null>(null);
+  const inSheet = useContext(Close), [first, setFirst] = useState<Method>("pos"), [split, setSplit] = useState(0), [look, setLook] = useState<Look>(early ?? null), form = useRef<HTMLFormElement>(null), [error, setError] = useState(""), [sum, setSum] = useState<number | null>(null);
   useEffect(() => { const w = localStorage.getItem(LAST); if (w && w in methods) setFirst(w as Method); }, []);
   // The bill and the credit are read while the sheet is on its way, so nobody waits for them.
   useEffect(() => { if (early === undefined) void payLook(patient, visit ?? null).then(setLook, () => {}); }, [patient, visit, early]);
-  const debt = look?.owed ?? owed, start = amount ?? (debt > 0 ? debt : null), typed = sum ?? start ?? 0, rest = debt - typed;
+  const debt = look?.owed ?? owed, start = amount ?? (debt > 0 ? debt : null), typed = sum ?? start ?? 0, rest = debt - typed, beside = look ? look.owed - look.lines.reduce((n, l) => n + l.toman, 0) : 0;
   const add = () => { const all = [...(form.current?.querySelectorAll<HTMLInputElement>("input[name=toman]") ?? [])].reduce((n, x) => n + Number(latin(x.value)), 0); setSum(all); return all; };
   const send = (way?: Method | "credit", toman?: number) => {
     const f = new FormData(form.current!), all = toman ?? add();
@@ -75,14 +75,14 @@ export function PayForm({ patient, name, visit, office, owed, leaves, agreement,
     if (toman) f.set("toman", String(toman));
     if (way && way !== "credit") localStorage.setItem(LAST, way);
     window.dispatchEvent(new CustomEvent("clinic:pay", { detail: { form: f, who: name, toman: all } }));
-    setSum(null); setSplit(false); setError("");
+    setSum(null); setSplit(0); setError("");
     (close ?? inSheet)?.();
   };
   const order = [first, ...M.filter((m) => m !== first)], hidden = { patient, visit: visit ?? "", office, agreement: agreement ?? "" };
   return (
     <form ref={form} className="pay stack" onSubmit={(e: FormEvent) => { e.preventDefault(); send(split ? undefined : first); }} onInput={() => { setError(""); add(); }}>
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      {look && look.lines.length > 0 && close && <ul className="lines bill">{look.lines.map((l) => <li key={l.id}><span>{l.label}{l.qty > 1 && ` × ${fa(l.qty)}`}</span><b><bdi dir="ltr">{l.toman < 0 ? "−" : ""}{fa(Math.abs(l.toman))}</bdi></b></li>)}</ul>}
+      {look && look.lines.length > 0 && close && <ul className="lines bill">{look.lines.map((l) => <li key={l.id}><span>{l.label}{l.qty > 1 && ` × ${fa(l.qty)}`}</span><b><bdi dir="ltr">{l.toman < 0 ? "−" : ""}{fa(Math.abs(l.toman))}</bdi></b></li>)}{beside !== 0 && <li className="soft"><span>{beside > 0 ? "مانده از قبل" : "پرداخت‌شده"}</span><b><bdi dir="ltr">{beside < 0 ? "−" : ""}{fa(Math.abs(beside))}</bdi></b></li>}</ul>}
       {!split ? (
         <>
           <div className="f big"><span>مبلغ</span><Toman key={start ?? 0} name="toman" value={start} label="مبلغ" /></div>
@@ -91,10 +91,10 @@ export function PayForm({ patient, name, visit, office, owed, leaves, agreement,
         </>
       ) : (
         <>
-          {[0, 1, 2].map((i) => (
+          {Array.from({ length: split }, (_, i) => (
             <div key={i} className="way">
               <select name="way" defaultValue={order[i]} aria-label="روش">{M.map((m) => <option key={m} value={m}>{methods[m]}</option>)}</select>
-              <Toman name="toman" value={i ? null : start} label={`مبلغ ${fa(i + 1)}`} /><input name="ref" inputMode="numeric" dir="ltr" maxLength={40} placeholder="پیگیری" aria-label="شماره‌ی پیگیری" autoComplete="off" />
+              <Toman name="toman" value={i ? null : start} label={`مبلغ ${fa(i + 1)}`} /><input name="ref" inputMode="numeric" dir="ltr" maxLength={40} placeholder="شماره‌ی پیگیری" aria-label="شماره‌ی پیگیری" autoComplete="off" />
               {tills.length > 1 ? <select name="account" defaultValue="" aria-label="حساب"><option value="">حساب معمول</option>{tills.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : <input type="hidden" name="account" value="" />}
             </div>
           ))}
@@ -105,7 +105,8 @@ export function PayForm({ patient, name, visit, office, owed, leaves, agreement,
       {error && <p className="err" role="alert">{error}</p>}
       {leaves && <label className="check"><input type="checkbox" name="leaves" value="1" defaultChecked /><span>ویزیتش هم تمام شد</span></label>}
       <div className="acts tight">
-        <button type="button" className="text soft" onClick={() => setSplit(!split)}>{split ? "با یک روش" : "چند روش یا شماره‌ی پیگیری"}</button>
+        <button type="button" className="text soft" onClick={() => setSplit(split ? 0 : 2)}>{split ? "با یک روش" : "چند روش یا شماره‌ی پیگیری"}</button>
+        {split === 2 && <button type="button" className="text soft" onClick={() => setSplit(3)}>روش سوم</button>}
         {(look?.credit ?? 0) > 0 && !split && <button type="button" className="text" onClick={() => send("credit", look!.credit)}>{fa(look!.credit)} از اعتبارش</button>}
       </div>
     </form>

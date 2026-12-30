@@ -57,8 +57,8 @@ export async function Home({ s }: { s: Staff }) {
         <Panel title="نیاز به نگاه" guide="fin-look" side={<a href="/clinic/money?view=look">همه</a>} className="flush">
           {asks.length + told.length + (waiting ? 1 : 0) ? <ul className="needs">
             {asks.map((a) => <li key={a.id} className="now"><a href="/clinic/money?view=look"><b>{a.kind === "discount" ? "تخفیف" : a.kind === "refund" ? "برگشت پول" : "هزینه"} {money(a.toman)}، {a.by}</b><small>{a.why}</small></a></li>)}
-            {waiting && s.role === "doctor" && <li className="soon"><a href="/clinic/money?view=report"><b>حساب {monthName(waiting)} آماده‌ی بستن است</b><small>بعد از آن برای حسابدار می‌رود</small></a></li>}
-            {told.map((e) => <li key={e.id} className="soon"><a href={e.link}><b>{eventNames[e.kind]}{e.toman ? `، ${money(Math.abs(e.toman))}` : ""}</b><small>{near(e.day, now)}{e.office && `، ${offices[e.office].name}`}{e.by && `، ${e.by}`}</small></a></li>)}
+            {waiting && s.role === "doctor" && <li className="soon"><a href={`/clinic/money?view=report&at=${waiting}`}><b>حساب {monthName(waiting)} آماده‌ی بستن است</b><small>بعد از آن برای حسابدار می‌رود</small></a></li>}
+            {told.map((e) => <li key={e.id} className="soon"><a href={e.link}><b>{eventNames[e.kind]}{e.toman ? `، ${money(Math.abs(e.toman))}` : ""}</b><small>{near(e.day, now)}{e.detail.where ? `، ${faDigits(e.detail.where)}` : e.office && `، ${offices[e.office].name}`}{e.by && `، ${e.by}`}</small></a></li>)}
           </ul> : <Empty>چیز غیرعادی نیست.</Empty>}
         </Panel>
       </div>

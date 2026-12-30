@@ -144,7 +144,7 @@ export async function closeTills(db: Db, s: Staff, office: string, day: string, 
     await c.query("insert into clinic.closes (office, day, expected, counted, parts, note, staff_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (office, day) do update set expected = excluded.expected, counted = excluded.counted, parts = excluded.parts, note = excluded.note, staff_id = excluded.staff_id, at = now()", [office, day, ...json, words, s.id]);
     await c.query("insert into clinic.counts (office, day, parts, note, staff_id) values ($1, $2, $3, $4, $5)", [office, day, json[2], words, s.id]);
     const off = Object.values(parts).reduce((n, p) => n + p.counted - p.expected, 0), any = Object.values(parts).some((p) => p.counted !== p.expected);
-    if (any && s.role !== "doctor") await tell(c, { kind: "difference", about: `${office} ${day}`, office: office as OfficeId, toman: off, day, link: `/clinic/money?view=day&office=${office}&day=${day}`, staff: s.id, detail: { why: words ?? Object.values(parts).find((p) => p.why)?.why ?? null } });
+    if (any && s.role !== "doctor") await tell(c, { kind: "difference", about: `${office} ${day}`, office: office as OfficeId, toman: off || null, day, link: `/clinic/money?view=day&office=${office}&day=${day}`, staff: s.id, detail: { why: words ?? Object.values(parts).find((p) => p.why)?.why ?? null, where: Object.values(parts).filter((p) => p.counted !== p.expected).map((p) => `${p.name} ${Math.abs(p.counted - p.expected).toLocaleString("fa-IR")} ${p.counted > p.expected ? "بیشتر" : "کمتر"}`).join("، ") } });
     await log(c, s.id, "day.close", { detail: { office, day } });
   });
 }

@@ -3,7 +3,7 @@ import { art } from "@/content/cardart";
 import { methodName } from "@/content/money";
 import { doctor, offices } from "@/content/practice";
 import type { Shape } from "./cardface";
-import { faDigits, longDay, persianParts } from "./days";
+import { faDigits, longDay, persianParts, shortDay, today } from "./days";
 import { printFile } from "./pdf";
 import type { Receipt } from "./receipts";
 import { boxOf, together, words } from "./typeset";
@@ -34,7 +34,8 @@ export function receiptPage(r: Receipt): Shape[] {
   out.push(boxOf(L, y, R - L, 19, SAND, 2.4));
   t("دریافت شد", R - 5, y + 11.8, 4.2); t(`${money(r.total)} تومان`, L + 5, y + 12.4, 6, WINE, "end"); y += 27;
   for (const p of r.paid.filter((x) => !x.void)) row(`${methodName[p.method]}${p.ref ? `، پیگیری ${faDigits(p.ref)}` : ""}`, money(p.toman), { size: 3.4, fill: SOFT, step: 6.4 });
-  if (r.owed > 0) { y += 1.5; row("مانده", money(r.owed), { size: 3.8 }); }
+  if (r.earlier) row("پرداخت‌های قبلی", money(r.earlier), { size: 3.4, fill: SOFT, step: 6.4 });
+  if (r.owed > 0 && r.state !== "void") { y += 1.5; row(`مانده تا ${shortDay(today())}`, money(r.owed), { size: 3.8 }); }
   if (r.state === "changed") t("این رسید پس از صدور اصلاح شده است.", R - 5, y + 2, 3.2, RED);
   if (r.state === "void") { out.push(boxOf(W / 2 - 24, 108, 48, 18, RED, 3)); t("باطل شد", W / 2, 119.6, 7.5, "#fffdfb", "middle"); }
 

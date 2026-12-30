@@ -18,7 +18,7 @@ const kinds = { discount: "تخفیف", refund: "برگشت پول", expense: "�
 /** What waits for her yes, what was unusual, and who did what. */
 export async function Look({ s }: { s: Staff }) {
   const db = pool(), now = today(), [first] = persianMonth(now), [asks, fresh, seen, people] = await Promise.all([moneyAsks(db, s), events(db, s.offices), events(db, s.offices, true, 20), hands(db, s.offices, first, now)]);
-  const Told = ({ e, old }: { e: (typeof fresh)[number]; old?: boolean }) => <li className={old ? "other" : ""}><span><a href={e.link}>{eventNames[e.kind]}</a><small>{near(e.day, now)}{e.office && `، ${offices[e.office].name}`}{e.by && `، ${e.by}`}{e.detail.why && `، ${e.detail.why}`}{e.detail.name && `، ${e.detail.name}`}{e.detail.account && `، ${faDigits(e.detail.n ?? 0)} پرداخت، ${e.detail.account}`}{e.detail.month && `، ${e.detail.month}`}</small></span><b>{e.toman ? <Signed n={e.toman} /> : ""}</b>{!old && <Act action={eventOk} now="gone"><Hidden id={e.id} /><button className="text soft" type="submit">دیدم</button></Act>}</li>;
+  const Told = ({ e, old }: { e: (typeof fresh)[number]; old?: boolean }) => <li className={old ? "other" : ""}><span><a href={e.link}>{eventNames[e.kind]}</a><small>{near(e.day, now)}{e.office && !e.detail.where && `، ${offices[e.office].name}`}{e.by && `، ${e.by}`}{e.detail.where && `، ${faDigits(e.detail.where)}`}{e.detail.why && `، ${e.detail.why}`}{e.detail.name && `، ${e.detail.name}`}{e.detail.account && `، ${faDigits(e.detail.n ?? 0)} پرداخت، ${e.detail.account}`}{e.detail.month && `، ${e.detail.month}`}</small></span><b>{e.toman ? <Signed n={e.toman} /> : ""}</b>{!old && <Act action={eventOk} now="gone"><Hidden id={e.id} /><button className="text soft" type="submit">دیدم</button></Act>}</li>;
   return (
     <div className="two">
       <div className="col">
@@ -43,7 +43,7 @@ export async function Rows({ s, q }: { s: Staff; q: Record<string, string | unde
   const tabs: What[] = ["in", "bill", "off", "back", "void", ...(s.role === "assistant" ? [] : (["out"] as const))];
   return (
     <>
-      <nav className="tabs">{tabs.map((w) => <a key={w} href={filterUrl({ what: w, from: f.from, to: f.to, office: f.office })} aria-current={w === f.what ? "page" : undefined}>{whatName[w]}</a>)}{!tabs.includes(f.what) && <a href={filterUrl(f)} aria-current="page">{whatName[f.what]}</a>}</nav>
+      <nav className="tabs wrap">{tabs.map((w) => <a key={w} href={filterUrl({ what: w, from: f.from, to: f.to, office: f.office })} aria-current={w === f.what ? "page" : undefined}>{whatName[w]}</a>)}{!tabs.includes(f.what) && <a href={filterUrl(f)} aria-current="page">{whatName[f.what]}</a>}</nav>
       <Panel title={about} side={<span className="money"><b><Signed n={sum} /></b><i> تومان، {faDigits(n)} ردیف</i></span>} className="flush">
         {rows.length ? <ul className="lines">{rows.map((r) => <li key={r.id}><span>{r.href ? <a href={r.href}>{r.title}</a> : r.title}<small>{shortDay(r.day)}{r.sub && `، ${r.sub}`}</small></span><b><Signed n={r.toman} /></b></li>)}</ul> : <Empty>در این بازه چیزی نیست.</Empty>}
         {n > rows.length && <p className="hint pad">{faDigits(rows.length)} ردیف تازه‌تر نشان داده شده است. برای همه، از «گزارش» خروجی بگیرید.</p>}

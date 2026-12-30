@@ -547,7 +547,7 @@ export const moneyMove = act(async (s, f) => {
 export const moveVoid = act(async (s, f) => (await voidTransfer(pool(), s, text(f, "id"), text(f, "why")), said("خط خورد.")));
 export const tillsClose = act(async (s, f) => {
   const n = (k: string) => { const raw = latinDigits(text(f, k)).replace(/[\s,،٬\u200e\u200f]/g, "").replace("−", "-"); return /^-?\d+$/.test(raw) ? Number(raw) : NaN; };
-  await closeTills(pool(), s, text(f, "office"), text(f, "day"), (list) => list.filter((t) => typeof f.get(`n.${t.id}`) === "string").map((t) => ({ account: t.id, counted: n(`n.${t.id}`), why: text(f, `why.${t.id}`, 200) })), text(f, "note"));
+  await closeTills(pool(), s, text(f, "office"), text(f, "day"), (list) => list.filter((t) => text(f, `n.${t.id}`)).map((t) => ({ account: t.id, counted: n(`n.${t.id}`), why: text(f, `why.${t.id}`, 200) })), text(f, "note"));
   return said("حساب روز بسته شد.");
 });
 export const moneyAnswer = act(async (s, f) => { const yes = text(f, "yes") === "1", kind = await answerMoney(pool(), s, text(f, "id"), yes); return said(yes ? ({ discount: "تخفیف ثبت شد.", refund: "برگشت پول ثبت شد.", expense: "هزینه ثبت شد." } as const)[kind] : "رد شد."); });

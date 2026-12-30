@@ -9,6 +9,7 @@ import { many, one, type Db } from "./db";
 import { agree } from "./instalments";
 import { addExpense, addLine, discount, take } from "./money";
 import { shutMonth } from "./monthpack";
+import { itemName } from "./pricebook";
 import type { Grid } from "./sheets";
 import type { Staff } from "./staff";
 
@@ -16,18 +17,28 @@ type Team = { doctor: Staff; assistant: Staff; tehran: Staff };
 const M = 1_000_000, patient = (n: number) => `00000003-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export async function financeDemo(db: Db, { doctor, assistant, tehran }: Team, now = today()) {
   const q = db.query, [first] = persianMonth(now), start = addPersianMonths(first, -12), back: { day: string; office: OfficeId; n: number; toman: number; method: string; k: number }[] = [];
-  // A year of ordinary days, a little better in each season, so there is something to compare with.
+  // A year of ordinary days, a little better in each season, so there is something to compare with. Those who came then are
+  // people of their own, so that the few this demonstration tells about keep a history that can be read.
+  const firsts = ["نگین", "ستاره", "مهتاب", "سمیرا", "پگاه", "رها", "نازنین", "بهناز"], lasts = ["آذری", "نیکو", "سپهری", "مرادی", "کاویان", "روشن"], crowd = firsts.flatMap((a, i) => lasts.map((b, j) => ({ id: patient(100 + i * 6 + j), name: `${a} ${b}`, mobile: `0900000${2000 + i * 6 + j}`, year: 1345 + ((i * 7 + j * 5) % 38), office: (i + j) % 3 === 2 ? "tehran" : "karaj" })));
+  await q("insert into clinic.patients (id, name, mobile, birth_year, office, created_by, created_at) select r.id, r.name, r.mobile, r.year, r.office, $2, $3::date - interval '3 days' from jsonb_to_recordset($1::jsonb) as r(id uuid, name text, mobile text, year int, office text)", [JSON.stringify(crowd), assistant.id, start]);
   const known = (await one<{ d: string }>(db, "select min(day) as d from clinic.payments where day > $1::date - 60", [now]))!.d;
   let k = 0;
   for (let d = start; d < known; d = addDays(d, 1)) {
     const office = officeOn(weekdayOf(d));
     if (!office) continue;
     const age = Math.round((Date.parse(now) - Date.parse(d)) / 864e5);
-    for (let i = 0; i < 2 + ((k * 7 + i) % 2); i++, k++) back.push({ day: d, office, n: (k * 5) % 18, k, toman: (2 + ((k * 11) % 7) + (age < 200 ? 1 : 0)) * M + ((k * 3) % 2) * 500_000, method: ["pos", "pos", "card", "cash"][k % 4]! });
+    for (let i = 0; i < 2 + ((k * 7 + i) % 2); i++, k++) back.push({ day: d, office, n: 100 + ((k * 7) % 48), k, toman: (2 + ((k * 11) % 7) + (age < 200 ? 1 : 0)) * M + ((k * 3) % 2) * 500_000, method: ["pos", "pos", "card", "cash"][k % 4]! });
   }
+  // One or two more people on each day of this month than the rest of the demonstration needs, so the month reads like a month.
+  for (let d = first; d < now; d = addDays(d, 1)) { const office = officeOn(weekdayOf(d)); if (office) back.push({ day: d, office, n: 100 + ((k * 7) % 48), k: k++, toman: (4 + (k % 3)) * M, method: ["pos", "card", "pos", "cash"][k % 4]! }); }
   await q(`insert into clinic.visits (id, code, office, day, clock, name, mobile, patient_id, status, source, created_at) select ('00000014-0000-4000-8000-' || lpad(r.k::text, 12, '0'))::uuid, 'Y' || (2000 + r.k), r.office, r.day, '17:00', p.name, p.mobile, p.id, 'done', 'phone', r.day from jsonb_to_recordset($1::jsonb) as r(k int, office text, day date, patient uuid) join clinic.patients p on p.id = r.patient`, [JSON.stringify(back.map((b) => ({ ...b, patient: patient(b.n) })))]);
   for (const [t, cols, vals] of [["charges", "label", "'ویزیت و خدمات'"], ["payments", "method", "r.method"]] as const) await q(`insert into clinic.${t} (patient_id, visit_id, office, day, toman, staff_id, ${cols}) select r.patient, ('00000014-0000-4000-8000-' || lpad(r.k::text, 12, '0'))::uuid, r.office, r.day, r.toman, case r.office when 'karaj' then $2::uuid else $3::uuid end, ${vals} from jsonb_to_recordset($1::jsonb) as r(k int, office text, day date, patient uuid, toman bigint, method text)`, [JSON.stringify(back.map((b) => ({ ...b, patient: patient(b.n) }))), assistant.id, tehran.id]);
   for (let m = start, i = 0; m < first; m = addPersianMonths(m, 1), i++) for (const [office, kind, label, toman, on] of [["karaj", "rent", "اجاره‌ی مطب کرج", 9 * M, 2], ["tehran", "rent", "اجاره‌ی مطب تهران", 12 * M, 3], [null, "salary", "حقوق دستیارها", 14 * M, 20], [null, "bills", "برق، گاز و اینترنت", (2 + (i % 3)) * M, 12], ["karaj", "stock", "خرید مواد", (8 + ((i * 5) % 9)) * M, 8], [null, "ads", "ساخت ریل", (i % 2 ? 3 : 0) * M, 15]] as const) if (toman && !(m >= addPersianMonths(first, -1) && kind === "rent")) await q("insert into clinic.expenses (office, day, kind, label, toman, staff_id) values ($1, $2, $3, $4, $5, $6)", [office, addDays(m, on), kind, label, toman, doctor.id]);
+  // What was done, by the names of the price list, so that each treatment has something to say about itself
+  const did = ["botox-area", "filler-juvax", "meso-lightening", "botox-face", "prp-face", "mesogel-luxiva", "co2-face"], call = did.map((id) => ({ id, name: itemName(id) }));
+  await q("alter table clinic.charges disable trigger user");
+  await q("update clinic.charges c set item = d.id, label = d.name from (select value ->> 'id' as id, value ->> 'name' as name, n from jsonb_array_elements($1::jsonb) with ordinality as x(value, n)) d where c.label = 'ویزیت و خدمات' and c.kind = 'line' and c.treatment_id is null and (c.toman / 500000 + extract(day from c.day)::int) % 9 = d.n", [JSON.stringify(call)]);
+  await q("alter table clinic.charges enable trigger user");
   // Every payment has its hour and its receipt.
   await q("alter table clinic.payments disable trigger user");
   await q("update clinic.payments m set at = ((m.day + coalesce(v.clock, '17:00')::time + interval '25 minutes') at time zone 'Asia/Tehran') from clinic.visits v where v.id = m.visit_id and m.day < $1", [now]);
@@ -53,7 +64,7 @@ export async function financeDemo(db: Db, { doctor, assistant, tehran }: Team, n
   await importBank(db, doctor, { account: pos.id, grid, map: planBank(grid, pos).map, name: "gardesh-karaj.xlsx", hash: "demo" });
   // Two people who pay in parts, one a little late
   for (const [n, office, total, first_, s] of [[8, "tehran", 18 * M, -6, tehran], [13, "karaj", 9 * M, 12, assistant]] as const) {
-    const at = { patient: patient(n), visit: null, office }; await addLine(db, doctor, at, { label: "ویزیت و خدمات", toman: total }); const owed = await one<{ n: number }>(db, "select (coalesce((select sum(toman) from clinic.charges where patient_id = $1 and void_at is null), 0) - coalesce((select sum(toman) from clinic.payments where patient_id = $1 and void_at is null), 0))::bigint as n", [patient(n)]), third = Math.floor(owed!.n / 3 / 1000) * 1000;
+    const at = { patient: patient(n), visit: null, office }; await addLine(db, doctor, at, { item: n === 8 ? "filler-body" : "prp-scalp", qty: 3, toman: total / 3 }); const owed = await one<{ n: number }>(db, "select (coalesce((select sum(toman) from clinic.charges where patient_id = $1 and void_at is null), 0) - coalesce((select sum(toman) from clinic.payments where patient_id = $1 and void_at is null), 0))::bigint as n", [patient(n)]), third = Math.floor(owed!.n / 3 / 1000) * 1000;
     if (third > 0) { const id = await agree(db, s, { patient: patient(n), visit: null, office, parts: [0, 1, 2].map((i) => ({ due: addPersianMonths(now, i), toman: i ? third : owed!.n - 2 * third })) }); await q("alter table clinic.agreements disable trigger user"); await q("update clinic.agreements set at = at - interval '20 days', parts = $2 where id = $1", [id, JSON.stringify([0, 1, 2].map((i) => ({ due: addPersianMonths(addDays(now, first_), i), toman: i ? third : owed!.n - 2 * third })))]); await q("alter table clinic.agreements enable trigger user"); }
   }
   // Today: a bill for whoever is in the office, and two things that wait for the doctor

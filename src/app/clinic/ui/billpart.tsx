@@ -15,6 +15,7 @@ import type { Staff } from "@/lib/staff";
 import { lineVoid, partsEnd, payBack, payWay, receiptMail } from "../actions";
 import { LineForm, OffForm, PartsForm } from "./billadd";
 import { Act, Sheet, Toman } from "./client";
+import { Cross, Dots } from "./dots";
 import { Hidden, money, Panel } from "./parts";
 import { PayForm, PaySheet } from "./pay";
 
@@ -25,12 +26,14 @@ export async function BillPart({ s, p, visit, live, office, owed, credit, lines 
     one<{ toman: number }>(db, "select unit_toman as toman from clinic.charges where label = $1 and office = $2 and unit_toman is not null and void_at is null order by at desc limit 1", [VISIT, office])]);
   const at = office === "karaj" ? 0 : 1, groups = priceGroups.map((g) => ({ name: g.name, items: g.items.flatMap((i) => { const n = prices?.figures[i.id]?.[at]; return n ? [{ id: i.id, name: i.name, toman: n * 1000 }] : []; }) })).filter((g) => g.items.length), x = { patient: p.id, visit, office };
   const next = plan?.parts.find((k) => k.left > 0), boss = s.role !== "assistant", bank = tills.filter((t) => t.kind !== "box"), days = Array.from({ length: 7 }, (_, i) => addPersianMonths(now, i)).map((d) => ({ value: shortDay(d), label: d === now ? "امروز" : longDay(d) }));
+  // What is agreed in parts has its own row and its own button; the form below is for the rest, if there is any.
+  const beside = plan ? Math.max(0, owed - plan.left) : owed, sum = beside || owed, form = <PayForm key={owed} patient={p.id} name={p.name} visit={visit} office={office} owed={sum} leaves={live && s.role === "assistant"} tills={bank} look={{ owed: sum, credit, lines: [] }} />;
   return (
     <Panel guide="rec-pay" title="پرداخت" side={<b className={owed > 0 ? "owes" : "ok"}>{owed > 0 ? `${money(owed)} مانده` : owed < 0 ? `${money(-owed)} پیش‌پرداخت` : "تسویه"}</b>}>
       {bill.lines.length > 0 && (
         <ul className="lines bill">{bill.lines.map((l) => (
           <li key={l.id}><span>{l.label}{l.qty > 1 && ` × ${money(l.qty)}`}{l.why && <small>{l.why}</small>}</span><b><Minus n={l.toman} /></b>
-            {!l.treatment && <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set" now="void"><Hidden id={l.id} table="charges" /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>
+            {!l.treatment && <Dots title={l.label}><Cross id={l.id} table="charges" /></Dots>}</li>
         ))}</ul>
       )}
       <div className="do start">
@@ -41,7 +44,7 @@ export async function BillPart({ s, p, visit, live, office, owed, credit, lines 
         <div className="due"><p><b>{next.late ? "قسط عقب‌افتاده" : "قسط بعدی"}</b><small className={next.late ? "bad" : ""}>{near(next.due, now)}، {shortDay(next.due)}</small></p><b>{money(next.left)}</b>
           <PaySheet label="گرفتم" patient={p.id} name={p.name} visit={visit} office={office} owed={owed} amount={next.left} agreement={plan!.id} tills={bank} /></div>
       )}
-      <PayForm key={owed} patient={p.id} name={p.name} visit={visit} office={office} owed={plan ? Math.max(0, owed - plan.left) || (next?.left ?? owed) : owed} leaves={live && s.role === "assistant"} tills={bank} look={{ owed: plan ? Math.max(0, owed - plan.left) || (next?.left ?? owed) : owed, credit, lines: [] }} />
+      {next && !beside ? <details className="more wide"><summary>پرداختی جز قسط</summary>{form}</details> : form}
       {plan ? (
         <details className="more wide"><summary>قسط‌ها، {money(plan.left)} مانده</summary>
           <ul className="lines">{plan.parts.map((k) => <li key={k.due}><span>{longDay(k.due)}<small className={k.late ? "bad" : ""}>{k.left === 0 ? "پرداخت شد" : k.late ? "عقب افتاده" : near(k.due, now)}</small></span><b className={k.left ? "" : "ok"}>{money(k.left || k.toman)}</b></li>)}</ul>
@@ -56,8 +59,8 @@ export async function BillPart({ s, p, visit, live, office, owed, credit, lines 
       <li key={l.id} className={`${l.type}${l.void_at ? " void" : ""}`}>
         <span>{l.type === "payment" ? `${l.toman < 0 ? "برگشت پول، " : ""}${methodName[l.label as Method]}` : `${l.label}${l.qty > 1 ? ` × ${money(l.qty)}` : ""}`}<small>{shortDay(l.day)}{l.by && `، ${l.by}`}{l.office !== office && `، ${offices[l.office].name}`}{l.void_at && l.why && `، ${l.why}`}</small></span>
         <b><Minus n={l.toman} /></b>
-        {!l.void_at && (l.receipt || l.back > 0) && l.type === "payment" ? <Sheet icon className="dots" title={`${money(Math.abs(l.toman))} تومان`} label={<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></g></svg>}><Detail l={l} /></Sheet>
-          : !l.void_at && !l.treatment && (boss || l.type === "charge") ? <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set" now="void"><Hidden id={l.id} table={l.type === "charge" ? "charges" : "payments"} /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details> : null}
+        {!l.void_at && (l.receipt || l.back > 0) && l.type === "payment" ? <Dots title={`${money(Math.abs(l.toman))} تومان`}><Detail l={l} /></Dots>
+          : !l.void_at && !l.treatment && (boss || l.type === "charge") ? <Dots title={l.type === "charge" ? l.label : `${money(Math.abs(l.toman))} تومان`}><Cross id={l.id} table={l.type === "charge" ? "charges" : "payments"} /></Dots> : null}
       </li>
     );
     return (

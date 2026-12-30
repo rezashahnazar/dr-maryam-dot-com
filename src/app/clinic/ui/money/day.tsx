@@ -47,14 +47,14 @@ export async function Day({ s, office, day }: { s: Staff; office: OfficeId; day:
         <Panel guide="money-close" title="بستن حساب روز" side={<MoveSheet s={s} office={office} />}>
           {close ? (
             <>
-              <ul className="tills">{parts.map(([id, p]) => { const was = p.counted - p.expected, is = p.counted - (live(id) ?? p.expected); return <li key={id}><span>{p.name}<small>{p.why}</small></span><span className="soft">{money(p.counted)}</span><b className={is ? "bad" : "ok"}>{is ? <bdi dir="ltr">{is > 0 ? "+" : "−"}{money(Math.abs(is))}</bdi> : was ? "روشن شد" : "درست"}</b></li>; })}</ul>
+              <ul className="tills">{parts.map(([id, p]) => { const was = p.counted - p.expected, is = p.counted - (live(id) ?? p.expected); return <li key={id}><span>{p.name}{was !== 0 && <small>{p.why ?? close.note}</small>}</span><span className="soft">{money(p.counted)}</span><b className={is ? "bad" : "ok"}>{is ? <bdi dir="ltr">{is > 0 ? "+" : "−"}{money(Math.abs(is))}</bdi> : was ? "روشن شد" : "درست"}</b></li>; })}</ul>
               {!parts.length && <table className="count"><thead><tr><th /><th>در سیستم</th><th>شمرده‌شده</th><th>اختلاف</th></tr></thead><tbody>{M.map((m) => { const d = close.counted[m] - close.expected[m]; return <tr key={m}><th>{methods[m]}</th><td>{money(close.expected[m])}</td><td>{money(close.counted[m])}</td><td className={d ? "bad" : "ok"}>{d ? <bdi dir="ltr">{d > 0 ? "+" : "−"}{money(Math.abs(d))}</bdi> : "درست"}</td></tr>; })}</tbody></table>}
               {why.length > 0 && <ul className="reasons">{why.map((r, i) => <li key={i}><p>{reasonText(r)}</p>{r.kind === "way" ? <Act action={payWay} now="gone"><Hidden id={r.payment} account={r.account} /><button className="btn small" type="submit">همین است، اصلاح شود</button></Act> : r.kind === "twice" && s.role !== "assistant" ? <Act action={lineVoid} now="gone"><Hidden id={r.payment} table="payments" why="دو بار ثبت شده بود" /><button className="btn small" type="submit">یکی خط بخورد</button></Act> : r.kind === "unwritten" ? <a className="btn small ghost" href={`/clinic/patients/${r.patient}`}>باز کردن حسابش</a> : null}</li>)}</ul>}
               <p className="hint">بسته شد{close.by && `، ${close.by}`}{close.note && `. ${close.note}`}</p>
               {M.some((m) => sum[m] !== close.expected[m]) && <p className="bad">بعد از بستن، دریافتی این روز تغییر کرده است.</p>}
-              {s.role !== "assistant" && <details className="more"><summary>شمارش دوباره</summary><CloseForm key={close.at.getTime()} office={office} day={day} label={dayName(day)} tills={tills.map((t) => ({ id: t.id, name: t.name, expected: t.expected, note: noteOf(t) }))} /></details>}
+              {s.role !== "assistant" && <details className="more"><summary>شمارش دوباره</summary><CloseForm key={close.at.getTime()} office={office} day={day} label={dayName(day)} tills={tills.map((t) => ({ id: t.id, name: t.name, expected: t.expected, note: noteOf(t), free: t.kind === "box" }))} /></details>}
             </>
-          ) : <CloseForm key={`${office}${day}${total}`} office={office} day={day} label={dayName(day)} tills={tills.map((t) => ({ id: t.id, name: t.name, expected: t.expected, note: noteOf(t) }))} />}
+          ) : <CloseForm key={`${office}${day}${total}`} office={office} day={day} label={dayName(day)} tills={tills.map((t) => ({ id: t.id, name: t.name, expected: t.expected, note: noteOf(t), free: t.kind === "box" }))} />}
         </Panel>
       </div>
     </>

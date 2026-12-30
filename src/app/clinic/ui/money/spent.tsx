@@ -7,8 +7,9 @@ import { budgets, filterUrl } from "@/lib/finance";
 import { aiOn } from "@/lib/model";
 import { expensesIn, obligations, periods, type Period } from "@/lib/money";
 import type { Staff } from "@/lib/staff";
-import { lineVoid, obligation, obligationDone, obligationDrop } from "../../actions";
+import { obligation, obligationDone, obligationDrop } from "../../actions";
 import { Act, Sheet, Toman } from "../client";
+import { Cross, Dots } from "../dots";
 import { Empty, Hidden, money, Panel } from "../parts";
 import { ExpenseForm } from "./client";
 import { MoveSheet } from "./day";
@@ -29,7 +30,7 @@ export async function Spent({ s }: { s: Staff }) {
         <div className="col">
           {months.length ? months.map(({ m, list: l }) => (
             <Panel key={m} title={monthName(m)} side={<a href={filterUrl({ what: "out", from: m, to: persianMonth(m)[1] })}>{money(l.filter((e) => !e.void_at).reduce((n, e) => n + e.toman, 0))}</a>} className="flush">
-              <ul className="lines">{l.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{shortDay(e.day)}، {expenseKinds[e.kind]}{e.payee && `، ${e.payee}`}، {e.office ? offices[e.office].name : "هر دو مطب"}{e.account && `، ${e.account}`}</small></span><b><Signed n={e.toman} /></b>{e.paper && <a className="text soft" href={`/clinic/money/paper/${e.paper}`} target="_blank" rel="noopener">فاکتور</a>}{boss && !e.void_at && <details className="more"><summary>خط زدن</summary><Act action={lineVoid} className="set" now="void"><Hidden id={e.id} table="expenses" /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>)}</ul>
+              <ul className="lines">{l.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{shortDay(e.day)}، {expenseKinds[e.kind]}{e.payee && `، ${e.payee}`}، {e.office ? offices[e.office].name : "هر دو مطب"}{e.account && `، ${e.account}`}</small></span><b><Signed n={e.toman} /></b>{(e.paper || (boss && !e.void_at)) && <Dots title={e.label}>{e.paper && <a className="btn ghost wide" href={`/clinic/money/paper/${e.paper}`} target="_blank" rel="noopener">عکس فاکتور</a>}{boss && !e.void_at && <Cross id={e.id} table="expenses" />}</Dots>}</li>)}</ul>
             </Panel>
           )) : <Panel><Empty>هزینه‌ای ثبت نشده است. از فاکتور عکس بگیرید تا خودش پر شود.</Empty></Panel>}
         </div>

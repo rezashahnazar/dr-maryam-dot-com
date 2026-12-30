@@ -8,6 +8,7 @@ import { importName, pastImports } from "@/lib/imports";
 import type { Staff } from "@/lib/staff";
 import { bankLine, bankMatch, bankRest, importUndo, moveVoid } from "../../actions";
 import { Act, Sheet } from "../client";
+import { Cross, Dots } from "../dots";
 import { Empty, Hidden, money, Panel } from "../parts";
 import { FileSheet } from "./client";
 import { MoveSheet } from "./day";
@@ -49,7 +50,7 @@ export async function Bank({ s, account }: { s: Staff; account?: string }) {
         </div>
         <div className="col">
           <Panel title="جابه‌جایی پول" side={<MoveSheet s={s} />} className="flush">
-            {moved.length ? <ul className="lines">{moved.slice(0, 12).map((t) => <li key={t.id} className={t.void_at ? "void" : ""}><span>{t.from ?? "پزشک"} به {t.to ?? "پزشک"}<small>{shortDay(t.day)}{t.by && `، ${t.by}`}{t.ref && `، پیگیری ${faDigits(t.ref)}`}</small></span><b>{money(t.toman)}</b>{!t.void_at && <details className="more"><summary>خط زدن</summary><Act action={moveVoid} className="set" now="void"><Hidden id={t.id} /><input name="why" required minLength={3} placeholder="چرا؟" aria-label="دلیل" /><button className="btn danger small" type="submit">خط بخورد</button></Act></details>}</li>)}</ul> : <Empty>پولی که به بانک می‌برید یا برمی‌دارید اینجا می‌آید.</Empty>}
+            {moved.length ? <ul className="lines">{moved.slice(0, 12).map((t) => <li key={t.id} className={t.void_at ? "void" : ""}><span>{t.from ?? "پزشک"} به {t.to ?? "پزشک"}<small>{shortDay(t.day)}{t.by && `، ${t.by}`}{t.ref && `، پیگیری ${faDigits(t.ref)}`}</small></span><b>{money(t.toman)}</b>{!t.void_at && <Dots title={`${money(t.toman)} تومان`}><Cross id={t.id} action={moveVoid} /></Dots>}</li>)}</ul> : <Empty>پولی که به بانک می‌برید یا برمی‌دارید اینجا می‌آید.</Empty>}
           </Panel>
           <Panel title="اختلاف‌های سه ماه" guide="fin-off" className="flush">
             {off.length ? <ul className="lines">{off.slice(0, 12).map((d, i) => <li key={i}><span><a href={`/clinic/money?view=day&office=${d.office}&day=${d.day}`}>{longDay(d.day)}</a><small>{d.name}{d.why && `، ${d.why}`}{d.settled && "، بعد روشن شد"}</small></span><b className={d.settled ? "soft" : "bad"}><bdi dir="ltr">{d.counted > d.expected ? "+" : "−"}{money(Math.abs(d.counted - d.expected))}</bdi></b></li>)}</ul> : <Empty>هر روزی که بسته شده، درست بوده است.</Empty>}

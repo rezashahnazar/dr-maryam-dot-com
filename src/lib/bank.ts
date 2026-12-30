@@ -76,7 +76,8 @@ export async function importBank(db: Db, s: Staff, x: { account: string; grid: G
     const matched = await autoMatch(c, s, a, id), left = await leftOf(c, a.id), missing = await notInBank(c, a);
     if (missing.length) await tell(c, { kind: "bank", about: `${a.id} ${id}`, office: a.office, toman: missing.reduce((n, m) => n + m.toman, 0), link: `/clinic/money?view=bank&account=${a.id}`, detail: { n: missing.length, account: a.name } });
     await log(c, s.id, "bank.import", { detail: { account: a.name, rows: fresh.length } });
-    return { made: fresh.length, same: all.length - fresh.length, matched, left: left.length, fees: [...perDay.values()].reduce((n, v) => n + v, 0) };
+    const fees = (await one<{ n: number }>(c, "select coalesce(sum(toman), 0)::bigint as n from clinic.expenses where import_id = $1 and kind = 'bank' and void_at is null", [id]))!.n;
+    return { made: fresh.length, same: all.length - fresh.length, matched, left: left.length, fees };
   });
 }
 

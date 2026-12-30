@@ -12,7 +12,7 @@ import { AiMark } from "../mark";
 const fa = (n: number) => n.toLocaleString("fa-IR"), num = (s: string) => { const t = s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))); return /\d/.test(t) ? Number(t.replace(/\D/g, "")) * (/^\s*[-−]/.test(t) ? -1 : 1) : null; };
 
 /* the end of the day */
-export type Count = { id: string; name: string; expected: number; note: string | null };
+export type Count = { id: string; name: string; expected: number; note: string | null; /** The small-cash box is counted when someone has the time, not every evening. */ free?: boolean };
 /** What was counted beside what should be there. The difference shows itself while the number is typed, and asks why. */
 export function CloseForm({ office, day, label, tills }: { office: string; day: string; label: string; tills: Count[] }) {
   const [n, setN] = useState<Record<string, number | null>>(() => Object.fromEntries(tills.map((t) => [t.id, t.expected === 0 ? 0 : null])));
@@ -23,7 +23,7 @@ export function CloseForm({ office, day, label, tills }: { office: string; day: 
         const off = n[t.id] === null || n[t.id] === undefined ? 0 : n[t.id]! - t.expected;
         return (
           <div key={t.id} className="till">
-            <div className="f row"><span>{t.name}<small>باید {fa(t.expected)} باشد{t.note && `، ${t.note}`}</small></span><div onInput={(e) => setN((x) => ({ ...x, [t.id]: num((e.target as HTMLInputElement).value) }))}><Toman name={`n.${t.id}`} value={t.expected === 0 ? 0 : null} required label={`شمرده‌شده در ${t.name}`} /></div></div>
+            <div className="f row"><span>{t.name}<small>باید {fa(t.expected)} باشد{t.note && `، ${t.note}`}{t.free && "، اگر شمردید"}</small></span><div onInput={(e) => setN((x) => ({ ...x, [t.id]: num((e.target as HTMLInputElement).value) }))}><Toman name={`n.${t.id}`} value={t.expected === 0 ? 0 : null} required={!t.free} label={`شمرده‌شده در ${t.name}`} /></div></div>
             {n[t.id] !== null && n[t.id] !== undefined && off === 0 && t.expected !== 0 && <p className="ok">درست است</p>}
             {off !== 0 && <div className="why"><b className="bad">{fa(Math.abs(off))} {off > 0 ? "بیشتر" : "کمتر"}</b><input name={`why.${t.id}`} required minLength={3} maxLength={200} placeholder="چرا؟ اگر نمی‌دانید، بنویسید نمی‌دانم" aria-label={`دلیل اختلاف ${t.name}`} autoComplete="off" /></div>}
           </div>
@@ -121,6 +121,9 @@ export function FileSheet({ kind, account, label, title, hint, empty, className 
   const again = () => { setFile(null); setSeen(null); setDone(null); setError(""); if (input.current) input.current.value = ""; };
   const set = (role: string, i: number) => { if (!file || !seen) return; const cols = { ...seen.map.cols }; for (const k of Object.keys(cols)) if (cols[k] === i) delete cols[k]; if (i < 0) delete cols[role]; else cols[role] = i; void ask(file, { map: { ...seen.map, cols } }); };
   const width = seen ? Math.max(seen.head.length, ...seen.sample.map((r) => r.length)) : 0, ready = seen && seen.found > 0;
+  // The columns that were recognised are shown to be agreed with. The rest wait, so the first file is not a form of nine questions.
+  const asked = (r: Seen["roles"][number]) => r.need || (seen?.map.cols[r.id] ?? -1) >= 0;
+  const Role = (r: Seen["roles"][number]) => seen && <label key={r.id} className="f row"><span>{r.name}{r.need && <small>لازم</small>}</span><select value={seen.map.cols[r.id] ?? -1} onChange={(e) => set(r.id, Number(e.target.value))}><option value={-1}>ندارد</option>{Array.from({ length: width }, (_, i) => <option key={i} value={i}>{seen.head[i] || `ستون ${fa(i + 1)}`}{seen.sample[0]?.[i] ? `: ${seen.sample[0][i]!.slice(0, 18)}` : ""}</option>)}</select></label>;
   return (
     <Sheet label={label} title={title} className={className}>
       <input ref={input} type="file" accept=".xlsx,.csv,.txt,.xls,.html,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setDone(null); void ask(f); } }} />
@@ -138,11 +141,12 @@ export function FileSheet({ kind, account, label, title, hint, empty, className 
         </div>
       ) : (
         <div className="stack">
-          <dl className="sums"><div><dt>ردیف</dt><dd>{fa(seen.found)}{seen.fresh < seen.found && <small> {fa(seen.fresh)} تازه</small>}</dd></div>{seen.from && <div><dt>از تا</dt><dd>{seen.from} تا {seen.to}</dd></div>}<div><dt>{kind === "bank" ? "واریز" : "جمع"}</dt><dd>{fa(seen.sum)} تومان</dd></div>{seen.out > 0 && <div><dt>برداشت</dt><dd>{fa(seen.out)} تومان</dd></div>}</dl>
+          <dl className="sums"><div><dt>ردیف</dt><dd>{fa(seen.found)}{seen.fresh < seen.found && <small> {fa(seen.fresh)} تازه</small>}</dd></div>{seen.from && <div><dt>روزها</dt><dd>{seen.from === seen.to ? seen.from : `${seen.from} تا ${seen.to}`}</dd></div>}<div><dt>{kind === "bank" ? "واریز" : "جمع"}</dt><dd>{fa(seen.sum)} تومان</dd></div>{seen.out > 0 && <div><dt>برداشت</dt><dd>{fa(seen.out)} تومان</dd></div>}</dl>
           <div className="f"><span>مبلغ‌های این فایل</span><div className="seg">{(["rial", "toman"] as const).map((u) => <label key={u}><input type="radio" name="unit" checked={seen.map.unit === u} onChange={() => file && ask(file, { map: { ...seen.map, unit: u } })} /><span>{u === "rial" ? "ریال" : "تومان"}</span></label>)}</div></div>
           {columns ? (
             <div className="stack">
-              {seen.roles.map((r) => <label key={r.id} className="f row"><span>{r.name}{r.need && <small>لازم</small>}</span><select value={seen.map.cols[r.id] ?? -1} onChange={(e) => set(r.id, Number(e.target.value))}><option value={-1}>ندارد</option>{Array.from({ length: width }, (_, i) => <option key={i} value={i}>{seen.head[i] || `ستون ${fa(i + 1)}`}{seen.sample[0]?.[i] ? `: ${seen.sample[0][i]!.slice(0, 18)}` : ""}</option>)}</select></label>)}
+              {seen.roles.filter(asked).map(Role)}
+              {seen.roles.some((r) => !asked(r)) && <details className="more"><summary>ستون‌هایی که پیدا نشد</summary><div className="stack">{seen.roles.filter((r) => !asked(r)).map(Role)}</div></details>}
             </div>
           ) : <button type="button" className="text soft" onClick={() => setColumns(true)}>ستون‌ها را مثل دفعه‌ی قبل خواندم. اصلاح</button>}
           {seen.bad.length > 0 && <details className="more" open={seen.bad.length < 6}><summary className="bad">{fa(seen.bad.length)} ردیف خوانده نشد</summary><ul className="plain bads">{seen.bad.map((b) => <li key={b.row}><span>ردیف {fa(b.row)}</span><small>{b.why}</small></li>)}</ul></details>}
