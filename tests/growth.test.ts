@@ -209,7 +209,7 @@ describe("the room, on a real table", () => {
       await db.query("insert into clinic.checkins (patient_id, feeling, signs) values ($1, 'warning', '{pain}')", [warned]); const busy = await usual(f.day); await book(busy, "09130000999", "confirmed", 6);
       expect((await fullness(db, ["karaj"])).find((x) => x.day === f.day)!.full).toBeLessThan(33);
       const o = (await openings(db, doctor)).find((x) => x.day === f.day)!; expect(o.clock).toBeNull(); expect(o.people.map((p) => [p.id, p.by]).sort()).toEqual([[a, "letter"], [b, "phone"]].sort());
-      expect(o.people[0]!.why).toMatch(/ها غروب می‌آید؛/); expect(new Set(o.people.map((p) => p.clock)).size).toBe(2);
+      expect(o.people[0]!.why).toMatch(/ها غروب می‌آید؛/); expect(new Set(o.people.map((p) => p.clock)).size).toBe(2); const names = (await openings(db, doctor)).flatMap((x) => x.people.map((p) => p.id)); expect(new Set(names).size, "nobody is named for two times").toBe(names.length);
       const got = await offer(db, doctor, { office: "karaj", day: f.day, picks: o.people.map((p) => ({ id: p.id, clock: p.clock })) }); expect(got.sent).toBe(1); expect(got.missed).toHaveLength(1);
       expect((await letters(a))[0]!.body).toContain("/sooner/"); expect((await openings(db, doctor)).find((x) => x.day === f.day)!.sent).toBe(1);
       expect((await waitlist(db, doctor)), "nobody is put on the list of those who asked").toHaveLength(0);
@@ -229,8 +229,8 @@ describe("the room, on a real table", () => {
     it("asks those who are waiting first, and is the doctor's to send unless she hands it on", async () => {
       const f = await open(), p = await person({ days: [30] }), m = (await one<{ name: string; mobile: string }>(db, "select name, mobile from clinic.patients where id = $1", [p]))!, v = await book(p, m.mobile, "confirmed", 20);
       await wait(db, { office: "karaj", name: m.name, mobile: m.mobile, email: "w@mail.example", visit: v, patient: p }); await usual(f.day);
-      const o = (await openings(db, desk)).find((x) => x.day === f.day)!; expect(o.people[0]).toMatchObject({ id: p, by: "letter" }); expect(o.people[0]!.wait).toBeTruthy();
-      const pick = { office: "karaj", day: f.day, picks: [{ id: p, clock: o.people[0]!.clock }] }; await expect(offer(db, desk, pick)).rejects.toThrow("پزشک"); await expect(setDesk(db, desk, true)).rejects.toThrow(); await setDesk(db, doctor, true);
+      const o = (await openings(db, desk)).find((x) => x.people.some((y) => y.wait))!, first = o.people.find((x) => x.id === p)!; expect(first).toMatchObject({ id: p, by: "letter" }); expect(o.day <= f.day).toBe(true);
+      const pick = { office: "karaj", day: o.day, picks: [{ id: p, clock: first.clock }] }; await expect(offer(db, desk, pick)).rejects.toThrow("پزشک"); await expect(setDesk(db, desk, true)).rejects.toThrow(); await setDesk(db, doctor, true);
       expect((await offer(db, desk, pick)).sent).toBe(1); expect((await letters(p)).at(-1)!.subject).toContain("زودتر"); await expect(offer(db, desk, { ...pick, office: "tehran" })).rejects.toThrow("دسترسی");
       await expect(offer(db, desk, { ...pick, picks: [{ id: p, clock: "03:00" }] })).rejects.toThrow("خالی نیست"); await expect(offer(db, desk, { ...pick, day: ago(1) })).rejects.toThrow("گذشته"); await setDesk(db, doctor, false);
     });

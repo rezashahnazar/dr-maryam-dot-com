@@ -50,7 +50,7 @@ export async function People({ s, of }: { s: Staff; of: string }) {
       <Panel className="flush">
         {people.length ? <ul className="persons">{people.slice(0, SHOWN).map((x) => (
           <li key={x.id}>
-            <a href={`/clinic/patients/${x.id}`}><b>{x.name}</b><small>{x.matter ? matterName[x.matter] : why(x, now)}</small></a>
+            <a href={`/clinic/patients/${x.id}`}><b>{x.name}</b><small>{x.matter && !asks ? matterName[x.matter] : why(x, now)}</small></a>
             {asks ? <Found patient={x.id} name={x.name} choices={atDesk.map((k) => [k, sources[k]])} /> : <><small className="habit">{habit(x.usual) ?? stageName[x.stage]}</small><Phone mobile={x.mobile} /></>}
           </li>
         ))}</ul> : <Empty>الان کسی در این فهرست نیست.</Empty>}
