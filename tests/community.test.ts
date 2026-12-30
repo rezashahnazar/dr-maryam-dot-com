@@ -327,7 +327,7 @@ describe("a family", () => {
   it("of a child is agreed at the desk, never for an adult, and ends by itself at eighteen", async () => {
     const now = persianParts(today())[0], mother = await person("لیلا آذرنوش", { born: now - 40 }), child = await person("رها آذرنوش", { born: now - 9 }), grown = await person("مانی آذرنوش", { born: now - 18 }), unknown = await person("نیکان آذرنوش");
     await expect(deskFamily(db, desk, grown, await mobileOf(mother))).rejects.toThrow("بزرگسال"); await expect(deskFamily(db, desk, unknown, await mobileOf(mother))).rejects.toThrow("سال تولد"); await expect(deskFamily(db, other, child, await mobileOf(mother))).rejects.toThrow(Refused); await expect(deskFamily(db, desk, child, await mobileOf(grown).then(() => "09000000000"))).rejects.toThrow("پرونده ندارد");
-    await deskFamily(db, desk, child, await mobileOf(mother)); expect((await wardsOf(db, mother)).map((w) => w.name)).toEqual(["رها آذرنوش"]); expect(await tiesOf(db, child)).toMatchObject([{ name: "لیلا آذرنوش", as: "keeper", kind: "child" }]);
+    await deskFamily(db, desk, child, await mobileOf(mother)); expect((await wardsOf(db, mother)).map((w) => w.name)).toEqual(["رها آذرنوش"]); expect(await tiesOf(db, desk, child)).toMatchObject([{ name: "لیلا آذرنوش", as: "keeper", kind: "child" }]);
     await db.query("update clinic.patients set birth_year = $2 where id = $1", [child, now - 18]); expect(await wardsOf(db, mother)).toEqual([]); expect(await wardOf(db, mother, child)).toBeUndefined();
   });
 });

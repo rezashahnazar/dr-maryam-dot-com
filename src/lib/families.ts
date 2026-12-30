@@ -4,7 +4,7 @@
  * and can ask for a visit or give one up: never the record, a treatment, a payment or a plan.
  */
 import type { OfficeId } from "@/content/practice";
-import { mayOpen } from "./access";
+import { mayOpen, patientScope } from "./access";
 import { isOpen, mustBeOpen } from "./community";
 import { persianParts, today } from "./days";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
@@ -66,7 +66,8 @@ export async function wardOf(q: Q, keeper: string, member: string) {
 
 /* the desk */
 export type Tie = { link: string; name: string; id: string; kind: "child" | "adult"; as: "keeper" | "member"; asked: boolean };
-export const tiesOf = (q: Q, patient: string) => many<Tie>(q, `select f.id as link, o.name, o.id, f.kind, case when f.keeper_id = $1 then 'member' else 'keeper' end as as, f.state = 'asked' as asked from clinic.families f join clinic.patients m on m.id = f.member_id join clinic.patients o on o.id = case when f.keeper_id = $1 then f.member_id else f.keeper_id end where (f.keeper_id = $1 or f.member_id = $1) and (f.state = 'asked' or ${holds(2)}) order by f.asked_at`, [patient, year()]);
+/** Someone who belongs to the other office alone stays without a name for whoever works at this one. */
+export const tiesOf = (q: Q, s: Staff, patient: string) => many<Tie>(q, `select f.id as link, case when ${patientScope(s, 3)} then p.name else 'بیمار مطب دیگر' end as name, p.id, f.kind, case when f.keeper_id = $1 then 'member' else 'keeper' end as as, f.state = 'asked' as asked from clinic.families f join clinic.patients m on m.id = f.member_id join clinic.patients p on p.id = case when f.keeper_id = $1 then f.member_id else f.keeper_id end where (f.keeper_id = $1 or f.member_id = $1) and $3::text[] is not null and (f.state = 'asked' or ${holds(2)}) order by f.asked_at`, [patient, year(), s.offices]);
 /** A child cannot agree for themself, so someone who works here does, with the parent in front of them. Never for an adult. */
 export async function deskFamily(db: Db, s: Staff, child: string, keeperMobile: string, keeperName = "") {
   await mustBeOpen(db, "family", "نوبت‌های خانواده خاموش است.");

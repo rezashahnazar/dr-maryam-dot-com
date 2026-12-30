@@ -31,7 +31,9 @@ const tidy = (t: string) => t.replace(/[ \t]{2,}/g, " ").replace(/ +([،.؟!:])/
 export function bared(raw: string): { text: string; /** Something was taken out. */ less: boolean; links: number } {
   const plain = latinDigits(raw.normalize("NFC")).replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\r/g, ""), links = (plain.match(LINK)?.length ?? 0) + (plain.match(MAIL)?.length ?? 0) + (plain.match(HANDLE)?.length ?? 0);
   const some = plain.replace(DATA, " ").replace(MAIL, " ").replace(LINK, " ").replace(HANDLE, " ").replace(LONG, (m) => (m.replace(/\D/g, "").length >= 5 ? " " : m)).replace(PLACE, " ").replace(/<[^>]*>/g, " ");
-  const text = tidy(namesOut(some)), was = tidy(plain);
+  const was = tidy(plain), left = tidy(namesOut(some));
+  // "من … هستم" and "شماره‌ام … است" say nothing once what stood in them is gone.
+  const text = left === was ? left : tidy(left.replace(/(^|[\s،.])(?:من هستم|(?:اسمم|نامم|اسم من|نام من|شماره[\u200c ]?(?:ی من|ام|م)|موبایلم|تلفنم|ایمیلم|آیدیم)(?: هم)?(?: است| هست|ه)?)(?=[\s،.]|$)[،.]?/g, "$1"));
   return { text: faDigits(text), less: text !== was, links };
 }
 /** Words that nobody has to read. */

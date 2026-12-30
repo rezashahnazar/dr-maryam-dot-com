@@ -15,11 +15,13 @@ import { Act, Row, Copy, Sheet } from "../../ui/client";
 import { Answer } from "../../ui/ai-text";
 import { Letter } from "../../ui/letter";
 import { AiMark } from "../../ui/mark";
+import { ReviewReply } from "../../ui/community/client";
+import { isOpen } from "@/lib/community";
 import { Empty, Hidden, money, Panel, Phone, Tabs, Top } from "../../ui/parts";
 
 export default async function Messages({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const s = await need(), q = await searchParams, db = pool(), view = ["open", "done", "links"].includes(q.view ?? "") ? q.view! : "open";
-  const rows = view === "links" ? [] : await messages(db, s, view as "open" | "done"), list: Talk[] = view === "open" ? talks(rows) : rows.map((m) => ({ ...m, earlier: [] }));
+  const s = await need(), q = await searchParams, db = pool(), reviews = await isOpen(db, "reviews"), view = ["open", "done", "links", ...(reviews ? ["reviews"] : [])].includes(q.view ?? "") ? q.view! : "open";
+  const rows = view === "links" || view === "reviews" ? [] : await messages(db, s, view as "open" | "done"), list: Talk[] = view === "open" ? talks(rows) : rows.map((m) => ({ ...m, earlier: [] }));
   const sorts = await may(db, "triage");
   const goes = (m: Message) => Boolean(m.thread && isDirect(m.channel) && (demo() || connected(m.channel)));
   const letter = (m: Message) => m.channel === "email" && m.external_id && !demo() && connected("email") && <Letter id={m.id} />;
@@ -39,8 +41,8 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           </Act>
         </Sheet>
       </Top>
-      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"]]} />
-      {view === "links" ? <Links /> : (
+      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"], ...(reviews ? [["reviews", "پاسخ به نظرها"] as [string, string]] : [])]} />
+      {view === "links" ? <Links /> : view === "reviews" ? <ReviewReply ai={await may(db, "answer")} /> : (
         <>
           {asked.length > 0 && (
             <Panel title="از صفحه‌ی بیماران" className="flush"><ul className="inbox">{asked.map((c) => <Row key={c.id} kind="" status={c.feeling}><div><a href={`/clinic/patients/${c.patient_id}`}><b>{c.name}</b></a><small>{when(c.at)}</small></div><p>{[c.signs.map((x) => signs[x]).join("، "), c.body].filter(Boolean).join(". ")}</p><div className="do"><Phone mobile={c.mobile} />{c.feeling === "question" && <Sheet label="پاسخ" title={`پاسخ به ${c.name}`} className="btn small"><blockquote><p>{c.body}</p></blockquote><Act action={pageAnswer} className="stack" now="gone"><Hidden id={c.id} /><label className="f"><span>پاسخ</span><textarea name="reply" rows={5} required minLength={2} maxLength={2000} /></label><p className="hint">در صفحه‌ی خود بیمار خوانده می‌شود. روی گوشی‌اش فقط نوشته می‌شود که پیامی دارد.</p><button className="btn wide" type="submit">فرستادن</button></Act></Sheet>}{(s.role === "doctor" || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className="btn ghost small" type="submit">رسیدگی شد</button></Act>}</div></Row>)}</ul></Panel>

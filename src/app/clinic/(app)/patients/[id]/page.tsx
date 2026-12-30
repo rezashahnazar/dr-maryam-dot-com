@@ -16,6 +16,9 @@ import { ledger, owedBy } from "@/lib/money";
 import { clubRules, memberOf, moves, spendable } from "@/lib/club";
 import { Born } from "@/app/me/enter";
 import { ClubPart } from "../../../ui/clubpart";
+import { FamilyPart } from "../../../ui/community/desk";
+import { isOpen } from "@/lib/community";
+import { GROWN, tiesOf } from "@/lib/families";
 import { timeline as heardBy } from "@/lib/notice-room";
 import { lookedAt } from "@/lib/notify";
 import { HeardList } from "../../settings/notices";
@@ -106,7 +109,7 @@ export default async function PatientPage({ params, searchParams }: Props) {
   const last = treatments.find((t) => !t.void_at), alarms = checkins.filter((c) => !c.seen_at && c.feeling !== "fine");
   if (alarms.length) await lookedAt(db, s, alarms.map((c) => `checkin:${c.id}`));
   const told = await heardBy(db, s, `patient:${id}`, 12);
-  const age = p.birth_year ? persianParts(now)[0] - p.birth_year : null;
+  const age = p.birth_year ? persianParts(now)[0] - p.birth_year : null, [familyOpen, ties] = await Promise.all([isOpen(db, "family"), tiesOf(db, s, id)]);
 
   let form: ReactNode = null;
   if (record && live) {
@@ -226,6 +229,8 @@ export default async function PatientPage({ params, searchParams }: Props) {
                 {pass && <Act action={passEnd}><Hidden patient={id} /><button className="text" type="submit">بستن صفحه</button></Act>}
               </Fold>
             )}
+
+            {(familyOpen || ties.length > 0) && <Fold guide="rec-family" title="خانواده" side={ties.length ? ties[0]!.name : "ندارد"}><FamilyPart id={id} ties={ties} child={age !== null && age < GROWN} offered={familyOpen && s.role !== "admin"} /></Fold>}
 
             <Fold guide="rec-told" title="خبرهایی که گرفته" side={told.items[0] ? when(told.items[0].at) : "ندارد"}>
               {told.items.length > 0 ? <HeardList items={told.items} /> : <p className="hint">تأیید نوبت، یادآوری و هر خبر دیگری که برایش می‌رود اینجا می‌ماند، با اینکه رسید یا چرا نرفت.</p>}

@@ -1,3 +1,4 @@
+import { PartsView } from "../../ui/community/desk";
 import { officeIds, offices, week, type OfficeId } from "@/content/practice";
 import { may, settings } from "@/content/sections";
 import { priceGroups } from "@/content/price-list";
@@ -73,6 +74,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {view === "hours" && <HoursView />}
           {view === "online" && <Online />}
           {view === "gallery" && <GalleryView />}
+          {view === "community" && <PartsView />}
           {view === "ai" && <AiView />}
           {view === "guide" && <GuideView />}
           {view === "agents" && <Agents />}
