@@ -41,7 +41,7 @@ export async function Bank({ s, account }: { s: Staff; account?: string }) {
             {st(a.id)?.last && <p className="hint">تا {longDay(st(a.id)!.last!)} خوانده شده است.</p>}
             {open.length ? (
               <>
-                {hinted.length > 0 && <ul className="lines bank">{hinted.map((l) => <Line key={l.id} l={l} />)}</ul>}
+                {hinted.length > 0 && <ul className="lines bank" data-glide="">{hinted.map((l) => <Line key={l.id} l={l} />)}</ul>}
                 {bare.length > 0 && <details className="more wide" open={!hinted.length}><summary>{faDigits(bare.length)} ردیف بدون پیشنهاد</summary><ul className="lines bank">{bare.map((l) => <Line key={l.id} l={l} />)}</ul>{bare.length > 1 && <Act action={bankRest}><Hidden account={a.id} /><button className="btn ghost small" type="submit">این {faDigits(bare.length)} ردیف به مطب ربطی ندارد</button></Act>}</details>}
               </>
             ) : <Empty>{st(a.id)?.last ? "هر ردیف بانک، ثبت خودش را پیدا کرده است." : "با «فایل بانک»، هر واریز کنار پرداخت خودش می‌نشیند و فقط بقیه اینجا می‌آید."}</Empty>}

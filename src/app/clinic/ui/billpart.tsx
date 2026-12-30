@@ -1,3 +1,4 @@
+import { Roll } from "@/client/roll";
 import { priceGroups } from "@/content/price-list";
 import { offices, type OfficeId } from "@/content/practice";
 import { methodName, methods, VISIT, type Method } from "@/content/money";
@@ -29,9 +30,9 @@ export async function BillPart({ s, p, visit, live, office, owed, credit, lines 
   // What is agreed in parts has its own row and its own button; the form below is for the rest, if there is any.
   const beside = plan ? Math.max(0, owed - plan.left) : owed, sum = beside || owed, form = <PayForm key={owed} patient={p.id} name={p.name} visit={visit} office={office} owed={sum} leaves={live && s.role === "assistant"} tills={bank} look={{ owed: sum, credit, lines: [] }} />;
   return (
-    <Panel guide="rec-pay" title="پرداخت" side={<b className={owed > 0 ? "owes" : "ok"}>{owed > 0 ? `${money(owed)} مانده` : owed < 0 ? `${money(-owed)} پیش‌پرداخت` : "تسویه"}</b>}>
+    <Panel guide="rec-pay" title="پرداخت" side={<b className={owed > 0 ? "owes" : "ok"}>{owed > 0 ? <><Roll>{money(owed)}</Roll> مانده</> : owed < 0 ? `${money(-owed)} پیش‌پرداخت` : "تسویه"}</b>}>
       {bill.lines.length > 0 && (
-        <ul className="lines bill">{bill.lines.map((l) => (
+        <ul className="lines bill" data-glide="">{bill.lines.map((l) => (
           <li key={l.id}><span>{l.label}{l.qty > 1 && ` × ${money(l.qty)}`}{l.why && <small>{l.why}</small>}</span><b><Minus n={l.toman} /></b>
             {!l.treatment && <Dots title={l.label}><Cross id={l.id} table="charges" /></Dots>}</li>
         ))}</ul>
@@ -65,7 +66,7 @@ export async function BillPart({ s, p, visit, live, office, owed, credit, lines 
     );
     return (
       <>
-        <ul className="lines">{list.slice(0, 4).map(Row)}</ul>
+        <ul className="lines" data-glide="">{list.slice(0, 4).map(Row)}</ul>
         {list.length > 4 && <details className="more wide"><summary>همه‌ی حساب</summary><ul className="lines">{list.slice(4).map(Row)}</ul></details>}
       </>
     );

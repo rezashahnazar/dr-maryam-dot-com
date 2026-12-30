@@ -100,8 +100,8 @@ export function Words({ first, ready }: { first: string; ready: string[] | null 
   const [lines, setLines] = useState(ready), [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => { setLines(ready); }, [ready]);
   const ask = async () => { setBusy(true); setError(""); const f = new FormData(); f.set("first", first); const s = await wordsFor({}, f).catch(() => ({ error: "انجام نشد. دوباره امتحان کنید." }) as { error?: string; data?: unknown }); setBusy(false); if (s.data) setLines(s.data as string[]); else setError(s.error ?? ""); };
-  if (!lines) return <div className="words-ask"><button type="button" className="btn small ai soft" onClick={ask} disabled={busy}><AiMark busy={busy} quiet />{busy ? "در حال خواندن عددها" : "این ماه در چند جمله"}</button>{error && <p className="err">{error}</p>}</div>;
-  return <section className="ai words"><p className="by"><AiMark quiet />این ماه در چند جمله</p><ul className="arrive">{lines.map((l, i) => <li key={i} style={{ "--i": i } as React.CSSProperties}>{l}</li>)}</ul></section>;
+  if (!lines) return <div className="in-words-ask"><button type="button" className="btn small ai soft" onClick={ask} disabled={busy}><AiMark busy={busy} quiet />{busy ? "در حال خواندن عددها" : "این ماه در چند جمله"}</button>{error && <p className="err">{error}</p>}</div>;
+  return <section className="ai in-words"><p className="by"><AiMark quiet />این ماه در چند جمله</p><ul className="arrive">{lines.map((l, i) => <li key={i} style={{ "--i": i } as React.CSSProperties}>{l}</li>)}</ul></section>;
 }
 
 /* a file from outside */
@@ -141,7 +141,7 @@ export function FileSheet({ kind, account, label, title, hint, empty, className 
         </div>
       ) : (
         <div className="stack">
-          <dl className="sums"><div><dt>ردیف</dt><dd>{fa(seen.found)}{seen.fresh < seen.found && <small> {fa(seen.fresh)} تازه</small>}</dd></div>{seen.from && <div><dt>روزها</dt><dd>{seen.from === seen.to ? seen.from : `${seen.from} تا ${seen.to}`}</dd></div>}<div><dt>{kind === "bank" ? "واریز" : "جمع"}</dt><dd>{fa(seen.sum)} تومان</dd></div>{seen.out > 0 && <div><dt>برداشت</dt><dd>{fa(seen.out)} تومان</dd></div>}</dl>
+          <dl className="totals"><div><dt>ردیف</dt><dd>{fa(seen.found)}{seen.fresh < seen.found && <small> {fa(seen.fresh)} تازه</small>}</dd></div>{seen.from && <div><dt>روزها</dt><dd>{seen.from === seen.to ? seen.from : `${seen.from} تا ${seen.to}`}</dd></div>}<div><dt>{kind === "bank" ? "واریز" : "جمع"}</dt><dd>{fa(seen.sum)} تومان</dd></div>{seen.out > 0 && <div><dt>برداشت</dt><dd>{fa(seen.out)} تومان</dd></div>}</dl>
           <div className="f"><span>مبلغ‌های این فایل</span><div className="seg">{(["rial", "toman"] as const).map((u) => <label key={u}><input type="radio" name="unit" checked={seen.map.unit === u} onChange={() => file && ask(file, { map: { ...seen.map, unit: u } })} /><span>{u === "rial" ? "ریال" : "تومان"}</span></label>)}</div></div>
           {columns ? (
             <div className="stack">

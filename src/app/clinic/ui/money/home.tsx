@@ -1,3 +1,4 @@
+import { Roll } from "@/client/roll";
 import { eventNames } from "@/content/money";
 import { offices, type OfficeId } from "@/content/practice";
 import { inHand } from "@/lib/accounts";
@@ -33,16 +34,16 @@ export async function Home({ s }: { s: Staff }) {
   return (
     <>
       <section className="panel month-now" data-guide="fin-now">
-        <a className="sum" href={filterUrl({ what: "in", ...f })}><small>{monthName(h.first)}، تا امروز</small><b>{money(h.month.all)}<i>تومان</i></b></a>
+        <a className="sum" href={filterUrl({ what: "in", ...f })}><small>{monthName(h.first)}، تا امروز</small><b><Roll>{money(h.month.all)}</Roll><i>تومان</i></b></a>
         <p className="than"><Than now={h.month.all} was={h.before.all} name={`همین روزها در ${monthName(h.spans.before[0]).split(" ")[0]}`} href={filterUrl({ what: "in", from: h.spans.before[0], to: h.spans.before[1] })} /><Than now={h.month.all} was={h.year.all} name={`${monthName(h.spans.year[0])}`} href={filterUrl({ what: "in", from: h.spans.year[0], to: h.spans.year[1] })} />{!h.before.all && !h.year.all && <span>هنوز ماه دیگری برای مقایسه نیست</span>}</p>
         <ul className="places-of">{s.offices.map((o) => { const n = h.month.by[o] ?? 0, g = h.goals[o]; return <li key={o}><a href={filterUrl({ what: "in", ...f, office: o })}><span>{offices[o].name}</span><b>{money(n)}</b></a><div className="level" aria-hidden="true"><i className={o} style={{ width: `${Math.min(100, (n / Math.max(1, g ?? Math.max(...s.offices.map((x) => h.month.by[x] ?? 0)))) * 100)}%` }} /></div>{g ? <small>{faDigits(Math.min(999, Math.floor((n / g) * 100)))}٪ از هدف {short(g)}</small> : null}</li>; })}</ul>
         {goal > 0 && h.left > 0 && h.month.all < goal && <p className="hint">برای رسیدن به هدف، روزی {short(Math.ceil((goal - h.month.all) / h.left / 100_000) * 100_000)} در {faDigits(h.left)} روز کاری مانده.</p>}
       </section>
       <nav className="strip" aria-label="حساب در یک نگاه" data-guide="fin-strip">
-        <a href="/clinic/money?view=day"><small>امروز</small><b>{money(h.today.all)}</b></a>
+        <a href="/clinic/money?view=day"><small>امروز</small><b><Roll>{money(h.today.all)}</Roll></b></a>
         <a href={filterUrl({ what: "out", ...f })}><small>هزینه‌ی این ماه</small><b>{money(h.spent)}</b></a>
         <a href="/clinic/money?view=report"><small>مانده پس از هزینه</small><b className={left < 0 ? "hot" : ""}><Signed n={left} /></b></a>
-        <a href="/clinic/money?view=owed"><small>طلب از بیماران</small><b>{money(h.owed.toman)}</b></a>
+        <a href="/clinic/money?view=owed"><small>طلب از بیماران</small><b><Roll>{money(h.owed.toman)}</Roll></b></a>
         <a href="/clinic/money?view=bank"><small>نقد در صندوق‌ها</small><b><Signed n={cash} /></b></a>
       </nav>
       {(on || words) && <Words first={h.first} ready={words} />}
@@ -55,7 +56,7 @@ export async function Home({ s }: { s: Staff }) {
           </Panel>
         </div>
         <Panel title="نیاز به نگاه" guide="fin-look" side={<a href="/clinic/money?view=look">همه</a>} className="flush">
-          {asks.length + told.length + (waiting ? 1 : 0) ? <ul className="needs">
+          {asks.length + told.length + (waiting ? 1 : 0) ? <ul className="needs" data-glide="">
             {asks.map((a) => <li key={a.id} className="now"><a href="/clinic/money?view=look"><b>{a.kind === "discount" ? "تخفیف" : a.kind === "refund" ? "برگشت پول" : "هزینه"} {money(a.toman)}، {a.by}</b><small>{a.why}</small></a></li>)}
             {waiting && s.role === "doctor" && <li className="soon"><a href={`/clinic/money?view=report&at=${waiting}`}><b>حساب {monthName(waiting)} آماده‌ی بستن است</b><small>بعد از آن برای حسابدار می‌رود</small></a></li>}
             {told.map((e) => <li key={e.id} className="soon"><a href={e.link}><b>{eventNames[e.kind]}{e.toman ? `، ${money(Math.abs(e.toman))}` : ""}</b><small>{near(e.day, now)}{e.detail.where ? `، ${faDigits(e.detail.where)}` : e.office && `، ${offices[e.office].name}`}{e.by && `، ${e.by}`}</small></a></li>)}

@@ -25,10 +25,10 @@ export async function Owed({ s }: { s: Staff }) {
       </dl>
       <div className="two">
         <div className="col">
-          {groups.length ? groups.map((g) => <Panel key={g.k} title={g.name} side={<span>{money(g.list.reduce((n, o) => n + o.due, 0))}</span>} className="flush"><ul className="lines">{g.list.map((o) => <Row key={o.id} o={o} />)}</ul></Panel>) : <Panel><Empty>همه تسویه‌اند.</Empty></Panel>}
+          {groups.length ? groups.map((g) => <Panel key={g.k} title={g.name} side={<span>{money(g.list.reduce((n, o) => n + o.due, 0))}</span>} className="flush"><ul className="lines" data-glide="">{g.list.map((o) => <Row key={o.id} o={o} />)}</ul></Panel>) : <Panel><Empty>همه تسویه‌اند.</Empty></Panel>}
         </div>
         <Panel title="قسط‌ها" guide="fin-parts" className="flush">
-          {parts.length ? <ul className="lines">{parts.slice(0, 30).map((p) => <li key={p.a.id + p.due}><span><a href={`/clinic/patients/${p.a.patient_id}`}>{p.a.name}</a><small className={p.late ? "bad" : ""}>{p.late ? `${near(p.due, now)}، عقب افتاده` : `${longDay(p.due)}، ${near(p.due, now)}`}</small></span><b>{money(p.left)}</b><PaySheet label="گرفتم" className={`btn small${p.due <= now ? "" : " ghost"}`} patient={p.a.patient_id} name={p.a.name} office={p.a.office} owed={p.left} amount={p.left} agreement={p.a.id} /></li>)}</ul> : <Empty>قسطی نیست. از «پرداخت» در پرونده، مانده را قسطی کنید.</Empty>}
+          {parts.length ? <ul className="lines" data-glide="">{parts.slice(0, 30).map((p) => <li key={p.a.id + p.due}><span><a href={`/clinic/patients/${p.a.patient_id}`}>{p.a.name}</a><small className={p.late ? "bad" : ""}>{p.late ? `${near(p.due, now)}، عقب افتاده` : `${longDay(p.due)}، ${near(p.due, now)}`}</small></span><b>{money(p.left)}</b><PaySheet label="گرفتم" className={`btn small${p.due <= now ? "" : " ghost"}`} patient={p.a.patient_id} name={p.a.name} office={p.a.office} owed={p.left} amount={p.left} agreement={p.a.id} /></li>)}</ul> : <Empty>قسطی نیست. از «پرداخت» در پرونده، مانده را قسطی کنید.</Empty>}
         </Panel>
       </div>
     </>

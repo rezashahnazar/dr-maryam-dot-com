@@ -42,7 +42,7 @@ export async function Day({ s, office, day }: { s: Staff; office: OfficeId; day:
       <div className="two">
         <Panel guide="money-day" title="دریافتی‌ها" side={<Money n={total} />} className="flush">
           {paid.length > 0 && <p className="by-way">{M.filter((m) => sum[m]).map((m) => <span key={m}>{methods[m]} <b><Signed n={sum[m]} /></b></span>)}</p>}
-          {paid.length ? <ul className="lines">{paid.map((m) => <li key={m.id} className={m.void_at ? "void" : ""}><span><a href={`/clinic/patients/${m.patient_id}`}>{m.name}</a><small>{faDigits(clockNow(m.at))}، {m.toman < 0 && "برگشت، "}{methodName[m.method]}{m.by && `، ${m.by}`}{m.void_at && m.why && `، ${m.why}`}</small></span><b><Signed n={m.toman} /></b></li>)}</ul> : <Empty>دریافتی ثبت نشده است.</Empty>}
+          {paid.length ? <ul className="lines" data-glide="">{paid.map((m) => <li key={m.id} className={m.void_at ? "void" : ""}><span><a href={`/clinic/patients/${m.patient_id}`}>{m.name}</a><small>{faDigits(clockNow(m.at))}، {m.toman < 0 && "برگشت، "}{methodName[m.method]}{m.by && `، ${m.by}`}{m.void_at && m.why && `، ${m.why}`}</small></span><b><Signed n={m.toman} /></b></li>)}</ul> : <Empty>دریافتی ثبت نشده است.</Empty>}
         </Panel>
         <Panel guide="money-close" title="بستن حساب روز" side={<MoveSheet s={s} office={office} />}>
           {close ? (

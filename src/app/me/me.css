@@ -199,6 +199,7 @@
 .slips a:first-child{font-weight:600}
 .slips a:last-child{color:var(--soft)}
 .paper .now{max-width:460px}
+.paper .now .btn{margin-block:16px 12px}
 .paper .sums{display:grid;gap:4px;margin:12px 0 4px}
 .paper .sums>div{display:flex;justify-content:space-between;gap:16px;font-size:var(--t3)}
 .paper .sums dt{color:var(--soft)}

@@ -92,7 +92,7 @@ export function PayForm({ patient, name, visit, office, owed, leaves, agreement,
       ) : (
         <>
           {Array.from({ length: split }, (_, i) => (
-            <div key={i} className="way">
+            <div key={i} className="one-way">
               <select name="way" defaultValue={order[i]} aria-label="روش">{M.map((m) => <option key={m} value={m}>{methods[m]}</option>)}</select>
               <Toman name="toman" value={i ? null : start} label={`مبلغ ${fa(i + 1)}`} /><input name="ref" inputMode="numeric" dir="ltr" maxLength={40} placeholder="شماره‌ی پیگیری" aria-label="شماره‌ی پیگیری" autoComplete="off" />
               {tills.length > 1 ? <select name="account" defaultValue="" aria-label="حساب"><option value="">حساب معمول</option>{tills.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : <input type="hidden" name="account" value="" />}

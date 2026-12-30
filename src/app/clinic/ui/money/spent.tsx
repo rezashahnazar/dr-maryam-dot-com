@@ -30,7 +30,7 @@ export async function Spent({ s }: { s: Staff }) {
         <div className="col">
           {months.length ? months.map(({ m, list: l }) => (
             <Panel key={m} title={monthName(m)} side={<a href={filterUrl({ what: "out", from: m, to: persianMonth(m)[1] })}>{money(l.filter((e) => !e.void_at).reduce((n, e) => n + e.toman, 0))}</a>} className="flush">
-              <ul className="lines">{l.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{shortDay(e.day)}، {expenseKinds[e.kind]}{e.payee && `، ${e.payee}`}، {e.office ? offices[e.office].name : "هر دو مطب"}{e.account && `، ${e.account}`}</small></span><b><Signed n={e.toman} /></b>{(e.paper || (boss && !e.void_at)) && <Dots title={e.label}>{e.paper && <a className="btn ghost wide" href={`/clinic/money/paper/${e.paper}`} target="_blank" rel="noopener">عکس فاکتور</a>}{boss && !e.void_at && <Cross id={e.id} table="expenses" />}</Dots>}</li>)}</ul>
+              <ul className="lines" data-glide="">{l.map((e) => <li key={e.id} className={e.void_at ? "void" : ""}><span>{e.label}<small>{shortDay(e.day)}، {expenseKinds[e.kind]}{e.payee && `، ${e.payee}`}، {e.office ? offices[e.office].name : "هر دو مطب"}{e.account && `، ${e.account}`}</small></span><b><Signed n={e.toman} /></b>{(e.paper || (boss && !e.void_at)) && <Dots title={e.label}>{e.paper && <a className="btn ghost wide" href={`/clinic/money/paper/${e.paper}`} target="_blank" rel="noopener">عکس فاکتور</a>}{boss && !e.void_at && <Cross id={e.id} table="expenses" />}</Dots>}</li>)}</ul>
             </Panel>
           )) : <Panel><Empty>هزینه‌ای ثبت نشده است. از فاکتور عکس بگیرید تا خودش پر شود.</Empty></Panel>}
         </div>
@@ -43,7 +43,7 @@ export async function Spent({ s }: { s: Staff }) {
               <div className="cols"><div className="f"><span>مبلغ</span><Toman name="toman" label="مبلغ" /></div><label className="f"><span>نوع</span><Kinds value="rent" /></label></div>
               <div className="cols"><label className="f"><span>به چه کسی</span><input name="payee" maxLength={80} autoComplete="off" /></label><label className="f"><span>مطب</span><select name="office">{names.map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="">هر دو مطب</option></select></label></div>
               <button className="btn wide" type="submit">ثبت</button></Act></Sheet>}>
-              {due.length ? <ul className="lines">{due.map((o) => (
+              {due.length ? <ul className="lines" data-glide="">{due.map((o) => (
                 <li key={o.id}><span>{o.label}<small className={o.due < now ? "bad" : ""}>{near(o.due, now)}، {shortDay(o.due)}، {periods[o.every]}{o.office && `، ${offices[o.office].name}`}</small></span>{o.toman ? <b>{money(o.toman)}</b> : <b />}
                   <Sheet label="انجام شد" title={o.label} className="btn ghost small">
                     <Act action={obligationDone} className="stack" now="gone"><Hidden id={o.id} /><div className="f"><span>چقدر پرداخت شد؟ (اگر پولی نبود خالی بگذارید)</span><Toman name="toman" value={o.toman} label="مبلغ" /></div><div className="cols"><label className="f"><span>نوع هزینه</span><Kinds value={o.kind ?? (o.label.includes("اجاره") ? "rent" : o.label.includes("دستگاه") ? "device" : "other")} /></label><label className="f"><span>از کجا</span><select name="account"><option value="">از حساب پزشک</option>{from.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div><button className="btn wide" type="submit">ثبت{o.every !== "once" && " و رفتن به سررسید بعد"}</button></Act>

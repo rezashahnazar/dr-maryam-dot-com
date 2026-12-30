@@ -24,7 +24,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <Top title="حساب" />
-      <Tabs guide="money-tabs" base="/clinic/money" now={tab} items={(Object.entries(all) as [View, string][]).filter(([k]) => boss || hers.includes(k)).map(([k, v]) => [k, k === "bank" ? <>بانک<span className="rest"> و صندوق</span></> : v])} />
+      <Tabs guide="money-tabs" base="/clinic/money" now={tab} items={(Object.entries(all) as [View, string][]).filter(([k]) => boss || hers.includes(k)).map(([k, v]) => [k, k === "bank" ? <><span className="tab-long">بانک و صندوق</span><span className="tab-short">بانک</span></> : v])} />
       {view === "home" && <Home s={s} />}
       {view === "day" && <Day s={s} office={office} day={day} />}
       {view === "owed" && <Owed s={s} />}
