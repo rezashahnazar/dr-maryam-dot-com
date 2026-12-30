@@ -97,5 +97,5 @@ export async function Posts({ s }: { s: Staff }) {
 /** The same way out for a page made from a reel. */
 export async function PieceOut({ s, piece }: { s: Staff; piece: { id: string; title: string; body: string; caption: string } }) {
   const db = pool(), about = `piece:${piece.id}`, [ways, posts] = await Promise.all([openWays(db), postsOf(db, about)]), kind: Kind = "piece";
-  return <Panel guide="posts-send" title="تصویر و کانال‌ها" className="slim"><SendOut about={about} words={wordsFor(piece)} poster={{ over: "خواندنی‌ها", title: piece.title, text: pictureLine(piece) }} link={shareLink(kind, piece.id)} ways={ways.map((w) => ({ id: w, name: wayName[w] }))} days={postDays()} doctor={s.role === "doctor"} />{posts.length > 0 && <PostRows list={posts} doctor={s.role === "doctor"} />}</Panel>;
+  return <div className="two"><Panel guide="posts-send" title="تصویر و کانال‌ها"><SendOut about={about} words={wordsFor(piece)} poster={{ over: "خواندنی‌ها", title: piece.title, text: pictureLine(piece) }} link={shareLink(kind, piece.id)} ways={ways.map((w) => ({ id: w, name: wayName[w] }))} days={postDays()} doctor={s.role === "doctor"} />{posts.length > 0 && <PostRows list={posts} doctor={s.role === "doctor"} />}</Panel></div>;
 }

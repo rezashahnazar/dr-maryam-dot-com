@@ -1,4 +1,5 @@
 /** What each share picture says, taken from the site's own content. Printed as JSON for make.py: `pnpm tsx design/share/say.ts`. */
+import { topicIds, topics } from "@/content/community";
 import { langs, type Lang } from "@/content/lang";
 import { officeIds, officeOn } from "@/content/practice";
 import { priceGroups } from "@/content/price-list";
@@ -37,6 +38,10 @@ const pictures = langs.flatMap((lang): Picture[] => {
     ...officeIds.map((id): Picture => { const o = officeIn(lang, id); return { file: file(`/offices/${id}`), lang, title: officeHeading[lang][id], line: `${o.address}.`, foot: [who.board, o.label], art: { kind: "list", rows: week.map((d) => ({ text: d.full, on: o.days.includes(d.day) })) } }; }),
     { file: file("/book"), lang, title: w.book, line: twoOffices[lang], foot, art: { kind: "list", rows: week.flatMap((d) => { const o = officeOn(d.day); return o ? [{ text: d.full, side: officeIn(lang, o).name, on: true }] : []; }) } },
     ...(fa ? [
+      { file: file("/ask"), lang, title: "از دکتر بپرسید", line: "سؤال‌هایی که همه می‌پرسند، با جواب و امضای خود دکتر.", foot, art: { kind: "list", rows: topicIds.filter((t) => t !== "laser").map((t) => ({ text: topics[t].name, on: true })) } } satisfies Picture,
+      { file: file("/gift"), lang, title: "یک هدیه برای پوست", line: "با چند خط از خودتان، در روزی که انتخاب می‌کنید.", foot, art: { kind: "mark" } } satisfies Picture,
+      { file: file("/invite"), lang, title: "یک نشانی، از یک دوست", line: "متخصص پوست و مو در کرج و تهران.", foot, art: { kind: "mark" } } satisfies Picture,
+      { file: file("/with"), lang, title: "با هم بیاییم", line: "دو نفر، یک روز، وقت‌های کنار هم.", foot, art: { kind: "discs" } } satisfies Picture,
       { file: file("/before-after"), lang, title: "قبل و بعد", line: "با رضایت کتبی بیمار و بدون ویرایش. نتیجه در هر فرد فرق می‌کند.", foot, art: { kind: "halves", scene: "filler" } } satisfies Picture,
       { file: file("/read"), lang, title: "خواندنی‌ها", line: `نوشته‌های ${who.name} درباره‌ی پوست، مو و زیبایی.`, foot, art: { kind: "mark" } } satisfies Picture,
     ] : []),

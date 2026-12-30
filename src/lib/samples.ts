@@ -55,6 +55,14 @@ export function sample(kind: string, user: string, system: string): string | nul
     return answer({ subject: "حالتان را می‌پرسیم", body: "مدتی از آخرین دیدارمان گذشته است و خواستیم حالتان را بپرسیم.\n\nاگر سؤالی مانده یا می‌خواهید دوباره ببینیم، هر وقت راحت بودید بیایید. برای سؤال هم همین ایمیل را جواب بدهید." });
   }
   if (kind === "piece") return user.includes("روز اول تزریق نمی‌کنم") ? answer(PIECE) : null;
+  if (kind === "answer") {
+    // Her own published sentences that share most with the question, in her order, and nothing between them.
+    const ask = user.replace(/<\/?question>/g, "").trim(), root = (w: string) => w.replace(/[\u200c]/g, "").slice(0, 5), want = new Set(ask.replace(/[؟?.،]/g, " ").split(/\s+/).filter((w) => w.length > 3).map(root));
+    const own = [...system.matchAll(/^\[([^\]]+)\] (.+)$/gm)].map((m) => { const all = m[2]!.split(/(?<=[.؟])\s+/).filter((x) => x.length > 25 && x.length < 260 && !/تومان/.test(x)); return { title: m[1]!, all, n: `${m[1]} ${m[2]}`.split(/\s+/).filter((w) => want.has(root(w))).length / Math.sqrt(m[2]!.length) }; }).sort((a, b) => b.n - a.n), first = own[0];
+    if (!first?.all.length) return null;
+    const near = first.all.map((x, i) => ({ x, i, n: x.split(/\s+/).filter((w) => want.has(root(w))).length })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 4).sort((a, b) => a.i - b.i).map((y) => y.x);
+    return answer({ title: ask.split(/(?<=[؟?])/)[0]!.slice(0, 120), answer: `${near.slice(0, 2).join(" ")}\n\n${[...near.slice(2), "بقیه‌اش را معاینه مشخص می‌کند."].join(" ")}`, slug: "", from: [first.title], doubts: ["این پیش‌نویس فقط از نوشته‌های خودتان است. اگر چیزی از پرسش بی‌جواب مانده، خودتان اضافه کنید."] });
+  }
   if (kind === "guide") {
     // Only what can be read off a page without understanding it: an office, a price, or a question written there.
     const q = user.replace(/<\/?question>|[؟?.،]/g, " ").trim(), pages = [...system.matchAll(/^\[([\w-]+)\] ([^:]+): (.+)$/gm)].map((m) => ({ id: m[1]!, title: m[2]!, text: m[3]! })), say = (page: string, text: string) => answer({ kind: "answer", page, text });

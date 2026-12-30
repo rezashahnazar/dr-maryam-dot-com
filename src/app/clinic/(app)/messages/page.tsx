@@ -41,7 +41,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           </Act>
         </Sheet>
       </Top>
-      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"], ...(reviews ? [["reviews", "پاسخ به نظرها"] as [string, string]] : [])]} />
+      <Tabs guide="msg-tabs" base="/clinic/messages" now={view} items={[["open", "بی‌پاسخ"], ["done", "پاسخ داده‌شده"], ["links", "لینک‌های ریل"], ...(reviews ? [["reviews", "نظرها"] as [string, string]] : [])]} />
       {view === "links" ? <Links /> : view === "reviews" ? <ReviewReply ai={await may(db, "answer")} /> : (
         <>
           {asked.length > 0 && (
