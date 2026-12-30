@@ -1,5 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
-  "crons": [{ "path": "/api/daily", "schedule": "30 4 * * *" }, { "path": "/api/daily", "schedule": "30 8 * * *" }]
+  "crons": [
+    { "path": "/api/daily", "schedule": "30 4 * * *" },
+    { "path": "/api/daily", "schedule": "30 8 * * *" },
+    { "path": "/api/tick", "schedule": "0 5 * * *" },
+    { "path": "/api/tick", "schedule": "0 6 * * *" },
+    { "path": "/api/tick", "schedule": "0 7 * * *" },
+    { "path": "/api/tick", "schedule": "0 8 * * *" },
+    { "path": "/api/tick", "schedule": "0 9 * * *" },
+    { "path": "/api/tick", "schedule": "0 10 * * *" },
+    { "path": "/api/tick", "schedule": "0 11 * * *" },
+    { "path": "/api/tick", "schedule": "0 12 * * *" },
+    { "path": "/api/tick", "schedule": "0 13 * * *" },
+    { "path": "/api/tick", "schedule": "0 14 * * *" },
+    { "path": "/api/tick", "schedule": "0 15 * * *" },
+    { "path": "/api/tick", "schedule": "0 16 * * *" },
+    { "path": "/api/tick", "schedule": "0 17 * * *" },
+    { "path": "/api/tick", "schedule": "0 18 * * *" }
+  ]
 }
