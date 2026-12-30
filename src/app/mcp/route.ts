@@ -9,6 +9,7 @@ import { ORIGIN } from "@/lib/origin";
 import { roleName } from "@/lib/staff";
 import { after } from "next/server";
 import { offices } from "@/content/practice";
+import { note } from "@/lib/note";
 
 export const maxDuration = 60;
 export const GET = notThis, DELETE = notThis, OPTIONS = preflight;
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     ].join("\n"),
     use: (name, input) => callTool(db, a, name, input),
   });
-  if (mailOn()) after(() => flushAll(db).catch((e: Error) => console.error("Letters stayed behind", e.message)));
+  if (mailOn()) after(() => flushAll(db).catch((e) => note("Letters stayed behind", e)));
   return res;
 }
 export const dynamic = "force-dynamic";

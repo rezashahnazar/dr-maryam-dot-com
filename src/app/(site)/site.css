@@ -558,3 +558,6 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
 /* under each part of the price list, the pages of the treatments in it */
 .note.about{display:flex;flex-wrap:wrap;gap:0 16px;padding-inline:16px}
 .note.about a{margin:0;white-space:nowrap}
+
+/* a page that could not be read: room around the two things to press */
+.page[role=alert] .acts{margin:20px 0 16px}

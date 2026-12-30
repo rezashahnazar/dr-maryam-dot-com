@@ -6,6 +6,7 @@ import { today } from "./days";
 import { hasDb, many, one, pool, transaction, type Db, type Q } from "./db";
 import { readPrices, type Prices } from "./prices";
 import { Refused } from "./refused";
+import { orElse } from "./soon";
 import { log, type Staff } from "./staff";
 
 const items = priceGroups.flatMap((g) => g.items);
@@ -29,9 +30,12 @@ export async function savedPrices(q: Q, day = today()): Promise<Prices | null> {
 
 /** Read once for each page built. Nothing is remembered between pages: a server that did not hear of a change would keep the old list alive. */
 export const currentPrices = cache(async (): Promise<Prices | null> => {
-  const saved = hasDb() ? await savedPrices(pool()).catch((e: Error) => (console.error("Could not read the prices", e.message), null)) : null;
+  const saved = hasDb() ? await orElse("Could not read the prices", savedPrices(pool()), null) : null;
   return saved ?? readPrices();
 });
+
+/** The same for whoever is about to change it. If it cannot be read, nobody is shown an empty list to save over it. */
+export const listNow = async (q: Q): Promise<Prices | null> => (await savedPrices(q)) ?? readPrices();
 
 /** What one item costs at one office today, in tomans. */
 export async function priceOf(q: Q, item: string, office: OfficeId) {

@@ -14,9 +14,10 @@ import { hubState } from "@/lib/hub-run";
 import { channelsOf, connected, directs, hookUrl, isConnected, verifyToken } from "@/lib/inbound";
 import { channels } from "@/lib/inbox";
 import { clinicalOn, demo } from "@/lib/mode";
-import { currentPrices } from "@/lib/pricebook";
+import { listNow } from "@/lib/pricebook";
+import { markOf } from "@/lib/same";
 import { faDate } from "@/lib/prices";
-import { mailOn, mailTrouble } from "@/lib/mail";
+import { mailOn, mailTrouble, troubleSaid } from "@/lib/mail";
 import { bookingRules, closuresFrom, hoursOf, hoursText, onlineOn } from "@/lib/schedule";
 import { ORIGIN } from "@/lib/origin";
 import { passkeysOf } from "@/lib/passkeys";
@@ -34,6 +35,7 @@ import { Time } from "../../ui/time";
 import { AiMark } from "../../ui/mark";
 import { PasskeyAdd } from "../../ui/passkey";
 import { Trial } from "../../ui/trial";
+import { Was } from "../../ui/was";
 
 /** The test asks a model about sixty questions, six at a time. */
 export const maxDuration = 300;
@@ -163,9 +165,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     );
   }
   async function Prices() {
-    const p = await currentPrices();
+    const p = await listNow(db);
     return (
       <Act action={pricesSave} className="prices" stay>
+        <Was of={markOf(p)} />
         <div className="bar-save" data-guide="prices"><p>{p ? <>فهرست سایت به تاریخ {faDate(p.asOf)}. با ذخیره، تاریخ {faDate(today())} می‌شود.</> : "هنوز قیمتی ثبت نشده است."}</p><button className="btn" type="submit">ذخیره و به‌روز کردن سایت</button></div>
         {priceGroups.map((g) => (
           <Panel key={g.id} title={g.name} side={<span className="heads">{officeIds.map((o) => <i key={o}>{offices[o].name}</i>)}</span>} className="flush">
@@ -182,6 +185,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Panel guide="hours" title="ساعت کار">
           {!boss ? <ul className="plain">{s.offices.map((o) => <li key={o}><span>مطب {offices[o].name}<small>{offices[o].daysText}{hoursText(o, hours) && `، ${hoursText(o, hours)}`}</small></span></li>)}</ul> : (
           <Act action={hoursSave} className="stack" stay>
+            <Was of={markOf(hours, rules)} />
             {officeIds.map((o) => (
               <div key={o} className="f"><span>مطب {offices[o].name}</span>
                 {offices[o].days.map((d) => <div key={d} className="hours"><b>{week.find((w) => w.day === d)!.full}</b><Time name={`${o}.${d}.opens`} value={hours[o][d]?.opens ?? ""} label="از" /><span>تا</span><Time name={`${o}.${d}.closes`} value={hours[o][d]?.closes ?? ""} label="تا" /></div>)}
@@ -253,7 +257,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           
           {exam && <p>{faDigits(exam.sheet.right)} از {faDigits(exam.sheet.of)} درست، {when(exam.at)}</p>}
           {wrong.length > 0 && <ul className="marks">{wrong.map((m, i) => <li key={i} className={m.grave ? "grave" : ""}><small>{parts[m.part]}</small><b>{m.name}</b><p>{m.got}</p></li>)}</ul>}
-          {aiOn() && <Act action={aiExam} stay><button className="btn ai" type="submit"><AiMark quiet />{exam ? "آزمون دوباره" : "گرفتن آزمون"}</button></Act>}
+          {aiOn() && <Act action={aiExam} stay wait={290_000}><button className="btn ai" type="submit"><AiMark quiet />{exam ? "آزمون دوباره" : "گرفتن آزمون"}</button></Act>}
         </div>
       </Panel>
       </div>
@@ -321,7 +325,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <p>{st.at ? `آخرین هماهنگی با سایت: ${when(new Date(st.at))}.` : "هنوز با سایت هماهنگ نشده است."}</p>
             {st.problem && <p className="bad">{st.problem} کار مطب ادامه دارد و بعداً هماهنگ می‌شود.</p>}
             {!st.clinical && st.at && <p className="hint">یادداشت، درمان و عکس فقط در همین رایانه می‌ماند. مرتب نسخه‌ی پشتیبان بگیرید.</p>}
-            <Act action={hubSync} stay><button className="btn" type="submit">همین حالا هماهنگ شود</button></Act>
+            <Act action={hubSync} stay wait={110_000}><button className="btn" type="submit">همین حالا هماهنگ شود</button></Act>
           </Panel>
         ) : (
           <Panel guide="hub" title="رایانه‌های مطب">
@@ -352,7 +356,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <button className="btn" type="submit">ذخیره</button>
         </Act>
         
-        {trouble && trouble.failed + trouble.waiting > 0 && <p className="bad">{trouble.failed ? `${faDigits(trouble.failed)} ایمیل نرسید. ` : ""}{trouble.waiting ? `${faDigits(trouble.waiting)} ایمیل در صف است. ` : ""}{trouble.last && <bdi dir="ltr">{trouble.last}</bdi>}</p>}
+        {trouble && trouble.failed + trouble.waiting > 0 && <p className="bad">{trouble.failed ? `${faDigits(trouble.failed)} ایمیل نرسید. ` : ""}{trouble.waiting ? `${faDigits(trouble.waiting)} ایمیل در صف است. ` : ""}{trouble.last && troubleSaid(trouble.last)}</p>}
       </Panel>
       <Panel guide="reviews" title="درخواست نظر">
         <Act action={reviewsSave} className="stack" stay>

@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { snapshot, sync, type Op } from "@/lib/offline";
+import { snapshot, sync, type Sent } from "@/lib/offline";
 import { me } from "../../session";
 
 export async function GET() {
@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin" || !req.headers.get("content-type")?.includes("json")) return new Response(null, { status: 403 });
   const s = await me();
   if (!s) return new Response(null, { status: 401 });
-  const body = (await req.json().catch(() => null)) as { staff?: string; ops?: Op[] } | null;
+  const body = (await req.json().catch(() => null)) as { staff?: string; ops?: Sent[]; now?: number } | null;
   if (body?.staff !== s.id || !Array.isArray(body.ops)) return new Response(null, { status: 409 });
-  return Response.json({ results: await sync(pool(), s, body.ops) });
+  return Response.json({ results: await sync(pool(), s, body.ops, body.now) });
 }

@@ -6,7 +6,7 @@ import type { Filled } from "@/lib/ai";
 import { traces, type Trace } from "@/lib/spoken";
 import { briefFor, looseClose, noteAdd, planDraft, planSign, visitFill } from "../actions";
 import { still } from "./ai-text";
-import { Act, Row } from "./client";
+import { Act, ask as askClinic, Row, THINKING } from "./client";
 import { AiMark } from "./mark";
 import { Mic } from "./mic";
 
@@ -18,7 +18,7 @@ const form = (o: Record<string, string>) => { const f = new FormData(); for (con
 /** Before: what the record says, each line with the day it comes from, and what was left open. */
 export function Before({ patient, ready, loose, auto, on }: { patient: string; ready: BriefLine[] | null; loose: Loose[]; auto: boolean; on: boolean }) {
   const [lines, setLines] = useState(ready), [fresh, setFresh] = useState(false), [error, setError] = useState(""), [busy, go] = useTransition(), asked = useRef(false);
-  const ask = () => go(async () => { const s = await briefFor({}, form({ patient })); if (s.error) setError(s.error); else { setFresh(true); setLines((s.data as BriefLine[]) ?? []); } });
+  const ask = () => go(async () => { const s = await askClinic(briefFor, {}, form({ patient }), THINKING); if (s.error) setError(s.error); else { setFresh(true); setLines((s.data as BriefLine[]) ?? []); } });
   useEffect(() => { if (on && auto && !ready && !asked.current) { asked.current = true; ask(); } });
   if (on && !lines && !loose.length && !busy) return <div className="before">{error && <p className="hint">{error}</p>}<button type="button" className="btn small ai soft" onClick={ask}><AiMark quiet />مرور پرونده</button></div>;
   return (
@@ -54,7 +54,7 @@ export function During({ patient, visit, on, voice, sample }: { patient: string;
   const [said, setSaid] = useState(""), [got, setGot] = useState<Filled | null>(null), [note, setNote] = useState(""), [mine, setMine] = useState(true), [over, setOver] = useState(""), [error, setError] = useState(""), [busy, go] = useTransition();
   const fill = (words: string) => go(async () => {
     setError("");
-    const s = await visitFill({}, form({ patient, said: words }));
+    const s = await askClinic(visitFill, {}, form({ patient, said: words }), THINKING);
     if (s.error || !s.data) return setError(s.error ?? "آماده نشد.");
     const f = s.data as Filled;
     setGot(f); setNote(f.note); setMine(false);
@@ -97,7 +97,7 @@ export function After({ patient, visit, on, now }: { patient: string; visit: str
   const [body, setBody] = useState(now), [id, setId] = useState(""), [mine, setMine] = useState(true), [error, setError] = useState(""), [busy, go] = useTransition();
   // What the patient's page will count down, so she sees it before she signs.
   const limits = courseOf(body, new Date()).flatMap((x) => (x.limit ? [`«تا ${x.limit.until}»`] : []));
-  const write = () => go(async () => { setError(""); const s = await planDraft({}, form({ patient, visit })); if (s.error || !s.text) return setError(s.error ?? "آماده نشد."); setBody(s.text); setId(s.id ?? ""); setMine(false); });
+  const write = () => go(async () => { setError(""); const s = await askClinic(planDraft, {}, form({ patient, visit }), THINKING); if (s.error || !s.text) return setError(s.error ?? "آماده نشد."); setBody(s.text); setId(s.id ?? ""); setMine(false); });
   return (
     <div className="stack">
       {on && <div className="acts"><button type="button" className="btn small ai soft" disabled={busy} onClick={write}><AiMark busy={busy} quiet />{busy ? "در حال نوشتن…" : body ? "دوباره از یادداشت امروز" : "نوشتن از یادداشت امروز"}</button></div>}

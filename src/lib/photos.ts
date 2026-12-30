@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:
 import { doctorOnly, mayOpen, needClinical } from "./access";
 import { isId, many, one, type Db, type Q } from "./db";
 import { demo } from "./mode";
+import { note } from "./note";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
 
@@ -34,23 +35,25 @@ export const photosOf = (q: Q, patient: string) =>
   many<Photo>(q, "select f.id, f.angle, f.width, f.height, f.at, s.name as by, f.visit_id from clinic.photos f left join clinic.staff s on s.id = f.staff_id where f.patient_id = $1 and f.removed_at is null order by f.at desc", [patient]);
 
 const isJpeg = (b: Buffer) => b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-export async function addPhoto(db: Db, s: Staff, d: { patient: string; visit: string | null; angle: string; width: number; height: number; bytes: Buffer }) {
+export async function addPhoto(db: Db, s: Staff, d: { /** Given by the device that took it, so sending it twice keeps one. */ id?: string; patient: string; visit: string | null; angle: string; width: number; height: number; bytes: Buffer }) {
   needClinical();
   await mayOpen(db, s, d.patient);
   if (s.role === "admin") throw new Refused("این کار با شما نیست.");
   if (!(d.angle in angles) || !isJpeg(d.bytes) || d.bytes.length > MAX_BYTES) throw new Refused("عکس خوانده نشد. دوباره بگیرید.");
   const care = await one<{ given: boolean }>(db, "select given from clinic.consents where patient_id = $1 and kind = 'care' order by at desc limit 1", [d.patient]);
   if (!care?.given) throw new Refused("اول رضایت بیمار برای عکس پرونده را ثبت کنید.");
-  const id = randomUUID(), sealed = seal(await keyOf(db, d.patient), id, d.bytes), path = await store(id, sealed);
-  await db.query("insert into clinic.photos (id, patient_id, visit_id, angle, width, height, path, bytes, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [id, d.patient, isId(d.visit) ? d.visit : null, d.angle, d.width, d.height, path, path ? null : sealed, s.id]);
-  await log(db, s.id, "photo.add", { patient: d.patient, detail: { angle: d.angle } });
+  const id = isId(d.id) ? d.id : randomUUID(), before = await one<{ patient_id: string }>(db, "select patient_id from clinic.photos where id = $1", [id]);
+  if (before) { if (before.patient_id !== d.patient) throw new Refused("عکس خوانده نشد. دوباره بگیرید."); return id; }
+  const sealed = seal(await keyOf(db, d.patient), id, d.bytes), path = await store(id, sealed);
+  const made = await one(db, "insert into clinic.photos (id, patient_id, visit_id, angle, width, height, path, bytes, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing returning 1", [id, d.patient, isId(d.visit) ? d.visit : null, d.angle, d.width, d.height, path, path ? null : sealed, s.id]);
+  if (made) await log(db, s.id, "photo.add", { patient: d.patient, detail: { angle: d.angle } });
   return id;
 }
 
 async function store(id: string, sealed: Buffer) {
   if (inStore()) {
     const { put } = await import("@vercel/blob");
-    return (await put(`photos/${id}`, sealed, { access: "private", contentType: "application/octet-stream", addRandomSuffix: false, allowOverwrite: true })).pathname;
+    return (await put(`photos/${id}`, sealed, { access: "private", contentType: "application/octet-stream", addRandomSuffix: false, allowOverwrite: true, abortSignal: AbortSignal.timeout(40_000) })).pathname;
   }
   if (process.env.VERCEL && !demo()) throw new Refused("محل نگهداری عکس وصل نیست.");
   return null;
@@ -59,7 +62,7 @@ async function sealedOf(f: { path: string | null; bytes: Uint8Array | null }) {
   if (f.bytes) return Buffer.from(f.bytes);
   if (!f.path) return null;
   const { get } = await import("@vercel/blob");
-  const res = await get(f.path, { access: "private" });
+  const res = await get(f.path, { access: "private", abortSignal: AbortSignal.timeout(25_000) });
   return res?.stream ? Buffer.from(await new Response(res.stream).arrayBuffer()) : null;
 }
 
@@ -78,9 +81,12 @@ export async function keepSealed(q: Q, id: string, sealed: Buffer) {
 /** Photos removed on the other side are deleted here too. */
 export async function dropRemoved(q: Q) {
   for (const f of await many<{ id: string; path: string | null }>(q, "select id, path from clinic.photos where removed_at is not null and (path is not null or bytes is not null) limit 100")) {
-    if (f.path) await (await import("@vercel/blob")).del(f.path);
-    await q.query("update clinic.photos set path = null, bytes = null where id = $1", [f.id]);
+    if (f.path) await drop(q, f.id, f.path); else await q.query("update clinic.photos set bytes = null where id = $1", [f.id]);
   }
+}
+async function drop(q: Q, id: string, path: string) {
+  await (await import("@vercel/blob")).del(path, { abortSignal: AbortSignal.timeout(15_000) });
+  await q.query("update clinic.photos set path = null, bytes = null where id = $1", [id]);
 }
 
 /** The doctor opens any photo. An assistant sees one only on the day it was taken, to check that it is sharp. */
@@ -99,7 +105,8 @@ export async function removePhoto(db: Db, s: Staff, id: string) {
   doctorOnly(s);
   const f = isId(id) ? await one<{ patient_id: string; path: string | null }>(db, "select patient_id, path from clinic.photos where id = $1 and removed_at is null", [id]) : undefined;
   if (!f) throw new Refused("عکس پیدا نشد.");
-  if (f.path) await (await import("@vercel/blob")).del(f.path);
-  await db.query("update clinic.photos set removed_at = now(), path = null, bytes = null where id = $1", [id]);
+  // Out of the record first. If the store does not answer now, the morning's work deletes the picture itself.
+  await db.query("update clinic.photos set removed_at = now(), bytes = null where id = $1", [id]);
+  if (f.path) await drop(db, id, f.path).catch((e) => note("A removed photo is still in the store", e));
   await log(db, s.id, "photo.remove", { patient: f.patient_id });
 }

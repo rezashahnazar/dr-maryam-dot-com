@@ -2,10 +2,13 @@
 
 import { useActionState } from "react";
 import { useForm } from "@/client/form";
+import { trouble } from "@/content/trouble";
 import { answer } from "./actions";
 
+const send: typeof answer = (before, f) => answer(before, f).catch(() => ({ error: trouble[navigator.onLine ? "slow" : "offline"] }));
+
 export function Before({ token, questions }: { token: string; questions: [string, string][] }) {
-  const [state, run, busy] = useActionState(answer, {}), form = useForm(state, run);
+  const [state, run, busy] = useActionState(send, {}), form = useForm(state, run);
   if (state.ok) return <div className="result" role="status"><h3>ثبت شد.</h3><p>پزشک پیش از ویزیت آن را می‌خواند.</p></div>;
   return (
     <form {...form} className="asks before">

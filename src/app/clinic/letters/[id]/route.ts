@@ -3,6 +3,7 @@ import { letterOf } from "@/lib/inbox";
 import { enclosures, fetchLetter, forReading } from "@/lib/mailbox";
 import { Refused } from "@/lib/refused";
 import { me } from "../../session";
+import { note } from "@/lib/note";
 
 const none = { "Cache-Control": "private, no-store" };
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +15,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     return Response.json({ text: forReading(l), files: enclosures(l).map((a) => ({ id: a.id, picture: a.content_type.startsWith("image/") })) }, { headers: none });
   } catch (e) {
     if (e instanceof Refused) return Response.json({ why: e.message }, { status: 404, headers: none });
-    console.error("A letter could not be shown", e instanceof Error ? e.message : e);
+    note("A letter could not be shown", e);
     return Response.json({}, { status: 502, headers: none });
   }
 }

@@ -1,5 +1,6 @@
 import type { Lang } from "@/content/lang";
 import { fontClass, licensed } from "site-fonts";
+import { Steady } from "./Steady";
 import "@/app/base.css";
 
 // Printed into the page, as the licence asks. Letters, digits and dashes only.
@@ -15,6 +16,7 @@ export function Root({ lang = "fa", children }: { lang?: Lang; children: React.R
       </head>
       <body>
         {children}
+        <Steady />
       </body>
     </html>
   );

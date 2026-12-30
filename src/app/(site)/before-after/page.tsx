@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -13,13 +12,14 @@ import { pageMeta } from "@/lib/meta";
 import { changedOn } from "@/lib/pages";
 import { base, breadcrumbs, graph, webPage } from "@/lib/schema";
 import { publicHours } from "@/lib/site";
+import { nothingHere } from "@/lib/soon";
 
 const about = { title: "نمونه‌ی قبل و بعد از درمان پوست", description: `عکس‌های قبل و بعد از درمان در مطب ${doctor.name}، متخصص پوست و مو در کرج و تهران، با رضایت کتبی بیمار و بدون ویرایش. نتیجه در هر فرد فرق می‌کند.` };
 export const metadata: Metadata = pageMeta({ ...about, path: "/before-after" });
 
 export default async function BeforeAfter() {
   const pairs = await sitePairs();
-  if (!pairs.length) notFound();
+  if (!pairs.length) nothingHere();
   const groups = treatments.map((t) => ({ t, list: pairs.filter((p) => p.treatment === t.slug) })).filter((g) => g.list.length);
   const trail = trailTo("fa", ["قبل و بعد", "/before-after"]);
   return (

@@ -1,19 +1,21 @@
 import { after } from "next/server";
 import { at, isLang } from "@/content/lang";
 import { pool } from "@/lib/db";
-import { allow, visitorKey } from "@/lib/staff";
+import { note } from "@/lib/note";
+import { allow, giveBack, visitorKey } from "@/lib/staff";
 import { readRequest } from "@/lib/input";
 import { flush, tellOffice } from "@/lib/mail";
 import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
 import { wait } from "@/lib/sooner";
-import { createRequest } from "@/lib/visits";
+import { alreadyAsked, createRequest } from "@/lib/visits";
 
+const hostOf = (u: string) => { try { return new URL(u).host; } catch { return null; } };
 /** Saves a request for a visit. Takes JSON from the form, or a plain form post when scripts are off. */
 export async function POST(req: Request) {
   const from = req.headers.get("sec-fetch-site"), origin = req.headers.get("origin");
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  if ((from && from !== "same-origin" && from !== "none") || (origin && origin !== "null" && new URL(origin).host !== host))
+  if ((from && from !== "same-origin" && from !== "none") || (origin && origin !== "null" && hostOf(origin) !== host))
     return Response.json({ why: "origin" }, { status: 403 });
 
   const isForm = !(req.headers.get("content-type") ?? "").includes("application/json");
@@ -32,20 +34,28 @@ export async function POST(req: Request) {
 
   try {
     const p = pool();
-    if (!(await allow(p, `book:${visitorKey(req.headers)}`, 40, 60))) return reply(429, { why: "rate" });
+    // Many people share one address. What is limited tightly is how many visits are saved from it, not how many ask.
+    const key = visitorKey(req.headers), saved = `book:${key}`;
+    if (!(await allow(p, `book-ask:${key}`, 300, 60))) return reply(429, { why: "rate" });
+    // The same press again, because the answer to the first was lost. Its time is no longer on offer, and is theirs.
+    const before = await alreadyAsked(p, data);
+    if (before) return reply(201, { code: before.code, day: before.day, ...(before.clock ? { clock: before.clock } : {}) });
     const free = await offers(p);
     // Without scripts the times are not shown, so the day alone is enough and the office phones.
     if (isForm && !data.clock) for (const list of Object.values(free)) for (const o of list) o.times = null;
     const read = readRequest(data, new Date(), free);
     if (!read.ok) return reply(422, { why: read.why });
     const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null, friend = /(?:^|;\s*)friend=([a-z0-9]{6})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+    if (!(await allow(p, saved, 40, 60))) return reply(429, { why: "rate" });
     const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend });
+    if (!made.ok || made.repeat) await giveBack(p, saved);
     if (!made.ok) return reply(409, { why: made.why });
-    if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id });
-    if (!made.repeat) after(async () => { await tellOffice(p, read.value.office, read.value.day, read.value.lang); await flush(p); });
+    // The visit is saved. Whatever fails after this must not tell them that it was not.
+    if (data.sooner && read.value.clock) await wait(p, { office: read.value.office, name: read.value.name, mobile: read.value.mobile, email: read.value.email, visit: made.id }).catch((e) => note("A wish to come sooner was not saved", e));
+    if (!made.repeat) after(() => tellOffice(p, read.value.office, read.value.day, read.value.lang).then(() => flush(p)).catch((e) => note("The office was not told", e)));
     return reply(201, { code: made.code, day: read.value.day, ...(made.clock ? { clock: made.clock } : {}) });
   } catch (e) {
-    console.error("Booking failed", e instanceof Error ? e.message : e);
+    note("Booking failed", e);
     return reply(500, { why: "server" });
   }
 }

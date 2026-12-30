@@ -7,7 +7,7 @@ import { addDays, today } from "./days";
 import { letters, tellCancelled } from "./mail";
 import { bookingRules, isFree } from "./schedule";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
-import type { NewRequest } from "./input";
+import { normalMobile, tidyName, type NewRequest } from "./input";
 import { openRecord } from "./patients";
 import { Refused } from "./refused";
 import { timeFreed } from "./sooner";
@@ -76,6 +76,13 @@ export async function createRequest(db: Db, r: NewRequest, source: Source = "web
       if ((e as { constraint?: string }).constraint !== "visits_code_key" || attempt > 3) throw e;
     }
   }
+}
+
+/** The same request, saved a moment ago. Read from the raw form, before it is held against what is still free. */
+export async function alreadyAsked(q: Q, data: Record<string, unknown>) {
+  const text = (k: string) => (typeof data[k] === "string" ? (data[k] as string).slice(0, 200) : ""), mobile = normalMobile(text("mobile")), day = text("day");
+  if (!mobile || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  return one<{ code: string; day: string; clock: string | null }>(q, "select code, day, clock from clinic.visits where mobile = $1 and name = $2 and office = $3 and day::text = $4 and source = 'web' and status in ('new', 'confirmed') and created_at > now() - interval '15 minutes'", [mobile, tidyName(text("name")), text("office"), day]);
 }
 
 export const visitOf = async (q: Q, s: Staff, id: string) =>

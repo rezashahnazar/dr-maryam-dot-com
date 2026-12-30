@@ -2,10 +2,18 @@
 
 import { useActionState, useState } from "react";
 import { useForm } from "@/client/form";
-import { tell } from "./actions";
+import { patience } from "@/client/again";
+import { trouble } from "@/content/trouble";
+import { tell, type Told } from "./actions";
+
+/** Someone who marked a warning sign is told to phone whether or not the message arrived. */
+async function send(before: Told, f: FormData): Promise<Told> {
+  patience.ms = 20_000;
+  try { return await tell(before, f); } catch { return f.has("sign") ? { how: "warning", urgent: true } : { error: `${trouble[navigator.onLine ? "slow" : "offline"]} یا با مطب تماس بگیرید.`, lost: true }; } finally { patience.ms = 45_000; }
+}
 
 export function Tell({ token = "", letter = "", signs, phones }: { token?: string; letter?: string; signs: [string, string][]; phones: { name: string; tel: string; phone: string }[] }) {
-  const [state, run, busy] = useActionState(tell, {});
+  const [state, run, busy] = useActionState(send, {});
   const form = useForm(state, run), [some, setSome] = useState({ signs: 0, words: false });
   const call = <div className="call">{phones.map((p) => <a key={p.tel} className="btn" href={`tel:${p.tel}`}>تماس با مطب {p.name} <bdi dir="ltr">{p.phone}</bdi></a>)}</div>;
   if (state.how === "warning") return (
@@ -26,6 +34,7 @@ export function Tell({ token = "", letter = "", signs, phones }: { token?: strin
       </fieldset>
       <label><span>اگر سؤالی دارید، اینجا بنویسید</span><textarea name="body" rows={3} maxLength={1000} /></label>
       {state.error && <p className="err" role="alert">{state.error}</p>}
+      {state.error && call}
       <button className="btn" type="submit" disabled={busy}>{busy ? "در حال فرستادن…" : some.signs ? "خبر می‌دهم" : letter && !some.words ? "حالم خوب است" : "فرستادن"}</button>
     </form>
   );

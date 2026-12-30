@@ -5,6 +5,7 @@ import { doctorOnly } from "./access";
 import { hasDb, isId, many, one, pool, transaction, type Db, type Q } from "./db";
 import { demo } from "./mode";
 import { Refused } from "./refused";
+import { orElse } from "./soon";
 import { log, type Staff } from "./staff";
 
 export type Pair = { id: string; treatment: string; caption: string | null; apart: string; width: number; height: number };
@@ -26,14 +27,14 @@ export async function pairBytes(q: Q, id: string, side: string, s?: Staff) {
 /** The line under the pictures. The demo says what its own pictures are. */
 export const pairNote = () => (demo() ? "این عکس‌ها ساختگی‌اند و فقط برای نمایش برنامه‌اند." : "با رضایت کتبی بیمار و بدون ویرایش. نتیجه در هر فرد فرق می‌کند.");
 
-const allPairs = cache(async (): Promise<Pair[]> => (hasDb() ? published(pool()).catch(() => []) : []));
+const allPairs = cache(async (): Promise<Pair[]> => (hasDb() ? orElse("Could not read the pictures", published(pool()), []) : []));
 /** For the pages of the site, read once for each page built. Empty when there is no database, or when it cannot be read. */
 export const sitePairs = async (treatment?: string) => (await allPairs()).filter((p) => !treatment || p.treatment === treatment);
 
 const isJpeg = (b: Buffer) => b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 /** Phones write the place and time into a picture. The page redraws each one, so nothing of that should be left. */
 const carriesTags = (b: Buffer) => b.subarray(0, 4000).includes("Exif\0") || b.subarray(0, 4000).includes("http://ns.adobe.com/xap");
-export async function publish(db: Db, s: Staff, d: { patient: string | null; treatment: string; apart: string; caption: string; before: Buffer; after: Buffer; consent: boolean; nameless: boolean; untouched: boolean }) {
+export async function publish(db: Db, s: Staff, d: { id?: string; patient: string | null; treatment: string; apart: string; caption: string; before: Buffer; after: Buffer; consent: boolean; nameless: boolean; untouched: boolean }) {
   doctorOnly(s);
   if (!bySlug(d.treatment)) throw new Refused("درمان را انتخاب کنید.");
   if (d.apart.trim().length < 2) throw new Refused("بنویسید بین دو عکس چقدر فاصله است.");
@@ -44,8 +45,10 @@ export async function publish(db: Db, s: Staff, d: { patient: string | null; tre
       const ok = isId(d.patient) ? await one<{ given: boolean }>(c, "select given from clinic.consents where patient_id = $1 and kind = 'publication' order by at desc limit 1", [d.patient]) : undefined;
       if (!ok?.given) throw new Refused("اول رضایت «انتشار» را در پرونده‌ی بیمار ثبت کنید.");
     }
-    const { id } = (await one<{ id: string }>(c, "insert into clinic.gallery (patient_id, treatment, caption, apart, width, height, before, after, consent, staff_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id",
-      [d.patient, d.treatment, d.caption.trim().slice(0, 160) || null, d.apart.trim().slice(0, 40), SHAPE.width, SHAPE.height, d.before, d.after, d.patient ? "record" : "paper", s.id]))!;
+    // The same pair sent again, because the answer to the first time was lost.
+    if (isId(d.id) && (await one(c, "select 1 from clinic.gallery where id = $1", [d.id]))) return d.id;
+    const { id } = (await one<{ id: string }>(c, "insert into clinic.gallery (id, patient_id, treatment, caption, apart, width, height, before, after, consent, staff_id) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id",
+      [isId(d.id) ? d.id : null, d.patient, d.treatment, d.caption.trim().slice(0, 160) || null, d.apart.trim().slice(0, 40), SHAPE.width, SHAPE.height, d.before, d.after, d.patient ? "record" : "paper", s.id]))!;
     await log(c, s.id, "gallery.add", { patient: d.patient ?? undefined, detail: { treatment: d.treatment } });
     return id;
   });

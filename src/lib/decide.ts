@@ -9,7 +9,7 @@ import { many, one, transaction, type Db, type Q } from "./db";
 import { demo } from "./mode";
 import { mailOn, tellAdmins } from "./mail";
 import { aiOn } from "./model";
-import { currentPrices, savePrices } from "./pricebook";
+import { listNow, savePrices } from "./pricebook";
 import { Refused } from "./refused";
 import { onlineOn, setOnline } from "./schedule";
 import { log, type Staff } from "./staff";
@@ -62,7 +62,7 @@ export async function decide(db: Db, s: Staff, topic: string, choice: string, ex
   if (!["yes", "no", "note"].includes(choice)) throw new Refused("یکی را انتخاب کنید.");
   const note = (extra.note ?? "").trim().slice(0, 2000) || null;
   if (choice === "note" && !note) throw new Refused("بنویسید چه چیزی عوض شود.");
-  if (topic === "prices" && choice === "yes") { const p = await currentPrices(); if (p) await savePrices(db, s, p.figures); }
+  if (topic === "prices" && choice === "yes") { const p = await listNow(db); if (p) await savePrices(db, s, p.figures); }
   if (topic === "online" && choice !== "note") await setOnline(db, s, choice === "yes");
   if (topic === "club" && choice !== "note") { const r = await clubRules(db); if (r.on !== (choice === "yes")) await saveRules(db, s, { ...r, on: choice === "yes" }); }
   if (topic === "checks" && choice !== "note") {

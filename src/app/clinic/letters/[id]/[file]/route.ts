@@ -3,6 +3,7 @@ import { letterOf } from "@/lib/inbox";
 import { fetchEnclosure, shown } from "@/lib/mailbox";
 import { Refused } from "@/lib/refused";
 import { me } from "../../../session";
+import { note } from "@/lib/note";
 
 /** What came with a letter, passed on as it is and kept nowhere. Only pictures and PDF: nothing that could run here. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string; file: string }> }) {
@@ -15,7 +16,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     return new Response(a.body, { headers: { "Content-Type": a.type, "Cache-Control": "private, no-store", "Content-Disposition": pdf ? 'attachment; filename="letter.pdf"' : "inline", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" } });
   } catch (e) {
     if (e instanceof Refused) return new Response(null, { status: 404 });
-    console.error("An enclosure could not be shown", e instanceof Error ? e.message : e);
+    note("An enclosure could not be shown", e);
     return new Response(null, { status: 502 });
   }
 }

@@ -5,7 +5,7 @@ import { today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import type { Hint } from "./ai";
 import { sameId } from "./ids";
-import { isDirect, sendTo, type Direct } from "./inbound";
+import { isDirect, refusedSaid, sendTo, type Direct } from "./inbound";
 import { clinicalOn } from "./mode";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
@@ -38,7 +38,7 @@ export async function closeMessage(db: Db, s: Staff, id: string, reply: string) 
     if (!(await one(db, "update clinic.messages set claimed_at = now() where id = $1 and status = 'open' and (claimed_at is null or claimed_at < now() - interval '1 minute') returning id", [id]))) throw new Refused("همکارتان همین حالا دارد به این پیام جواب می‌دهد.");
     const why = await sendTo(db, m.channel as Direct, m.thread!, text);
     if (why) await db.query("update clinic.messages set claimed_at = null where id = $1", [id]);
-    if (why) throw new Refused(`پاسخ نرسید (${why.slice(0, 120)}). می‌توانید آن را در خود ${channels[m.channel]} بفرستید و اینجا بدون متن ببندید.`);
+    if (why) throw new Refused(`پاسخ نرسید: ${refusedSaid(why)}. می‌توانید آن را در خود ${channels[m.channel]} بفرستید و اینجا بدون متن ببندید.`);
   }
   // Where health records may not be kept, neither may the answer to someone's question.
   const kept = direct && !clinicalOn() ? "پاسخ فرستاده شد." : text || null;

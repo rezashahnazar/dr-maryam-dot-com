@@ -13,6 +13,8 @@ const fa: Record<string, string> = {
   rate: "درخواست‌های زیادی رسیده است. کمی بعد دوباره امتحان کنید یا تماس بگیرید.",
   closed: "رزرو آنلاین فعلاً فعال نیست. با مطب تماس بگیرید.",
   server: "درخواست ثبت نشد. دوباره امتحان کنید یا با مطب تماس بگیرید.",
+  offline: "اینترنت وصل نیست. نوشته‌هایتان همین‌جا می‌ماند. وقتی وصل شد دوباره بزنید، یا با مطب تماس بگیرید.",
+  slow: "جوابی نرسید. نوشته‌هایتان همین‌جا می‌ماند. دوباره بزنید؛ نوبت دو بار ثبت نمی‌شود.",
 };
 const en: Record<string, string> = {
   office: "Choose an office.",
@@ -26,6 +28,8 @@ const en: Record<string, string> = {
   rate: "Too many requests have arrived. Try again a little later, or phone the office.",
   closed: "Online booking is closed for now. Phone the office.",
   server: "The request was not saved. Try again, or phone the office.",
+  offline: "There is no internet. What you wrote stays here. Press again when it is back, or phone the office.",
+  slow: "No answer came. What you wrote stays here. Press again; the visit will not be booked twice.",
 };
 export const problems: Record<Lang, Record<string, string>> = { fa, en };
 export const problem = (why: unknown, lang: Lang = "fa") => problems[lang][typeof why === "string" ? why : ""] ?? problems[lang].server!;

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -18,6 +17,7 @@ import { currentPrices } from "@/lib/pricebook";
 import { dateIn, priced } from "@/lib/prices";
 import { base, breadcrumbs, graph, webPage } from "@/lib/schema";
 import { publicHours } from "@/lib/site";
+import { nothingHere } from "@/lib/soon";
 
 const about = (lang: Lang, day: string) => (lang === "fa"
   ? { title: "قیمت بوتاکس، فیلر و لیزر در کرج و تهران", description: `قیمت بوتاکس، فیلر، مزوتراپی، PRP، لیزر CO2 و جراحی‌های کوچک در مطب ${doctor.name}، کرج و شهرک غرب تهران، به تومان و به تاریخ ${day}.` }
@@ -30,7 +30,7 @@ export async function pricesMeta(lang: Lang): Promise<Metadata> {
 
 export async function PriceList({ lang }: { lang: Lang }) {
   const prices = await currentPrices();
-  if (!prices) notFound();
+  if (!prices) nothingHere();
   const facts = await publicFacts(), fee = visitFee(facts, lang), groups = pricesIn(lang, priced(prices)), w = words[lang], trail = trailTo(lang, [w.prices, "/prices"]), says = about(lang, dateIn(lang, prices.asOf)), day = <time dateTime={prices.asOf}>{dateIn(lang, prices.asOf)}</time>;
 
   return (

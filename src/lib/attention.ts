@@ -13,7 +13,8 @@ import { asked } from "./decide";
 import { conflicts, isHub } from "./hub";
 import { hubState } from "./hub-run";
 import { clinicalOn, demo } from "./mode";
-import { mailOn, mailTrouble } from "./mail";
+import { mailOn, mailTrouble, untold } from "./mail";
+import { morningTrouble } from "./morning";
 import { obligations, openDays } from "./money";
 import { signs, unseen } from "./passes";
 import { closedOn, closuresFrom } from "./schedule";
@@ -110,9 +111,18 @@ export async function attention(q: Q, s: Staff, now = today()): Promise<Item[]> 
     const b = await one<{ last: Date | null; since: Date | null }>(q, "select (select max(at) from clinic.audit where action = 'backup') as last, (select min(created_at) from clinic.patients) as since"), from = b?.last ?? b?.since;
     if (from && Date.now() - from.getTime() > BACKUP_DAYS * 864e5) add("backup", "soon", b?.last ? `${n(BACKUP_DAYS)} روز است نسخه‌ی پشتیبان نگرفته‌اید` : "هنوز نسخه‌ی پشتیبان نگرفته‌اید", "یک فایل رمزشده، برای نگه‌داشتن بیرون از سایت", "/clinic/settings?view=backup");
   }
+  if (mailOn() && s.role !== "admin") {
+    const list = await untold(q, s.offices);
+    if (list.length) add("untold", "now", list.length === 1 ? `خبر نوبت به ${list[0]!.name} نرسید` : `خبر نوبت به ${n(list.length)} نفر نرسید`, list.length === 1 ? `نوبت ${longDay(list[0]!.day)}. تماس بگیرید` : `تماس بگیرید: ${list.slice(0, 3).map((x) => x.name).join("، ")}`, "/clinic/calendar");
+  }
   if (s.role !== "assistant" && mailOn()) {
     const m = await mailTrouble(q);
     if (m?.failed) add("mail", "soon", `${n(m.failed)} ایمیل نرسید`, "تنظیمات ایمیل را ببینید", "/clinic/settings?view=mail");
+  }
+  if (s.role !== "assistant" && !isHub() && !demo()) {
+    const late = await morningTrouble(q, now), who = s.role === "admin" ? "" : " به مدیر سیستم خبر بدهید.";
+    if (late === "instagram") add("morning", "soon", "اتصال اینستاگرام رو به پایان است", s.role === "admin" ? "کلیدش هفت روز است تمدید نشده. دوباره وصلش کنید" : "از مدیر سیستم بخواهید دوباره وصلش کند", "/clinic/settings?view=channels");
+    else if (late) add("morning", "soon", late === "silent" ? "کارهای صبح دو روز است انجام نشده" : "ایمیل‌های امروز صبح کامل نشد", `شاید کسی خبر امروزش را نگرفته باشد.${who}`, "/clinic/settings?view=mail");
   }
   if (s.role !== "assistant") for (const o of dates) {
     if (o.due > addDays(now, 10)) break;

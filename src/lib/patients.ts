@@ -19,7 +19,7 @@ export async function findPatients(q: Q, s: Staff, words: string, limit = 40): P
   // Whoever knows the whole number may find that person, wherever they were first seen.
   const whole = normalMobile(words);
   const card = !whole && isNumber(digits) ? digits : null;
-  const where = whole ? "p.mobile = $1" : card ? "(p.mobile like '%' || $1 or p.id in (select k.patient_id from clinic.cards k where k.number = $1 and k.state = 'active'))" : digits.length >= 4 ? "p.mobile like '%' || $1" : "p.name ilike '%' || $1 || '%'";
+  const where = whole ? "p.mobile = $1" : card ? "(p.mobile like '%' || $1 or p.id in (select k.patient_id from clinic.cards k where k.number = $1 and k.state = 'active'))" : digits.length >= 4 ? "p.mobile like '%' || $1" : "replace(replace(p.name, ' ', ''), E'\\u200c', '') ilike '%' || replace(replace($1, ' ', ''), E'\\u200c', '') || '%'";
   return many<Found>(q, `select p.id, p.name, p.mobile, p.email, p.birth_year, p.office, p.created_at, null as link,
       (select max(day) from clinic.visits v where v.patient_id = p.id and v.status = 'done') as last,
       (select min(day) from clinic.visits v where v.patient_id = p.id and v.status = 'confirmed') as next,

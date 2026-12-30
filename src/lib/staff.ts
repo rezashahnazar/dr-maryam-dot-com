@@ -216,13 +216,26 @@ export async function logOpen(q: Q, staffId: string, patient: string) {
   await q.query("insert into clinic.audit (staff_id, action, patient_id) select $1, 'patient.open', $2 where not exists (select 1 from clinic.audit where staff_id = $1 and patient_id = $2 and action = 'patient.open' and at > now() - interval '30 minutes')", [staffId, patient]);
 }
 
-/** A stable, unreadable stand-in for a visitor's address, for counting tries. */
-export const visitorKey = (headers: Headers) =>
-  sha(`${process.env.DATABASE_URL ?? ""}|${headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown"}`).slice(0, 32);
+/**
+ * Where a visitor calls from. Behind one address of an Iranian mobile carrier there are thousands of people, so an address
+ * alone never says who someone is, and never stands in one person's way for what another did right. In the new kind of
+ * address the first half belongs to one line and the rest changes at will, so only the first half counts.
+ */
+export function addressOf(headers: Headers) {
+  const ip = (headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim().toLowerCase() || "unknown", v4 = /(?:^|:)(\d+\.\d+\.\d+\.\d+)$/.exec(ip)?.[1];
+  if (v4 || !ip.includes(":")) return v4 ?? ip;
+  const [head = "", tail] = ip.split("::"), left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
+  return [...left, ...(tail === undefined ? [] : Array.from({ length: Math.max(0, 8 - left.length - right.length) }, () => "0")), ...right].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
+/** A stable, unreadable stand-in for that address, for counting tries. */
+export const visitorKey = (headers: Headers) => sha(`${process.env.DATABASE_URL ?? ""}|${addressOf(headers)}`).slice(0, 32);
 
-/** True while this key has been used no more than `max` times in the last `minutes`. */
+/** True while this key has been used no more than `max` times in the last `minutes`. Counted before it is judged, so that many at once are still only so many. */
 export async function allow(q: Q, key: string, max: number, minutes: number) {
   await q.query("delete from clinic.attempts where at < now() - interval '1 day'");
-  await q.query("insert into clinic.attempts (key) values ($1)", [key]);
+  // Far past the limit there is nothing more to write down.
+  await q.query("insert into clinic.attempts (key) select $1 where (select count(*) from clinic.attempts where key = $1 and at > now() - make_interval(mins => $2)) <= $3::int * 3", [key, minutes, max]);
   return (await one<{ n: number }>(q, "select count(*)::int as n from clinic.attempts where key = $1 and at > now() - make_interval(mins => $2)", [key, minutes]))!.n <= max;
 }
+/** That try was right, so it does not count. What is limited is guessing, and nobody who shares an address pays for those who got in. */
+export const giveBack = (q: Q, ...keys: string[]) => q.query("delete from clinic.attempts a using (select distinct on (key) ctid from clinic.attempts where key = any($1) order by key, at desc) x where a.ctid = x.ctid", [keys]).then(() => {}, () => {});

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { draftFor } from "../actions";
+import { ask as askClinic, THINKING } from "./client";
 import { AiMark } from "./mark";
 
 /** Says that a value is still the model's. The colour lifts the moment a person changes it. */
@@ -14,7 +15,7 @@ export function Answer({ label, value, draft, source, who, ask, copy }: { label:
     const f = new FormData();
     f.set("text", source);
     if (who) f.set("who", who);
-    const s = await draftFor({}, f);
+    const s = await askClinic(draftFor, {}, f, THINKING);
     setError(s.error ?? "");
     if (s.text) { setText(s.text); setId(s.id ?? ""); setMine(false); }
   });

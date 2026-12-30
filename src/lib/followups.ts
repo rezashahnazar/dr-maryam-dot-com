@@ -19,10 +19,10 @@ export async function sendFollowups(db: Db, day = today()) {
   if (!clinicalOn() || !mailOn()) return 0;
   const due = await many<{ id: string; name: string; email: string }>(db, "select f.id, p.name, p.email from clinic.followups f join clinic.patients p on p.id = f.patient_id where f.status = 'open' and f.due between $1::date - 3 and $1::date and p.email is not null order by f.due limit 200", [day]);
   let n = 0;
-  for (const f of due) await transaction(db, async (c) => {
-    if (!(await one(c, "update clinic.followups set status = 'sent', sent_at = now() where id = $1 and status = 'open' returning id", [f.id]))) return;
+  for (const f of due) n += await transaction(db, async (c) => {
+    if (!(await one(c, "update clinic.followups set status = 'sent', sent_at = now() where id = $1 and status = 'open' returning id", [f.id]))) return 0;
     await followupLetter(c, f);
-    n++;
+    return 1;
   });
   return n;
 }

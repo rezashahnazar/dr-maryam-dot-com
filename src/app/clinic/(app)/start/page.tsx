@@ -173,7 +173,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
       return (
         <>
           <ol className="q-told-list"><li>اول مدل هوش مصنوعی آزمون می‌دهد{e?.passed ? "، که قبول شده است" : ""}.</li><li>بعد خودتان در مطب از آن سؤال می‌پرسید و زیر هر جواب، «درست بود» یا «درست نبود» را می‌زنید.</li><li>وقتی بیشتر جواب‌ها درست بود، می‌توانید آن را برای بیماران باز کنید.</li></ol>
-          <div className="do">{mine && (e?.passed ? <a className="btn" href="/clinic/settings?view=guide&back=start">امتحان کردن در مطب</a> : <Act action={aiExam} stay><button className="btn ai" type="submit"><AiMark quiet />گرفتن آزمون، یکی دو دقیقه</button></Act>)}{say("no", "فعلاً نه", "btn ghost")}</div>
+          <div className="do">{mine && (e?.passed ? <a className="btn" href="/clinic/settings?view=guide&back=start">امتحان کردن در مطب</a> : <Act action={aiExam} stay wait={290_000}><button className="btn ai" type="submit"><AiMark quiet />گرفتن آزمون، یکی دو دقیقه</button></Act>)}{say("no", "فعلاً نه", "btn ghost")}</div>
         </>
       );
     }

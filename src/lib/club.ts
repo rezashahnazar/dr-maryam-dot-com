@@ -321,7 +321,11 @@ export async function morning(db: Db, day = today()) {
   const [year, month, d] = persianParts(day), hello = (name: string) => `سلام ${name}،\n\n`, bye = `\n\nصفحه‌ی شما: ${ORIGIN}/me\nمطب ${she.name}`;
   let birthdays = 0, ending = 0;
   if (r.birthday) for (const p of await many<{ id: string; name: string; email: string | null; news: boolean; news_key: string }>(db, "select p.id, p.name, p.email, p.news, p.news_key from clinic.members m join clinic.patients p on p.id = m.patient_id where m.left_at is null and m.born_month = $1 and (m.born_day = $2 or ($3 and m.born_day > $2))", [month, d, persianMonth(day)[1] === day]))
-    if (await give(db, r, { patient: p.id, kind: "birthday", toman: r.birthday, tag: `birthday:${year}`, ends: addDays(day, 60) }, day)) { birthdays++; if (p.email && p.news) await letter(db, { email: p.email, news_key: p.news_key }, "تولدتان مبارک", `${hello(p.name)}تولدتان مبارک. ${r.birthday.toLocaleString("fa-IR")} تومان اعتبار هدیه‌ی شماست و تا ${longDay(addDays(day, 60))} مهلت دارد.${bye}`); }
+    birthdays += await transaction(db, async (c) => {
+      if (!(await give(c, r, { patient: p.id, kind: "birthday", toman: r.birthday, tag: `birthday:${year}`, ends: addDays(day, 60) }, day))) return 0;
+      if (p.email && p.news) await letter(c, { email: p.email, news_key: p.news_key }, "تولدتان مبارک", `${hello(p.name)}تولدتان مبارک. ${r.birthday.toLocaleString("fa-IR")} تومان اعتبار هدیه‌ی شماست و تا ${longDay(addDays(day, 60))} مهلت دارد.${bye}`);
+      return 1;
+    });
   // One note a month before credit ends, never a second.
   for (const p of await many<{ id: string; name: string; email: string; news_key: string; toman: number; ends: string }>(db, `select p.id, p.name, p.email, p.news_key, sum(x.rest)::bigint as toman, min(x.ends) as ends from clinic.members m join clinic.patients p on p.id = m.patient_id
     join lateral (select c.ends, c.toman - coalesce((select sum(u.toman) from clinic.credit_uses u where u.credit_id = c.id and u.void_at is null), 0) as rest from clinic.credits c where c.patient_id = p.id and c.void_at is null and c.ends = $1::date + 30) x on x.rest > 0
