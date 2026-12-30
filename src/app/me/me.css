@@ -192,3 +192,29 @@
 @media (max-width:899px){
 }
 @media (prefers-reduced-motion:reduce){.me *{animation:none!important;transition:none!important}}
+
+/* what the office has told them, and what they want to hear about */
+.me-top .side{display:flex;align-items:center;gap:4px}
+.me .bell{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r2);color:var(--ink)}
+.me .bell b{position:absolute;top:4px;inset-inline-start:24px;min-width:17px;padding:0 4px;border-radius:99px;background:var(--wine);color:var(--paper);font-size:var(--t1);line-height:17px;text-align:center}
+.mine-told ul{display:grid;gap:2px;margin-inline:-8px}
+.mine-told li>*{display:block;padding:10px 8px 10px 10px;border-radius:var(--r2)}
+.mine-told [data-fresh]>*{background:var(--fill)}
+.mine-told li p{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mine-told li b{font-weight:500}
+.mine-told [data-fresh] b{font-weight:600}
+.mine-told time{color:var(--soft);font-size:var(--t2);white-space:nowrap}
+.mine-told small{display:block}
+.mine-told blockquote{margin-top:8px;padding:12px 14px;border-radius:var(--r2);background:var(--fill)}
+.mine-told [data-fresh] blockquote{background:#fff}
+.mine-told blockquote p{margin-top:4px;white-space:pre-line}
+.choices{display:grid;gap:2px}
+.choices>div,.choices>p:first-child{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;align-items:center;justify-items:center;gap:8px;min-height:48px}
+.choices>p:first-child{min-height:28px}
+.choices span{justify-self:start}
+.choices>p b{color:var(--soft);font-size:var(--t2);font-weight:400}
+.choices label{display:grid;place-items:center;min-height:44px;min-width:52px;cursor:pointer}
+.me .choices+form{margin-top:14px}
+.me .ring{margin-top:14px}
+@media (hover:hover) and (pointer:fine){.me .bell:hover{background:var(--press)}.mine-told a:hover{background:var(--fill)}}
+.choices .toggle:checked{background:var(--ink)}

@@ -8,7 +8,8 @@ import { channels, links, messages, talks, type Channel, type Message, type Talk
 import { clinicalOn, demo } from "@/lib/mode";
 import { signs, unseen } from "@/lib/passes";
 import { ORIGIN } from "@/lib/site";
-import { linkNew, linkSet, messageDone, messageHand, messageNew, seen } from "../../actions";
+import { linkNew, linkSet, messageDone, messageHand, messageNew, pageAnswer, seen } from "../../actions";
+import { lookedAt } from "@/lib/notify";
 import { need } from "../../session";
 import { Act, Row, Copy, Sheet } from "../../ui/client";
 import { Answer } from "../../ui/ai-text";
@@ -23,6 +24,8 @@ export default async function Messages({ searchParams }: { searchParams: Promise
   const goes = (m: Message) => Boolean(m.thread && isDirect(m.channel) && (demo() || connected(m.channel)));
   const letter = (m: Message) => m.channel === "email" && m.external_id && !demo() && connected("email") && <Letter id={m.id} />;
   const asked = view === "open" && clinicalOn() && s.role !== "admin" ? await unseen(db, s) : [];
+  // Whoever has the list in front of them has seen what it holds, and nobody else is called for it.
+  if (view === "open") await lookedAt(db, s, [...asked.map((c) => `checkin:${c.id}`), ...rows.map((m) => `message:${m.id}`)]);
   const mine = (m: Message) => (s.role === "doctor") === (m.need === "doctor");
   return (
     <>
@@ -40,7 +43,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
       {view === "links" ? <Links /> : (
         <>
           {asked.length > 0 && (
-            <Panel title="از صفحه‌ی بیماران" className="flush"><ul className="inbox">{asked.map((c) => <Row key={c.id} kind="" status={c.feeling}><div><a href={`/clinic/patients/${c.patient_id}`}><b>{c.name}</b></a><small>{when(c.at)}</small></div><p>{[c.signs.map((x) => signs[x]).join("، "), c.body].filter(Boolean).join(". ")}</p><div className="do"><Phone mobile={c.mobile} />{(s.role === "doctor" || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className="btn ghost small" type="submit">رسیدگی شد</button></Act>}</div></Row>)}</ul></Panel>
+            <Panel title="از صفحه‌ی بیماران" className="flush"><ul className="inbox">{asked.map((c) => <Row key={c.id} kind="" status={c.feeling}><div><a href={`/clinic/patients/${c.patient_id}`}><b>{c.name}</b></a><small>{when(c.at)}</small></div><p>{[c.signs.map((x) => signs[x]).join("، "), c.body].filter(Boolean).join(". ")}</p><div className="do"><Phone mobile={c.mobile} />{c.feeling === "question" && <Sheet label="پاسخ" title={`پاسخ به ${c.name}`} className="btn small"><blockquote><p>{c.body}</p></blockquote><Act action={pageAnswer} className="stack" now="gone"><Hidden id={c.id} /><label className="f"><span>پاسخ</span><textarea name="reply" rows={5} required minLength={2} maxLength={2000} /></label><p className="hint">در صفحه‌ی خود بیمار خوانده می‌شود. روی گوشی‌اش فقط نوشته می‌شود که پیامی دارد.</p><button className="btn wide" type="submit">فرستادن</button></Act></Sheet>}{(s.role === "doctor" || c.feeling === "question") && <Act action={seen} now="gone"><Hidden id={c.id} /><button className="btn ghost small" type="submit">رسیدگی شد</button></Act>}</div></Row>)}</ul></Panel>
           )}
           <Panel guide="msg-list" className="flush">
             {list.length ? (

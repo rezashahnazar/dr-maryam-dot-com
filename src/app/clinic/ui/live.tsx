@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { fastLinks, fetchWhole } from "@/client/fast";
+import { listen, type Heard } from "@/client/line";
 import { useTop } from "@/client/top";
 
 /**
@@ -13,6 +14,8 @@ const SCREEN = /^\/clinic(?:\/(?:calendar|patients|returns|stock|money|messages|
 const CARD = /(?:^|\/c\/)([a-z0-9]{12})$/;
 const MAIN = ["/clinic", "/clinic/calendar", "/clinic/patients", "/clinic/messages"], MORE = ["/clinic/returns", "/clinic/club", "/clinic/money", "/clinic/stock", "/clinic/content", "/clinic/settings"];
 const QUICK = 9_000, SLOW = 40_000, IDLE = 120_000;
+/** With an open line, asking is only for making sure. A screen nobody has touched for so long gives its line back. */
+const SURE = 60_000, AWAY = 30 * 60_000;
 
 export function Live() {
   const top = useTop(), router = useRouter(), path = usePathname(), query = useSearchParams().toString(), [going, go] = useTransition(), [off, setOff] = useState(false);
@@ -81,35 +84,41 @@ export function Live() {
     let timer: ReturnType<typeof setTimeout>, misses = 0, gone = false, touched = Date.now(), last = 0;
     const typing = () => Boolean(document.querySelector("dialog[open]") || (document.activeElement as HTMLElement | null)?.matches("input,textarea,select"));
     const again = () => { if (typing()) { due.current = true; return; } due.current = false; router.refresh(); };
+    const hear = (x: Heard) => {
+      const was = seen.current, now = { n: x.n ?? was?.n ?? "", v: x.v ?? was?.v ?? "" };
+      if (misses >= 2) again();
+      misses = 0; setOff(false);
+      seen.current = now;
+      if (x.t) dispatchEvent(new CustomEvent("clinic:told", { detail: x.t }));
+      // A new version is taken when nobody is in the middle of something.
+      if (was?.v && was.v !== now.v && !typing()) { location.reload(); return; }
+      // The change is announced a moment before it can be read.
+      if (was?.n && was.n !== now.n) setTimeout(again, 600); else if (due.current) again();
+    };
+    const line = listen("/clinic/live", hear, () => location.reload());
     const beat = async () => {
       clearTimeout(timer);
       if (gone) return;
       if (!document.hidden) {
         last = Date.now();
+        if (last - touched > AWAY) line.close(); else line.open();
         try {
           const r = await fetch("/clinic/pulse", { cache: "no-store", signal: AbortSignal.timeout(8_000) });
           if (r.status === 401) { location.reload(); return; }
           if (!r.ok) throw new Error();
-          const now = (await r.json()) as { n: string; v: string }, was = seen.current;
-          if (misses >= 2) again();
-          misses = 0; setOff(false);
-          seen.current = now;
-          // A new version is taken when nobody is in the middle of something.
-          if (was && was.v !== now.v && !typing()) { location.reload(); return; }
-          // The change is announced a moment before it can be read.
-          if (was && was.n !== now.n) setTimeout(again, 600); else if (due.current) again();
+          hear((await r.json()) as Heard);
         } catch { if (++misses >= 2 || !navigator.onLine) setOff(true); }
-      }
-      if (!gone) timer = setTimeout(beat, misses ? 5_000 : Date.now() - touched > IDLE ? SLOW : QUICK);
+      } else line.close();
+      if (!gone) timer = setTimeout(beat, misses ? 5_000 : !line.polls ? SURE : Date.now() - touched > IDLE ? SLOW : QUICK);
     };
     check.current = () => { if (Date.now() - last > 2_500) void beat(); };
     const hand = () => { const slept = Date.now() - touched > IDLE; touched = Date.now(); if (slept) void beat(); };
-    const wake = () => { if (!document.hidden) { touched = Date.now(); void beat(); } };
-    const cut = () => setOff(true);
+    const wake = () => { if (!document.hidden) touched = Date.now(); void beat(); };
+    const cut = () => { line.close(); setOff(true); };
     void beat();
-    document.addEventListener("visibilitychange", wake); addEventListener("online", wake); addEventListener("offline", cut);
+    document.addEventListener("visibilitychange", wake); addEventListener("online", wake); addEventListener("offline", cut); addEventListener("pagehide", line.close);
     document.addEventListener("pointerdown", hand, { passive: true }); document.addEventListener("keydown", hand);
-    return () => { gone = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); removeEventListener("online", wake); removeEventListener("offline", cut); document.removeEventListener("pointerdown", hand); document.removeEventListener("keydown", hand); };
+    return () => { gone = true; clearTimeout(timer); line.close(); document.removeEventListener("visibilitychange", wake); removeEventListener("online", wake); removeEventListener("offline", cut); removeEventListener("pagehide", line.close); document.removeEventListener("pointerdown", hand); document.removeEventListener("keydown", hand); };
   }, [router]);
 
   return (

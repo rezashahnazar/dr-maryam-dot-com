@@ -900,10 +900,6 @@ form[data-busy]{cursor:progress}
 .cl .percent input{padding:0;text-align:center;font-weight:600;background:none}
 .switch-line{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer}
 .switch-line b{font-size:var(--t3)}
-.cl .toggle{appearance:none;position:relative;flex:none;width:42px;height:25px;border-radius:99px;background:var(--mute);cursor:pointer;transition:background-color var(--fast) ease}
-.toggle::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform var(--mid) var(--out)}
-.cl .toggle:checked{background:var(--green)}
-.toggle:checked::after{transform:translateX(-17px)}
 .strip.bare{margin:12px -8px -8px;padding:0;background:none}
 .level-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,.8fr);align-items:center;gap:8px}
 .level-row label{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:var(--t2);white-space:nowrap}
@@ -1068,4 +1064,116 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
   .next-up b{white-space:normal}
   .next-up .text{grid-column:2/-1;justify-self:start;padding-inline:0}
   .q-by-code{grid-template-columns:1fr;justify-items:center}
+}
+
+/* what someone was told: the bell, its list, and one quiet line at the foot of the screen */
+.rail .help.bell{position:relative;margin-top:auto}
+.rail .bell~.help{margin-top:0}
+.rail .bell b{margin-inline-start:auto;min-width:20px;padding:0 6px;border-radius:99px;background:var(--wine);color:var(--paper);font-size:var(--t1);line-height:20px;text-align:center;animation:pop .32s var(--out)}
+.told-list .body{display:flex;flex-direction:column}
+.told-list .all{align-self:flex-start;margin:0 -6px}
+.cl .told-list .body>.all+ul{margin-top:4px}
+.told-list ul{display:grid;gap:1px;margin-inline:-8px}
+.told-list li button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 12px;width:100%;padding:9px 8px 9px 10px;border-radius:var(--r1);text-align:start}
+.told-list li :is(b,small){display:block}
+.told-list li b{font-weight:400;font-size:var(--t3)}
+.told-list li small{line-height:1.7}
+.told-list time{color:var(--soft);font-size:var(--t1);white-space:nowrap}
+.told-list [data-fresh]{background:var(--fill)}
+.told-list [data-fresh] b{font-weight:600}
+.told-list [data-fresh][data-kind=now] b{color:var(--wine)}
+.told-list .foot{margin-top:auto;padding-top:16px;font-size:var(--t2)}
+.told-list .foot a{color:var(--soft);font-weight:600}
+.offer{display:grid;gap:10px;padding:14px;border-radius:var(--r2);background:var(--fill)}
+.offer :is(b,small){display:block}
+.offer .acts{gap:8px}
+.offer .how,.panel .how{padding-inline-start:0}
+.rise{position:fixed;inset-inline-end:24px;bottom:24px;z-index:58;width:min(360px,calc(100vw - 32px));pointer-events:none}
+.rise>div{display:flex;align-items:stretch;border-radius:var(--r2);background:var(--ink);color:#fff;pointer-events:auto;animation:pop .32s var(--out)}
+.rise button:first-child{flex:1;min-width:0;padding:12px 16px;text-align:start}
+.cl .rise :is(b,small){display:block}
+.cl .rise small{color:rgb(255 255 255 / .72);line-height:1.7}
+.rise .x{flex:none;display:grid;place-items:center;width:44px;color:rgb(255 255 255 / .72)}
+@media (hover:hover) and (pointer:fine){.told-list li button:hover{background:var(--press)}.told-list .foot a:hover{color:var(--wine)}.rise .x:hover{color:#fff}}
+@media (max-width:900px){
+  .cl .rail .help.bell{margin:0}
+  .rail .bell b{position:absolute;top:4px;inset-inline-start:calc(50% + 2px);min-width:16px;padding:0 4px;font-size:var(--t1);line-height:16px}
+  .rise{inset-inline:12px;bottom:calc(78px + env(safe-area-inset-bottom));width:auto}
+  .cl:has(.rise>div) .said{bottom:calc(158px + env(safe-area-inset-bottom))}
+  .told-list li button{padding-block:12px}
+}
+
+/* what people are told: ways as switches, what went and what did not, one person's list, and the words */
+.ways>*{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--ways),58px);align-items:center;justify-items:center;gap:0 6px;min-height:42px}
+.ways.flat>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),58px) 40px;padding-inline:16px}
+.ways>p{min-height:28px}
+.ways.flat>div+p{margin-top:8px}
+.ways>p span{color:var(--soft);font-size:var(--t2)}
+/* many switches together are chosen, not green */
+.cl .ways .toggle{width:34px;height:20px}
+.cl .ways .toggle::after{width:14px;height:14px}
+.cl .ways .toggle:checked{background:var(--ink)}
+.cl .ways .toggle:checked::after{transform:translateX(-14px)}
+.ways>p b{color:var(--soft);font-size:var(--t1);font-weight:400;text-align:center}
+.ways span{justify-self:start}
+.ways span :is(b,small){display:block}
+.ways span b{font-weight:400}
+.ways label{display:grid;place-items:center;min-height:36px;min-width:48px;cursor:pointer}
+.ways i{color:var(--soft);font-size:var(--t1)}
+.ways .text{justify-self:end}
+.went{width:100%;border-collapse:collapse}
+.went :is(th,td){padding:7px 4px;text-align:center;font-weight:400}
+.went thead th{color:var(--soft);font-size:var(--t1)}
+.went tbody th{text-align:start;font-weight:400}
+.went tbody th small{display:block;line-height:1.6}
+.went td{font-weight:600}
+.went td.soft{font-weight:400}
+.went.wide :is(th,td):first-child{padding-inline-start:16px}
+.went.wide :is(th,td):last-child{padding-inline-end:16px}
+.went.wide td{width:58px}
+.went.wide thead th:first-child{text-align:start}
+.went i,.ticks i{background:var(--mute)}
+.went i.push,.ticks i.push{background:var(--ink)}
+.went i{display:inline-block;width:9px;height:9px;margin-inline-end:8px;border-radius:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ticks{display:flex;align-items:flex-end;gap:clamp(2px,.8vw,8px);height:104px;margin-top:14px;padding-bottom:20px}
+.ticks li{position:relative;display:flex;flex:1;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.ticks div{display:flex;flex-direction:column;gap:2px;width:100%;max-width:26px;border-radius:4px 4px 0 0;overflow:hidden}
+.ticks div:not(:empty){min-height:4px}
+.ticks li>span{position:absolute;top:100%;font-size:var(--t1);color:var(--soft);line-height:20px}
+.ticks em{color:var(--red);font-size:var(--t1);font-weight:600;line-height:14px}
+.ticks[data-long] li:not(:nth-child(5n+1))>span{visibility:hidden}
+.pick-days{display:flex;gap:2px}
+.pick-days a{padding:0 10px;border-radius:var(--r1);line-height:26px}
+.pick-days [aria-current]{background:var(--fill);color:var(--ink);font-weight:600}
+.panel.flush .lines.miss li{grid-template-columns:minmax(0,1fr) auto;padding-block:9px}
+.lines.miss b{font-weight:500}
+.got li{padding:10px 16px}
+.got li>p{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.got time{color:var(--soft);font-size:var(--t1)}
+.got dl{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:2px;font-size:var(--t2)}
+.got dl>div{display:flex;gap:6px}
+.got dt{color:var(--soft)}
+.got dd small{margin-inline-start:6px}
+.got dd small::before{content:"، "}
+.got [data-state=skipped] dd,.got [data-state=dropped] dd{color:var(--soft)}
+.got [data-state=failed] dd{color:var(--red)}
+.fold .got li{padding-inline:0}
+.views{display:grid;gap:8px}
+.views section{padding:12px 14px;border-radius:var(--r2);background:var(--fill);line-height:1.9;overflow-wrap:anywhere}
+.views section>small{display:block;margin-bottom:2px}
+.views :is(b,span){display:block}
+.views p{white-space:pre-line}
+.views p+p{margin-top:8px}
+.cl code{display:inline-block;margin:2px 3px;padding:0 7px;border-radius:var(--r1);background:var(--fill);font:inherit;color:var(--ink)}
+.tried{display:grid;gap:6px;font-size:var(--t2)}
+.tried b{margin-inline-end:8px;color:var(--ink)}
+.hours-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;max-width:280px}
+.stack-panels>.tabs{margin:0}
+@media (max-width:900px){
+  .ways>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),50px);gap:0 2px;min-height:48px}
+  .ways.flat>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),48px) 32px;padding-inline:14px}
+  .ways>div>label{min-width:46px;min-height:44px}
+  .went :is(th,td){padding-inline:2px}
+  .went.wide td{width:44px}
 }

@@ -23,6 +23,7 @@ import { allow, secret, visitorKey } from "@/lib/staff";
 import { createRequest } from "@/lib/visits";
 import { alarmIn, alarmText } from "@/lib/warning";
 import { isOfficeId, offices } from "@/content/practice";
+import { quietHere } from "@/app/quiet";
 import { askedToken, endMine, mine, mineToken, openMine, setAsked } from "./session";
 
 const text = (f: FormData, k: string, max = 300) => { const v = f.get(k); return typeof v === "string" ? v.slice(0, max) : ""; };
@@ -89,6 +90,7 @@ export async function byCard(_: State, f: FormData): Promise<State> {
 export async function goOut() {
   const t = await mineToken();
   if (t && !demo()) await signOutMine(pool(), t);
+  await quietHere("patient");
   await endMine();
   redirect(demo() ? "/" : "/me");
 }

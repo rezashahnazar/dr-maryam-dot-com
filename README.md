@@ -21,7 +21,8 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/my/…` | A patient's private page: treatments, lot numbers, next visit, aftercare, warning signs |
 | `/me` | A patient's own page: next visit, treatments, answers, club credit, their data. Opened with a code to the email on the record, or with a member card for the club alone |
 | `/c/…` | Where the code on a member card leads |
-| `/g/…`, `/n/…` | Links in campaign letters: the button, and one press to stop them |
+| `/g/…` | The button in a campaign letter |
+| `/n/…` | What this person wants to hear about and how, from the foot of every letter, and one press to stop news and offers |
 | `/clinic` | The clinic app, for the doctor and her assistants |
 | `/mcp` | For the staff's own AI agents, after signing in. `/mcp/site` is the public one: prices, treatments, open times, asking for a visit |
 | `/llms.txt`, `/sitemap.xml`, `/robots.txt` | For search engines and assistants |
@@ -107,8 +108,8 @@ Photo files are not in it.
 
 ### Email
 
-Email through Resend is the only way the app writes to anyone by itself. Set `RESEND_API_KEY` and `MAIL_FROM`, then
-choose who hears what in **Settings → Email**: any number of people for each office.
+One of the ways the app tells people something (see *Telling people*), through Resend. Set `RESEND_API_KEY` and
+`MAIL_FROM`, then choose who hears what in **Settings → Email**: any number of people for each office.
 
 - A patient who gave an address gets a confirmation with a calendar file, a reminder at 18:00 the evening before, and
   a note if the visit is cancelled. No letter says why they are coming.
@@ -123,7 +124,9 @@ choose who hears what in **Settings → Email**: any number of people for each o
 People can write back. With receiving on for the domain in Resend (its MX record in DNS), press **Connect** beside email in
 **Settings → Incoming messages** once, and what arrives at the address in `MAIL_FROM` becomes a message in the app, answered
 from there in the same conversation (`src/lib/mailbox.ts`). Only their own words are kept, without the letter they answer.
-Bounces, automatic replies and newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
+Connecting it also asks Resend to say which of our own letters arrived and which bounced; a mailbox connected earlier
+learns that by itself at the next morning run. Whether a letter was opened is not tracked, because that takes a hidden
+picture in every letter. Bounces, automatic replies and newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
 patient's record only when the sender's mail service vouches for the address. The daily run looks for letters that could
 not be handed over. While clinical records are off, the words are read from Resend each time and not kept here.
 
@@ -203,10 +206,26 @@ takes its credit back. The share for introducing a friend starts at zero. Cards 
 digit is a check), made as a print file with bleed, a gloss layer and a code on each, and given to a person at the desk by reading
 the code. A card opens the club only, never anything about health.
 
+### Telling people
+Everything the clinic tells anyone, patients and staff, goes through one call: `notify(q, "visit.confirmed", { … })` in
+`src/lib/notify.ts`. The ten lines at the top of that file are its manual. Whoever writes a new journey names an event and
+what happened; who hears it, by which way, at what hour and in which words is decided there.
+
+- `src/content/notices.ts` is the catalogue: every event with who hears it, its kind (needs you now, good to know, care, news and offers), its words in both languages, where it leads, and how long it means anything.
+- `src/lib/notice-rules.ts` decides, in one function without a database: consent by kind, what the person chose, quiet hours, whether they are looking at the screen already, and at most four pieces of news in thirty days in all ways together. Whatever is not sent is written down with its reason.
+- `src/lib/media.ts` holds the ways: email, the app itself, and notifications in the browser. A new one, such as SMS or Bale, is one object with four parts: its name, whether it works, whether it can reach this person, and how it sends. `tests/notify.test.ts` adds one in a few lines.
+- `clinic.notices` keeps what was said and `clinic.notice_sends` what became of it by each way (migration 0020). Triggers in the database end a notice when its matter is over, so nothing rings for a visit already confirmed or a message already answered. `clinic.outbox` stays what it was, the letters waiting for Resend.
+- A patient's warning that nobody opens goes on after ten minutes, first to the office and then to the admin. Those letters are given to Resend beforehand and taken back when someone looks, so it works while nothing here is awake.
+- **Notifications in the browser** need nothing from outside: the two keys are made once and kept in the database, and the browsers' own services carry them. They are off in previews and the demo. What shows on a locked screen never has a name or a health fact. Staff turn them on in **Settings → My notices**, patients on their page, after a request for a visit, or after a question. `public/bell.js` is what both workers share; the patients' worker (`public/me/sw.js`, for `/me` only) keeps no page at all.
+- **Live**: an open screen holds one line (`/clinic/live`, `/me/live`) and hears within about two seconds. All lines of one server share a single small question to the database. Where a line cannot stay open, the screen asks every few seconds as before. The reasons are at the top of `src/lib/live.ts`.
+- **Whoever is awake turns the wheel** (`tick`): open screens, the office computer, visits to the booking page, Resend's messages and the morning run each hand over what is due. `GET /api/tick` does the same for an outside clock, if the plan allows one more often than daily. It sends only what is due, so it may be called by anyone, any number of times.
+- **Settings → News and messages** switches ways per event, rewords what is safe to reword, sets hours and ceilings, and shows what was sent, reached, opened and lost, with the one thing to do about each, and everything one person was told. Each patient's choices are one link away in every email (`/n/…`), and one press there still ends news and offers.
+- After a restored backup nothing old goes out.
+
 ### Campaigns
 `src/lib/campaigns.ts`. Seven kinds: time to come back, after a first visit, not seen for a while, a quiet day, a note for the season,
 a new article, and introducing friends. A letter goes only to people who said yes to news and have an email, never within 21 days of the last one, between 10:00
-and 20:00. A letter to people chosen from their records may not name a treatment, and praise and pressure are refused. One in ten is held back by
+and 20:00, and within the ceiling for news in all ways together (see *Telling people*). A letter to people chosen from their records may not name a treatment, and praise and pressure are refused. One in ten is held back by
 chance, so the page can show what the letters changed and not only who came. Every letter stops with one press.
 
 ### Agents
@@ -224,7 +243,7 @@ mobiles are taken out before it reaches a model.
 
 ### How it stays instant
 - Every plain `<a>` opens without loading the page again (`src/client/fast.ts`, one listener). A screen is fetched when a hand comes near its link; the main ones are fetched ahead.
-- `GET /clinic/pulse` returns one number that moves with every change (a sequence, migration 0009). Open screens ask every few seconds and read again only when it has moved.
+- One number moves with every change (a sequence, migration 0009). Open screens hear of it over their open line (`/clinic/live`), or ask `GET /clinic/pulse` where a line cannot stay, and read again only when it has moved.
 - A form with `now="gone"`, `"void"` or a visit's next status shows its result at once and takes it back if the clinic refuses.
 - Each press carries a key (`src/lib/once.ts`), so an answer lost on the way can be asked for again without doing the work twice.
 

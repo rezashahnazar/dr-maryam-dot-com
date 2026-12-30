@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { may } from "@/lib/ai";
 import { pool, one } from "@/lib/db";
 import { demo } from "@/lib/mode";
+import { toldStaff } from "@/lib/notice-room";
 import { firstSteps, guidesFor, nextFor, shownTo } from "@/lib/guides";
 import { roleName } from "@/lib/staff";
 import { placesFor } from "@/content/sections";
@@ -10,6 +11,7 @@ import { pretend } from "../actions";
 import { logout } from "../door";
 import { need } from "../session";
 import { Keeper } from "../ui/device";
+import { Bell } from "../ui/bell";
 import { GuideButton, GuideRoot } from "../ui/guide";
 import { Jump } from "../ui/jump";
 import { Live } from "../ui/live";
@@ -19,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const s = await need();
   const n = (await one<{ asks: number; msgs: number }>(pool(), `select (select count(*) from clinic.visits where status = 'new' and office = any($1) and day >= (now() at time zone 'Asia/Tehran')::date - 7)::int as asks,
     (select count(*) from clinic.messages where status = 'open' and (office is null or office = any($1)) and need = $2)::int as msgs`, [s.offices, s.role === "doctor" ? "doctor" : "assistant"]))!;
-  const [guides, first, shown, say, up] = await Promise.all([guidesFor(pool(), s), firstSteps(pool(), s), shownTo(pool(), s), may(pool(), "command"), nextFor(pool(), s, {})]);
+  const [guides, first, shown, say, up, told] = await Promise.all([guidesFor(pool(), s), firstSteps(pool(), s), shownTo(pool(), s), may(pool(), "command"), nextFor(pool(), s, {}), toldStaff(pool(), s)]);
   return (
     <GuideRoot guides={guides} first={first} state={demo() ? {} : shown} remember={!demo()} welcome={!demo()} asks={Boolean(up.next)} name={s.name} role={s.role}>
       <Suspense><Live /></Suspense>
@@ -35,6 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <a className="mark" href="/clinic" aria-label="امروز"><img src={lockup.src} alt="دکتر مریم حاجی‌بابایی" width={199} height={40} /></a>
           <Jump places={placesFor(s.role)} ai={say} />
           <Nav dot={{ "/clinic/calendar": n.asks, "/clinic/messages": n.msgs }} hide={s.role === "assistant" ? ["/clinic/content", "/clinic/campaigns"] : []} />
+          <Suspense><Bell first={told} demo={demo()} /></Suspense>
           <GuideButton />
           <div className="self">
             <a href="/clinic/settings?view=device" aria-label={`حساب من، ${s.name}`}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="10" r="2.800" /><path d="M6.800 18.200c1-2.400 2.900-3.600 5.200-3.600s4.200 1.200 5.200 3.600" /></svg><b>{s.name}</b><small>{roleName[s.role]}</small></a>
