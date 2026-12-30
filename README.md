@@ -112,7 +112,8 @@ a copy on a computer there: see [office/README.md](office/README.md).
 DATABASE_URL=postgres://… BACKUP_PASSPHRASE='…' pnpm tsx scripts/restore.ts clinic-backup-….json
 ```
 
-Photo files are not in it.
+Photo files are not in it. The file arrives in pieces and the app says so if the end is missing, so a download that broke
+off is never taken for a copy.
 
 ### Email
 
@@ -132,7 +133,8 @@ choose who hears what in **Settings → Email**: any number of people for each o
 People can write back. With receiving on for the domain in Resend (its MX record in DNS), press **Connect** beside email in
 **Settings → Incoming messages** once, and what arrives at the address in `MAIL_FROM` becomes a message in the app, answered
 from there in the same conversation (`src/lib/mailbox.ts`). Only their own words are kept, without the letter they answer.
-Bounces, automatic replies and newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
+A letter that bounced is shown to the staff, and whoever calls one unwanted gets no more news. If email was connected before
+this was added, press **Connect** once more, so Resend reports both. Automatic replies and newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
 patient's record only when the sender's mail service vouches for the address. The daily run looks for letters that could
 not be handed over. While clinical records are off, the words are read from Resend each time and not kept here.
 
@@ -140,8 +142,20 @@ Put `[mail-test]` in a commit message and the build sends one letter to Resend's
 address, and prints what became of them. Before adding a subdomain in Resend, give that name its own record in DNS: its
 mail records alone take it out of Vercel's `*` record, and the site at that name stops resolving.
 
-Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning (`vercel.json`),
-tries failed letters again and hands over those more than a month ahead.
+Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning and once more at noon
+(`vercel.json`), does the day's work piece by piece (`src/lib/morning.ts`). One piece that fails does not stop the others, what
+was done is written down, and the second call does only what is left. The doctor reads a line about it only when she has to act.
+
+### When something fails
+
+- **The database** may sleep or move. Reading waits for it and asks once more; a change is repeated only when it is certain
+  that nothing was done (`src/lib/db.ts`). Public pages stay up with the phones, and are made again half a minute later.
+- **A letter** keeps its own key, so sending it again never makes two. Trouble at the mail service never uses it up.
+- **In the browser** every request has a time limit and one plain sentence for what went wrong (`src/client/reach.ts`,
+  `src/content/trouble.ts`). What was typed, recorded or photographed stays until it has arrived.
+- **Errors in the logs** carry the kind of failure and never its words, because those can hold a name (`src/lib/note.ts`).
+
+`tests/races.test.ts` and part of `tests/faults.test.ts` need a real Postgres at `FAULTS_DATABASE_URL`. Its `clinic` schema is dropped.
 
 ### Messengers
 
