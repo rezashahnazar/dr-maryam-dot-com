@@ -17,7 +17,7 @@ const boss = (s: Staff) => { if (s.role === "assistant") throw new Refused("تق
 const isDay = (d: string) => /^20\d\d-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d));
 
 export async function agenda(q: Q, from: string, to: string): Promise<Entry[]> {
-  const rows = await many<Omit<Entry, "href"> & { piece: string | null; campaign: string | null }>(q, `select a.id::text, a.day, a.kind, a.title, a.done_at is not null or p.published_at is not null or c.state in ('on', 'done') as done, false as fixed, a.piece_id as piece, a.campaign_id as campaign
+  const rows = await many<Omit<Entry, "href"> & { piece: string | null; campaign: string | null }>(q, `select a.id::text, a.day, a.kind, a.title, a.done_at is not null or p.published_at is not null or coalesce(c.state in ('on', 'done'), false) as done, false as fixed, a.piece_id as piece, a.campaign_id as campaign
       from clinic.agenda a left join clinic.pieces p on p.id = a.piece_id left join clinic.campaigns c on c.id = a.campaign_id where a.day between $1 and $2
     union all select 'piece ' || p.id, (p.published_at at time zone 'Asia/Tehran')::date, 'piece', p.title, true, true, p.id, null from clinic.pieces p where p.published_at is not null and (p.published_at at time zone 'Asia/Tehran')::date between $1 and $2 and not exists (select 1 from clinic.agenda a where a.piece_id = p.id)
     union all select 'letter ' || c.id, (c.signed_at at time zone 'Asia/Tehran')::date, 'letter', c.name, true, true, null, c.id from clinic.campaigns c where c.state = 'done' and not c.standing and (c.signed_at at time zone 'Asia/Tehran')::date between $1 and $2 and not exists (select 1 from clinic.agenda a where a.campaign_id = c.id)

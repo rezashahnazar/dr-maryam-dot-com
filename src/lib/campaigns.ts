@@ -203,7 +203,7 @@ async function enroll(db: Db, c: Campaign, now = new Date(), all?: readonly Sens
   let sent = 0;
   for (const p of list) sent += await transaction(db, async (q) => {
     // Whoever else is bringing in the same person at this moment waits here, and then finds them inside.
-    if (!(await one(q, "select 1 from clinic.patients where id = $1 and news and not exists (select 1 from clinic.outbox where campaign_id = $2 and email = $3 and created_at > now() - interval '21 days') for update", [p.id, c.id, p.email]))) return 0;
+    if (!(await one(q, "select 1 from clinic.patients where id = $1 and news and not exists (select 1 from clinic.outbox where campaign_id = $2 and email = $3 and status <> 'dropped' and created_at > now() - interval '21 days') for update", [p.id, c.id, p.email]))) return 0;
     // At the ceiling for news in all media together, they are neither written to nor counted among those held back.
     if (!(await newsLeft(q, p.id))) return 0;
     const pass = (await one<{ n: number }>(q, "select coalesce(max(pass), 0)::int + 1 as n from clinic.campaign_people where campaign_id = $1 and patient_id = $2", [c.id, p.id]))!.n, k = key(), off = held(c, p.id, pass);

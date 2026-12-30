@@ -7,7 +7,7 @@ import { priceGroups } from "@/content/price-list";
 import { isSource, says, type Source } from "@/content/found";
 import { offices as facts, type OfficeId, type Weekday } from "@/content/practice";
 import { bySlug } from "@/content/treatments";
-import { addDays, daysBetween, faDigits, today, weekdayOf } from "./days";
+import { addDays, faDigits, today } from "./days";
 import { many, type Q } from "./db";
 import type { Role } from "./staff";
 
@@ -57,6 +57,11 @@ export type Row = {
   warning: boolean; question: boolean; message: boolean; debt: boolean;
 };
 type Rule = { item: string; review_days: number | null; repeat_days: number | null };
+
+/* Asked tens of thousands of times for one list, so these two do without a calendar. A day is a day in Tehran already. */
+const number = (day: string) => Date.parse(day) / 864e5, WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const daysBetween = (from: string, to: string) => number(to) - number(from);
+const weekdayOf = (day: string): Weekday => WEEK[new Date(day).getUTCDay()]!;
 
 const items = new Map(priceGroups.flatMap((g) => g.items.map((i) => [i.id, i.for?.[0] ?? null] as const)));
 /** Botox of one area and of the whole face are the same thing to come back for. */
