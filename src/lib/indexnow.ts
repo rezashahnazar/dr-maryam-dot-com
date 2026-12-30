@@ -1,8 +1,9 @@
 /**
  * IndexNow: tells Bing, and the engines and assistants that read from it, which public pages changed, so they do not have to
- * come and look. Off until INDEXNOW_KEY is set. The key is public by design: a file at the site's own address proves whose it is.
+ * come and look. The key is public by design: a file at the site's own address proves whose it is, so it may stand here.
  * What was last sent is remembered, so the same pages are never sent twice.
  */
+import { engineKey } from "@/content/engines";
 import { at } from "@/content/lang";
 import { one, type Q } from "./db";
 import { demo } from "./mode";
@@ -10,8 +11,7 @@ import { note } from "./note";
 import { ORIGIN } from "./origin";
 import { publicPages } from "./pages";
 
-/** Letters, digits and dashes, 8 to 128 of them, as the protocol asks. Anything else counts as no key. */
-export const indexNowKey = () => { const k = process.env.INDEXNOW_KEY?.trim() ?? ""; return /^[A-Za-z0-9-]{8,128}$/.test(k) ? k : null; };
+export const indexNowKey = engineKey;
 /** Only her own site speaks for it: not the demo, not a preview, not the computer in an office. */
 const speaks = () => !demo() && process.env.CLINIC_HUB !== "1" && (process.env.VERCEL_ENV ?? "production") === "production";
 

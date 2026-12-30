@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { NextConfig } from "next";
+import { engineKey } from "./src/content/engines";
 
 const preview = process.env.VERCEL_ENV === "preview";
 const dev = process.env.NODE_ENV === "development";
@@ -78,7 +79,7 @@ const config: NextConfig = {
     { source: "/:sign(og\\.jpg|og-en\\.jpg|favicon\\.ico|icon\\.svg|icon-192\\.png|icon-512\\.png|icon-maskable\\.png|apple-icon\\.png)", headers: DAY },
   ],
   // The key file of IndexNow stands at the site's own address, under the key's name.
-  rewrites: async () => { const key = process.env.INDEXNOW_KEY?.trim() ?? ""; return /^[A-Za-z0-9-]{8,128}$/.test(key) ? [{ source: `/${key}.txt`, destination: "/api/indexnow" }] : []; },
+  rewrites: async () => { const key = engineKey(); return key ? [{ source: `/${key}.txt`, destination: "/api/indexnow" }] : []; },
   // Addresses from the earlier sites.
   redirects: async () => [
     // An office computer serves the clinic app only.

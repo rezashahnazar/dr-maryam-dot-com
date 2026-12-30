@@ -47,7 +47,7 @@ language. A treatment, a question or a price row without its English fails `test
 - After changing the text of a treatment, put the day in `textChanged` (`src/content/treatments.ts`). After Dr. Maryam has read all of it, put that day in `textRead`: only then do the pages say that she reviewed them.
 - The picture shown when an address is sent to someone is made ahead: `python3 design/share/make.py`, on a computer that holds the licensed font (never in this repository). Run it again when a name, a line, an address, a day or a drawing changes.
 - `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` prove the site to Search Console and Bing Webmaster Tools.
-- With `INDEXNOW_KEY`, Bing and the engines that share with it are told which pages changed when prices, facts, hours, pictures or articles are saved, and each morning if a new version changed the words (`src/lib/indexnow.ts`).
+- Bing and the engines that share with it are told which pages changed when prices, facts, hours, pictures or articles are saved, and each morning if a new version changed the words (`src/lib/indexnow.ts`; `INDEXNOW_KEY` replaces the key in `src/content/engines.ts`, which is public by design).
 
 ## The clinic app
 
