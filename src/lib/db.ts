@@ -27,8 +27,10 @@ export function pool(): Db {
   }));
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  return (shared.clinicDb = steady(new pg.Pool({ connectionString: url, max: 3, idleTimeoutMillis: 5_000, connectionTimeoutMillis: CONNECT_MS, query_timeout: 30_000, keepAlive: true })));
+  return (shared.clinicDb = steady(new pg.Pool({ connectionString: checked(url), max: 3, idleTimeoutMillis: 5_000, connectionTimeoutMillis: CONNECT_MS, query_timeout: 30_000, keepAlive: true })));
 }
+/** The driver checks the server's certificate in full for all of these words, and says so in red at every start. Said in the one word that means it, there is nothing left to say, and a real error is not buried under it. */
+export const checked = (url: string) => (/uselibpqcompat=/.test(url) ? url : url.replace(/([?&]sslmode=)(?:prefer|require|verify-ca)(?=&|$)/, "$1verify-full"));
 export const hasDb = () => demo() || Boolean(process.env.DATABASE_URL);
 
 /** A database that is made on first use. */

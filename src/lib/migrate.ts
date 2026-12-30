@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
-import type { Q } from "./db";
+import { checked, type Q } from "./db";
 
 const dir = join(process.cwd(), "migrations");
 
@@ -28,7 +28,7 @@ export async function applyMigrations(c: Q) {
 }
 
 export async function migrate(url: string) {
-  const c = new pg.Client({ connectionString: url });
+  const c = new pg.Client({ connectionString: checked(url) });
   await c.connect();
   try {
     await c.query("select pg_advisory_lock(4711)");

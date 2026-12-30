@@ -164,3 +164,10 @@ describe.skipIf(!there)("a real database", () => {
     expect((await one<{ s: string }>(db, "select setting as s from pg_settings where name = 'statement_timeout'"))!.s).toBe("0");
   });
 });
+
+it("says in one word that the database's certificate is checked in full", async () => {
+  const { checked } = await import("@/lib/db");
+  expect(checked("postgres://a:b@h/d?sslmode=require&channel_binding=require")).toBe("postgres://a:b@h/d?sslmode=verify-full&channel_binding=require");
+  expect(checked("postgres://a:b@h/d?x=1&sslmode=prefer")).toBe("postgres://a:b@h/d?x=1&sslmode=verify-full");
+  for (const u of ["postgres://a:b@h/d", "postgres://a:b@h/d?sslmode=disable", "postgres://a:b@h/d?uselibpqcompat=true&sslmode=require"]) expect(checked(u)).toBe(u);
+});
