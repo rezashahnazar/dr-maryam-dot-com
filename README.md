@@ -195,6 +195,17 @@ records are off, the text of messages is not kept.
 
 With the address of her Telegram or Bale channel in **Settings → Incoming messages**, a published page goes there with one press.
 
+### The field on the public site
+
+«دنبال چه هستید؟» on the home page, and the same field as a sheet on every other page (`src/components/Concierge.tsx`).
+
+1. **Understanding** (`src/lib/concierge.ts`) happens in the visitor's browser. Every expression has a weight and a subject, the heaviest subject wins, and words nobody could place are counted. When they matter, the sentence is not sure.
+2. **Not sure**: `/api/find` asks a model that can only choose one of the same subjects (`src/lib/chosen.ts`). It writes nothing. If it finds nothing of ours in the sentence, the field says that it did not find an answer.
+3. **Answering** (`src/lib/reply.ts`, words in `src/content/replies.ts`): one sentence that answers the question, what belongs beside it, and at most one thing to press. Facts come only from what is published. What the site does not say (parking, insurance, pain, aftercare) is answered with exactly that and the office phones.
+4. **While typing** (`src/lib/ready.ts`) whole questions are offered over the page, which never moves. Answers come only when a question is sent. A warning sign is the exception: its fixed words show at once.
+
+A sentence that was misunderstood goes into `tests/concierge.test.ts` first, then the clue that was missing into `concierge.ts`. The same test asks every question the field offers by itself, in both languages. Free sentences for the model are in the `find` part of the exam.
+
 ### The question guide
 
 Answers general questions on the site from its own pages (`src/lib/guide.ts`). Warning signs are matched first by fixed

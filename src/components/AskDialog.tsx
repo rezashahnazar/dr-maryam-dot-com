@@ -23,5 +23,5 @@ export function AskDialog({ lang, prices }: { lang: Lang; prices: boolean }) {
     document.addEventListener("click", click);
     return () => document.removeEventListener("click", click);
   }, [show]);
-  return <SheetFrame sheet={sheet} title={words[lang].ask.title} close={words[lang].form.close}><Concierge key={n} lang={lang} about={about} prices={prices} sheet /></SheetFrame>;
+  return <SheetFrame sheet={sheet} className="ask-sheet" title={words[lang].ask.title} close={words[lang].form.close}><Concierge key={n} lang={lang} about={about} prices={prices} sheet /></SheetFrame>;
 }

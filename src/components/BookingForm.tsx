@@ -31,10 +31,10 @@ export function Along({ lang, link }: { lang: Lang; link: string }) {
 }
 
 /** Both offices and their phones. Shown when online booking is not open. */
-export function CallOffices({ lang }: { lang: Lang }) {
+export function CallOffices({ lang, say = words[lang].form.call }: { lang: Lang; say?: string }) {
   return (
     <div className="call">
-      <p>{words[lang].form.call}</p>
+      <p>{say}</p>
       {officeIds.map((id) => officeIn(lang, id)).map((o) => (
         <a key={o.id} className="call-row" href={`tel:${o.tel}`}>
           <span><b>{o.label}</b><small>{o.daysText}</small></span>

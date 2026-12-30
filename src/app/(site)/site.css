@@ -83,62 +83,83 @@ body>:is(header,footer){flex:none}
 .hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .ask-home{padding-top:48px}
 .ask-home>h2{margin-bottom:12px}
-.concierge form{display:flex;align-items:center;gap:12px;padding:6px;padding-inline-start:16px;border-radius:var(--r2);background:var(--sand);transition:background-color var(--mid) ease}
-.ask-home .concierge form{padding:8px;padding-inline-start:20px;border-radius:var(--r3)}
-.ask-home .concierge form .btn{min-height:48px;padding:0 28px}
-.concierge form .aim{width:22px;height:15px}
-.concierge form>div{position:relative;flex:1;min-width:0}
-.concierge input{width:100%;height:48px;border:0;background:none;font-size:16px;outline:0}
-.concierge form:focus-within{outline:2px solid var(--wine);outline-offset:1px}
-.concierge .eg{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;font-size:16px;color:var(--soft);white-space:nowrap;pointer-events:none;animation:example 3.2s ease both}
+.ask-field{position:relative;z-index:4;height:60px}
+.ask-home .ask-field{height:64px}
+.pane{position:absolute;inset:0 0 auto;border-radius:var(--r3);background:var(--sand);transition:background-color var(--fast) ease,box-shadow var(--fast) ease}
+.pane:focus-within{background:var(--card);box-shadow:0 0 0 1.5px var(--ink)}
+.pane form{display:flex;align-items:center;gap:12px;height:60px;padding:8px;padding-inline-start:16px}
+.ask-home .pane form{height:64px;padding-inline-start:20px}
+.pane .aim{flex:none;width:22px;height:15px}
+.pane form>div{position:relative;flex:1;min-width:0}
+.pane input{width:100%;height:44px;border:0;background:none;font-size:16px;text-overflow:ellipsis;outline:0}
+.pane .btn,.fresh{flex:none;gap:8px;height:100%;min-height:0;padding:0 20px;border-radius:var(--r2)}
+.pane .btn svg{display:none}
+.fresh{display:flex;align-items:center;background:var(--fill);font-size:var(--t2);color:var(--soft);transition:background-color var(--fast) ease,color var(--fast) ease}
+.pane:not(:focus-within) .fresh{background:var(--card)}
+@media (hover:hover) and (pointer:fine){.pane .fresh:hover{background:var(--press);color:var(--ink)}}
+.eg{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;font-size:16px;color:var(--soft);white-space:nowrap;pointer-events:none;animation:example 3.2s ease both}
 @keyframes example{0%{opacity:0;transform:translateY(8px)}10%,92%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
-.asks{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
-.asks button{min-height:36px;padding:0 14px;border-radius:var(--r1);background:var(--sand);font-size:var(--t2);white-space:nowrap;transition:background-color var(--fast) ease,transform var(--fast) var(--out)}
+.pane [role=listbox]:not([hidden]){display:grid;padding:0 8px 8px}
+.pane [role=option]{display:flex;align-items:center;min-height:44px;padding:4px 46px;border-radius:var(--r2);font-size:var(--t4);cursor:pointer}
+.pane [role=option][aria-selected=true]{background:var(--sand)}
+@media (hover:hover) and (pointer:fine){.pane [role=option]:hover{background:var(--sand)}}
+.asks{display:flex;gap:8px;padding-top:8px;overflow-x:auto;scrollbar-width:none;animation:card var(--slow) var(--out) both}
+.asks button{min-height:40px;padding:0 16px;border-radius:var(--r2);background:var(--sand);font-size:var(--t2);white-space:nowrap;transition:background-color var(--fast) ease,transform var(--fast) var(--out)}
 .asks button:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){.asks button:hover{background:var(--press)}}
 .concierge>.note{font-size:var(--t1)}
-.grow{height:0;overflow:clip;transition:height var(--mid) var(--out)}
-.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:8px}
-.sheet .answers{grid-template-columns:1fr}
-.answers .card{padding:16px 20px;border-radius:var(--r2);background:var(--sand);font-size:var(--t3);line-height:1.9;animation:card var(--slow) calc(var(--i,0) * 50ms) var(--out) both}
-.answers>.card:only-child,.answers>.prices:first-child:not(:has(+.card)),.answers>.warn,.answers>.made{grid-column:1/-1}
-@keyframes card{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.answers h3{font-size:var(--t4);line-height:1.7}
-.answers p{color:var(--soft)}
-.answers .acts{margin-top:10px;gap:4px 16px}
-.answers .btn{min-height:40px;padding:0 18px}
-.answers .link{min-height:40px;font-size:var(--t2)}
-.answers .small{margin-top:6px;font-size:var(--t1)}
-.answers .helped{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:var(--t2);color:var(--ai)}
-.answers .wait{color:var(--soft)}
-.answers .made{background:var(--ai-wash)}
-.answers .made p:not(.helped){color:var(--ink)}
-.answers .warn{background:var(--red-wash)}
-.answers .warn>p{color:var(--red-deep);font-weight:500}
-.answers table{width:100%;margin-top:6px;border-collapse:collapse}
-.answers thead td{font-size:var(--t1);color:var(--soft)}
-.answers thead th{width:27%;font-size:var(--t1);font-weight:400;color:var(--soft);text-align:end}
-.answers tbody th{padding-block:5px;font-weight:400;text-align:start}
-.answers tbody td{padding-block:5px;font-weight:600;text-align:end;white-space:nowrap;vertical-align:top;font-variant-numeric:var(--figures)}
-.answers table small{display:block;font-size:var(--t1);font-weight:400;line-height:1.6;color:var(--soft)}
+.grow{overflow-y:clip;transition:height var(--mid) var(--out)}
+.answers:not(:empty){padding-top:8px}
+.answers[aria-busy=true] .answer:not(.wait){opacity:.45;transition:opacity var(--mid) ease}
+/* One sheet of paper: the sentence that answers, beside it what belongs to it, below it the one thing to press. */
+.answer{display:grid;gap:16px;padding:18px 16px;border-radius:var(--r3);background:var(--sand);font-size:var(--t3);line-height:1.9;animation:card var(--slow) var(--out) both}
+@media (min-width:761px){
+  .ask-home .answer{gap:20px 40px;padding:24px}
+  .ask-home .answer[data-two]{grid-template:"said beside" auto "acts beside" 1fr / minmax(0,1fr) minmax(0,1fr)}
+  .ask-home [data-two]>.said{grid-area:said}
+  .ask-home [data-two]>.acts{grid-area:acts;align-self:start}
+  .ask-home [data-two]>.beside{grid-area:beside}
+  .ask-home [data-two]>:is(.hers,.doubt){grid-column:1/-1}
+}
+/* While questions are offered, nothing looks out from under them. */
+.concierge:has([data-open]) :is(.asks,.note){visibility:hidden}
+.sheet .asks{flex-wrap:wrap;overflow:visible}
+@keyframes card{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.said{display:grid;gap:6px;max-width:620px}
+.said p{color:var(--soft)}
+.said .say{font-size:var(--t5);font-weight:600;line-height:1.85;color:var(--ink);text-wrap:balance}
+.said .long{font-weight:400;text-wrap:pretty}
+.answer .acts{gap:4px 20px}
+.answer .btn{padding:0 20px}
+.answer .acts:not(:has(.btn)){margin-block:-8px}
+.answer .link{font-size:var(--t2)}
+.answer .link bdi,.answer .doubt a{white-space:nowrap}
+.answer .helped{display:flex;align-items:center;gap:8px;font-size:var(--t2);color:var(--ai)}
+.answer.made{background:var(--ai-wash)}
+.answer.wait{color:var(--soft)}
+.answer.warn{background:var(--red-wash)}
+.answer.warn .say{color:var(--red-deep)}
+.hers>p,.doubt{font-size:var(--t2);color:var(--soft)}
+.hers>p{margin-bottom:6px}
+.doubt a{margin-inline-start:12px;color:var(--wine)}
+.answer table{width:100%;border-collapse:collapse}
+.answer thead td{padding-bottom:4px;font-size:var(--t1);color:var(--soft)}
+.answer thead th{width:27%;padding-bottom:4px;font-size:var(--t1);font-weight:400;color:var(--soft);text-align:end}
+.answer tbody th{padding-block:5px;font-weight:400;text-align:start}
+.answer tbody td{padding-block:5px;font-weight:600;text-align:end;white-space:nowrap;vertical-align:top;font-variant-numeric:var(--figures)}
+.answer table small{display:block;font-size:var(--t1);font-weight:400;line-height:1.6;color:var(--soft)}
 .phones{display:grid;gap:4px;margin-top:10px}
-.phones a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 14px;border-radius:var(--r1);background:var(--paper)}
-.phones span{display:flex;flex-direction:column;line-height:1.7}
+.answer .phones{margin:0}
+.phones a{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:8px 14px;border-radius:var(--r2);background:var(--paper);transition:background-color var(--fast) ease}
+.phones span{display:flex;flex-direction:column;min-width:0;line-height:1.7}
 .phones b{font-weight:500}
 .phones small{font-size:var(--t1);color:var(--soft)}
-.phones bdi{font-weight:600;color:var(--wine);white-space:nowrap}
-.answers .links{display:grid;gap:4px;margin-top:6px;margin-inline:-8px}
-.answers h3+.links{margin-top:6px}
-.links a{display:block;padding:6px 8px;border-radius:var(--r1);transition:background-color var(--fast) ease}
-.links b{display:block;font-weight:600;color:var(--wine)}
-.links span{display:block;font-size:var(--t2);line-height:1.8;color:var(--soft)}
-@media (hover:hover) and (pointer:fine){.links a:hover{background:var(--press)}}
-.answers .tell{margin-top:4px}
-.free+.free{margin-top:14px}
-.slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-.slots a:not(.link){display:grid;place-items:center;min-width:64px;min-height:40px;border-radius:var(--r1);background:var(--paper);font-weight:600;font-variant-numeric:var(--figures)}
-@media (hover:hover) and (pointer:fine){.slots a:not(.link):hover{background:var(--wine);color:var(--paper)}}
-.slots .link{padding-inline:8px}
+.phones bdi,.phones em{flex:none;font-weight:600;font-style:normal;color:var(--wine);white-space:nowrap}
+.phones em{font-size:var(--t2)}
+@media (hover:hover) and (pointer:fine){.phones a:hover{background:var(--press)}}
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.slots a{display:grid;place-items:center;min-width:72px;min-height:44px;border-radius:var(--r2);background:var(--paper);font-weight:600;font-variant-numeric:var(--figures);transition:background-color var(--fast) ease,color var(--fast) ease}
+@media (hover:hover) and (pointer:fine){.slots a:hover{background:var(--wine);color:var(--paper)}}
 /* the way to it from every page */
 .ask-open{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:var(--r1);background:var(--sand);font-size:var(--t2);font-weight:600;transition:background-color var(--fast) ease}
 @media (hover:hover) and (pointer:fine){.ask-open:hover{background:var(--press)}}
@@ -451,6 +472,7 @@ html[lang=en] :is(h1,h2,h3){line-height:1.35}
 }
 html[lang=en] .week ul a>*{white-space:nowrap}
 html[lang=en] .note{text-wrap:pretty}
+html[lang=en] .said .say{line-height:1.6}
 html[lang=en] .week ol span>b{font-size:var(--t2);font-weight:500;line-height:24px;color:var(--soft)}
 /* a Persian address starts where the English one does, and still reads from the right when it wraps */
 .facts [lang=fa]{width:fit-content}
@@ -520,12 +542,16 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
   .bar .ask-open{margin-inline-start:auto;padding:0 10px}
   .bar .ask-open .aim{display:none}
   .ask-home{padding-top:32px}
-  .ask-home .concierge form{padding-inline-start:16px}
-  .ask-home .concierge form .btn{padding:0 20px}
+  .ask-home .pane form{padding-inline-start:16px}
+  .pane form{gap:10px}
+  .pane .btn,.fresh{width:44px;padding:0;justify-content:center}
+  .pane .btn svg{display:block}
+  .pane .btn span,.fresh span{display:none}
+  .pane [role=option]{padding-inline:40px 12px}
   .asks{margin-inline:calc(var(--g) * -1);padding-inline:var(--g)}
-  .sheet .asks{margin-inline:-16px;padding-inline:16px}
-  .answers{grid-template-columns:1fr}
-  .answers .card{padding:14px 16px}
+  .sheet .asks{margin-inline:0;padding-inline:0}
+  /* Tall from the start: the field is above the keyboard, and an answer does not make the sheet grow. */
+  .ask-sheet>div{height:min(90dvh,100dvh - 24px)}
   .ptable{font-size:var(--t2)}
   .ptable .n{width:28%}
   .tabs{width:100%}
@@ -538,6 +564,14 @@ html[lang=en] :is(.btn,.tablist>*,.jump a,.others li>a,.seg span,.times span,.de
   html[lang=en] .bar>div{gap:10px}
   html[lang=en] .bar .brand img{height:26px}
   html[lang=en] .bar .btn{padding-inline:12px}
+}
+/* The narrowest phones, and larger ones set to big text. */
+@media (max-width:359px){
+  .bar>div{gap:8px}
+  .bar .brand img{height:auto;width:148px}
+  .bar .btn{padding-inline:12px}
+  .bar .ask-open{padding:0 8px}
+  .tabs .tablist>*{padding-inline:6px}
 }
 @media (min-width:601px) and (max-width:900px){
   .photo{height:430px}
