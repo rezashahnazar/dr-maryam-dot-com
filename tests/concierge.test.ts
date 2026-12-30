@@ -93,7 +93,7 @@ describe("the field on the public site", () => {
 
   it("answers the question that was asked, in one sentence", () => {
     const studied = answer("دکتر حاجی بابایی کجا درس خونده؟");
-    expect(studied.say).toContain(doctor.school); expect(studied.say).toContain(doctor.hospital); expect(studied.lines).toBeUndefined(); expect(studied.act).toBeUndefined();
+    expect(studied.say).toContain(`دانش‌آموخته‌ی ${doctor.school}`); expect(studied.say).toContain("بورد تخصصی پوست و مو"); expect(studied.say).toContain(doctor.hospital); expect(studied.lines).toBeUndefined(); expect(studied.act).toBeUndefined();
     expect(answer("بوتاکس زیر بغل چنده").say).toBe("بوتاکس زیر بغل در کرج ۳٬۰۰۰٬۰۰۰ و در تهران ۴٬۰۰۰٬۰۰۰ تومان است.");
     expect(answer("پروفایلو چقدره؟").say).toBe("پروفایلو کلاسیک در هر دو مطب ۷۰۰٬۰۰۰ تومان است.");
     expect(answer("اینتلا چنده")).toMatchObject({ say: "اینتلا در کرج ۵۰۰٬۰۰۰ و در تهران ۶۰۰٬۰۰۰ تومان است.", more: expect.stringContaining("هر سی‌سی") });

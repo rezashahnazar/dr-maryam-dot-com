@@ -7,7 +7,7 @@ const fa = {
   today: "امروز کجا هستید؟", soonest: "نزدیک‌ترین وقت", soonestIn: (o: string) => `نزدیک‌ترین وقت ${o}`, prices: "قیمت‌ها", offices: "آدرس مطب‌ها", hours: "ساعت کار مطب‌ها", phones: "شماره‌ی مطب‌ها", studied: "دکتر کجا درس خوانده؟", board: "دکتر متخصص پوست است؟", services: "چه درمان‌هایی انجام می‌دهید؟", pay: "چطور پرداخت کنم؟", result: "نتیجه برای همه یکسان است؟", visitFee: "هزینه‌ی ویزیت", spots: "برای لک صورت", scars: "برای جای جوش", hair: "برای ریزش مو",
   // the doctor
   family: "دکتر حاجی‌بابایی",
-  didStudy: (d: string, school: string, hospital: string) => `${d} در ${school} (${hospital}) درس خوانده و بورد تخصصی پوست و مو دارد.`,
+  didStudy: (d: string, school: string, hospital: string) => `${d} دانش‌آموخته‌ی ${school} (${hospital}) است و بورد تخصصی پوست و مو دارد.`,
   isBoard: (d: string, school: string) => `${d} متخصص پوست و مو با بورد تخصصی و دانش‌آموخته‌ی ${school} است.`,
   who: (d: string, school: string) => `${d} متخصص پوست و مو با بورد تخصصی و دانش‌آموخته‌ی ${school} است.`, whoMore: "در دو مطب، کرج و شهرک غرب تهران، بیمار می‌بیند.",
   years: (d: string, school: string) => `سال‌های سابقه‌ی کار در سایت نوشته نشده است. ${d} بورد تخصصی پوست و مو دارد و دانش‌آموخته‌ی ${school} است.`,
