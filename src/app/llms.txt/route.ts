@@ -6,6 +6,7 @@ import { groups, inGroup } from "@/content/treatments";
 import { publicFacts, visitFee } from "@/lib/facts";
 import { currentPrices } from "@/lib/pricebook";
 import { priced } from "@/lib/prices";
+import { siteAnswers } from "@/lib/questions";
 import { hoursText } from "@/lib/schedule";
 import { bookingOpen, ORIGIN, publicHours } from "@/lib/site";
 
@@ -14,7 +15,7 @@ export const revalidate = 600;
 
 /** The practice in plain text, for assistants that answer questions about it. */
 export async function GET() {
-  const prices = await currentPrices(), hours = await publicHours(), facts = await publicFacts();
+  const prices = await currentPrices(), hours = await publicHours(), facts = await publicFacts(), answers = await siteAnswers();
   const open = (id: (typeof officeIds)[number]) => offices[id].days.flatMap((d) => (hours[id][d] ? [`${d} ${hours[id][d].opens}-${hours[id][d].closes}`] : [])).join(", ");
   const amount = (thousands: number | null) => (thousands == null ? "not offered" : (thousands * 1000).toLocaleString("en-US"));
   const text = [
@@ -46,7 +47,7 @@ export async function GET() {
       : []),
     "",
     "## For agents",
-    `Model Context Protocol, no key needed: ${ORIGIN}/mcp/site (offices, treatments, prices, open times, asking for a visit).`,
+    `Model Context Protocol, no key needed: ${ORIGIN}/mcp/site (offices, treatments, prices, the doctor's answers, open times, asking for a visit).`,
     `People who work at the clinic connect their own agent at ${ORIGIN}/mcp and sign in.`,
     "",
     "## Treatments",
@@ -54,6 +55,7 @@ export async function GET() {
     "",
     "## Common questions",
     ...faq(await bookingOpen(), { karaj: hoursText("karaj", hours, "en"), tehran: hoursText("tehran", hours, "en") }, "en", { unit: facts.unit, fee: visitFee(facts, "en") }).map((x) => `- ${x.q} ${x.a}`),
+    ...(answers.length ? ["", `## Questions people asked, answered and signed by the doctor, in Persian (${ORIGIN}/ask)`, ...answers.slice(0, 100).map((a) => `- [${a.title}](${ORIGIN}/ask/${a.slug})`)] : []),
     "",
     `Every page in full, in both languages: ${ORIGIN}/llms-full.txt`,
     "",

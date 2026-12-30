@@ -16,6 +16,7 @@ import { clinicalOn } from "./mode";
 import { aiOn, complete, mayTellPatient, modelLabel, nearest, objectIn, onlyNumbersFrom } from "./model";
 import { lastPass } from "./exam-gate";
 import { sitePieces } from "./pieces";
+import { siteAnswers } from "./questions";
 import { currentPrices } from "./pricebook";
 import { faDate, priced } from "./prices";
 import { Refused } from "./refused";
@@ -52,12 +53,13 @@ export async function setStage(db: Db, s: Staff, to: string, channels: readonly 
 export type Page = { id: string; title: string; href: string; text: string };
 /** Only what is already published. Nothing about any patient is ever here. */
 export async function approvedPages(): Promise<Page[]> {
-  const [prices, hours, pieces, facts] = await Promise.all([currentPrices(), publicHours(), sitePieces(), publicFacts()]);
+  const [prices, hours, pieces, facts, answers] = await Promise.all([currentPrices(), publicHours(), sitePieces(), publicFacts(), siteAnswers()]);
   return [
     ...officeIds.map((id) => ({ id: `office-${id}`, title: `مطب ${offices[id].name}`, href: `/offices/${id}`, text: `نشانی: ${officeIn("fa", id, facts.unit[id]).address}. روزهای کاری: ${offices[id].daysText}.${hoursText(id, hours) ? ` ${hoursText(id, hours)}.` : ""} تلفن نوبت: ${offices[id].phone}. رزرو آنلاین در همین سایت.` })),
     ...treatments.map((t) => ({ id: t.slug, title: t.name, href: `/treatments/${t.slug}`, text: `${t.line} ${t.steps.join("؛ ")}. پیش از درمان به پزشک بگویید: ${care[t.care].before.join("، ")}. ${care[t.care].urgent}${t.slug === "filler" ? ` ${fillerWarning}` : ""}` })),
     ...faq(true, {}, "fa", { unit: facts.unit, fee: visitFee(facts, "fa") }).map((x, i) => ({ id: `faq-${i + 1}`, title: x.q, href: "/#fq", text: x.a })),
     ...pieces.slice(0, 40).map((x) => ({ id: `read-${x.slug}`, title: x.title, href: `/read/${x.slug}`, text: x.body.replace(/^## /gm, "").replace(/\s+/g, " ").slice(0, 1500) })),
+    ...answers.slice(0, 120).map((x) => ({ id: `ask-${x.slug}`, title: x.title, href: `/ask/${x.slug}`, text: x.answer.replace(/\s+/g, " ").slice(0, 1200) })),
     ...(prices ? priced(prices).map((g) => ({ id: `price-${g.id}`, title: `قیمت ${g.name}`, href: "/prices", text: `به تاریخ ${faDate(prices.asOf)}، به تومان. ${g.items.map((i) => { const f = prices.figures[i.id]!; return `${i.name}${i.note ? ` (${i.note})` : ""}: ${officeIds.flatMap((o, k) => (f[k] ? [`${offices[o].name} ${(f[k] * 1000).toLocaleString("en-US")}`] : [])).join("، ")}`; }).join("؛ ")}.` })) : []),
   ];
 }

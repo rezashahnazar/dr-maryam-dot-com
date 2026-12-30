@@ -7,6 +7,7 @@ import { words } from "@/content/words";
 import { publicFacts, visitFee } from "@/lib/facts";
 import { treatmentChanged } from "@/lib/pages";
 import { sitePieces } from "@/lib/pieces";
+import { siteAnswers } from "@/lib/questions";
 import { currentPrices } from "@/lib/pricebook";
 import { dateIn, priced, toman } from "@/lib/prices";
 import { hoursText } from "@/lib/schedule";
@@ -22,7 +23,7 @@ const text = {
 
 /** Everything the public pages say, in one file and in both languages, for assistants that would rather read once than open forty pages. */
 export async function GET() {
-  const [prices, hours, facts, open, pieces] = await Promise.all([currentPrices(), publicHours(), publicFacts(), bookingOpen(), sitePieces()]);
+  const [prices, hours, facts, open, pieces, answers] = await Promise.all([currentPrices(), publicHours(), publicFacts(), bookingOpen(), sitePieces(), siteAnswers()]);
   const part = async (lang: Lang) => {
     const t = text[lang], who = doctorIn(lang), w = words[lang], comma = lang === "fa" ? "، " : ", ";
     const ones = await Promise.all(listOf(lang).flatMap((g) => g.items.map(async (x) => {
@@ -44,6 +45,7 @@ export async function GET() {
       `## ${t.questions}`, "", ...faq(open, { karaj: hoursText("karaj", hours, lang), tehran: hoursText("tehran", hours, lang) }, lang, { unit: facts.unit, fee: visitFee(facts, lang) }).flatMap((x) => [`### ${x.q}`, x.a, ""]),
       // The doctor writes these herself, in Persian.
       ...(lang === "fa" && pieces.length ? [`## ${t.read}`, "", ...pieces.flatMap((p) => [`### ${p.title}`, `${ORIGIN}/read/${p.slug}`, `${who.name}، ${dateIn("fa", p.published_at.toISOString().slice(0, 10))}`, "", p.body.replace(/^## /gm, "#### "), ""])] : []),
+      ...(lang === "fa" && answers.length ? [`## پرسش‌هایی که ${who.name} پاسخ داده`, "", ...answers.flatMap((a) => [`### ${a.title}`, `${ORIGIN}/ask/${a.slug}`, `${who.name}، ${dateIn("fa", a.published_at.toISOString().slice(0, 10))}`, "", a.answer, ""])] : []),
     ].join("\n");
   };
   return new Response((await Promise.all([...langs].reverse().map(part))).join("\n\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });

@@ -34,6 +34,8 @@ const ENDS = ["هایشان", "هایش", "هایم", "هایی", "های", "ه�
 const exact = (w: string) => COMMON.has(w) || /^\d/.test(w) || !/\p{Script=Arabic}/u.test(w);
 /** An ordinary word with an ending on it: "نوبتش", "فیلرها". */
 const bent = (w: string) => ENDS.some((e) => w.length - e.length >= 3 && w.endsWith(e) && COMMON.has(w.slice(0, -e.length))) || (/^(?:نمی|می|ن|ب)/.test(w) && COMMON.has(w.replace(/^(?:نمی|می|ن|ب)/, "")));
+/** For whoever takes names out of words that a stranger typed: a first name, a word that names whoever comes after it, and a word that names nobody. */
+export const isGiven = (w: string) => GIVEN.has(w), isTitle = (w: string) => TITLES.has(w), isPlain = (w: string) => !GIVEN.has(w) && (exact(w) || bent(w));
 
 /* numbers that point to one person, wherever they stand */
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, EMAIL = /[^\s@<>،,()]+@[^\s@<>،,()]*[^\s@<>،,().]/g, LONG = /[+۰-۹٠-٩0-9][۰-۹٠-٩0-9 \u200c-]{6,}[۰-۹٠-٩0-9]/g, DAY = /^(?:20|13|14)\d\d-\d\d-\d\d/;

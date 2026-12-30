@@ -29,7 +29,7 @@ export { aiOn } from "./model";
 export const VERSION = "6";
 
 /* each part has its own switch */
-export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت", campaign: "پیش‌نویس کمپین", assistant: "همکار هوشمند" } as const;
+export const features = { brief: "مرور پرونده پیش از ویزیت", visit: "پر کردن پرونده از گفته‌ی پزشک", plan: "برنامه‌ی بیمار", open: "یادآوری آنچه در یادداشت‌ها باز مانده", triage: "مرتب کردن پیام‌ها و پیش‌نویس پاسخ", piece: "از ریل تا کپشن و صفحه‌ی سایت", campaign: "پیش‌نویس کمپین", answer: "پیش‌نویس پاسخ پرسش‌های سایت و نظرها", assistant: "همکار هوشمند" } as const;
 export type Feature = keyof typeof features;
 export const switchedOff = async (q: Q): Promise<Feature[]> => (await one<{ value: { off: Feature[] } }>(q, "select value from clinic.settings where key = 'ai'"))?.value.off ?? [];
 export const may = async (q: Q, f: Feature) => aiOn() && !(await switchedOff(q)).includes(f);
@@ -38,7 +38,7 @@ export async function setSwitches(db: Db, s: Staff, on: readonly string[]) {
   await db.query("insert into clinic.settings (key, value) values ('ai', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ off: (Object.keys(features) as Feature[]).filter((f) => !on.includes(f)) })]);
   await log(db, s.id, "ai.switch", { detail: { on } });
 }
-const needs = async (q: Q, f: Feature) => { if (!(await may(q, f))) throw new Refused("این بخش از هوش مصنوعی خاموش است."); };
+export const needs = async (q: Q, f: Feature) => { if (!(await may(q, f))) throw new Refused("این بخش از هوش مصنوعی خاموش است."); };
 /** How often people kept what was prepared, over the last thirty days. */
 export const tally = (q: Q) => many<{ kind: string; n: number; kept: number; dropped: number }>(q, "select kind, count(*)::int as n, count(*) filter (where kept)::int as kept, count(*) filter (where kept = false)::int as dropped from clinic.drafts where at > now() - interval '30 days' group by kind");
 
@@ -73,7 +73,7 @@ async function keep(q: Q, kind: string, sent: string, got: string, o: { patient?
   return (await one<{ id: string }>(q, "insert into clinic.drafts (kind, model, prompt_version, sent, got, patient_id, staff_id, mark) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id", [kind, modelLabel() || "none", VERSION, sent, got, isId(o.patient) ? o.patient : null, o.staff ?? null, o.mark ?? null]))!.id;
 }
 export const kept = async (db: Db, s: Staff, id: string, yes: boolean) => { if (isId(id)) await db.query("update clinic.drafts set kept = $2 where id = $1 and (staff_id = $3 or staff_id is null)", [id, yes, s.id]); };
-const failed = () => new Refused("پیش‌نویس آماده نشد. می‌توانید خودتان بنویسید.");
+export const failed = () => new Refused("پیش‌نویس آماده نشد. می‌توانید خودتان بنویسید.");
 
 /* 1. before the visit */
 export type Brief = { id: string; lines: { text: string; day: string; ref: string }[] };
@@ -88,7 +88,7 @@ export function readBrief(raw: string | null, lines: readonly Line[]) {
     return from && text.length > 4 && onlyNumbersFrom(text, all) && !/[<>]/.test(text) ? [{ text: named(text), day: from.day, ref: from.ref }] : [];
   }).slice(0, 6);
 }
-const inside = (s: string) => `<material>\n${s}\n</material>`;
+export const inside = (s: string) => `<material>\n${s}\n</material>`;
 export const askBrief = (lines: readonly Line[]) => complete("brief", BRIEF, inside(written(lines)));
 /** One already prepared from the very same record, or null. */
 export async function readyBrief(q: Q, patient: string): Promise<Brief | null> {

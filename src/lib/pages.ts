@@ -14,6 +14,8 @@ import { publicFacts } from "./facts";
 import { sitePairs } from "./gallery";
 import { ORIGIN } from "./origin";
 import { sitePieces } from "./pieces";
+import { askPage } from "./questions";
+import { siteParts } from "./community";
 import { currentPrices } from "./pricebook";
 import { priced } from "./prices";
 import { shareImage } from "./share";
@@ -24,13 +26,13 @@ export type PublicPage = { path: string; langs: readonly Lang[]; /** A day in Te
 
 /** When the facts and hours kept in the clinic app were last saved, and when pictures last came or went. Nothing here may stop a page. */
 const keptDays = cache(async () => {
-  const none = { facts: null as string | null, hours: null as string | null, pairs: {} as Record<string, string> };
+  const none = { facts: null as string | null, parts: null as string | null, hours: null as string | null, pairs: {} as Record<string, string> };
   if (!hasDb()) return none;
   const day = (at: Date | null | undefined) => (at ? today(at) : null);
   try {
-    const kept = await one<{ facts: Date | null; hours: Date | null }>(pool(), "select (select at from clinic.settings where key = 'facts') as facts, (select max(at) from clinic.audit where action = 'hours.save') as hours");
+    const kept = await one<{ facts: Date | null; parts: Date | null; hours: Date | null }>(pool(), "select (select at from clinic.settings where key = 'facts') as facts, (select at from clinic.settings where key = 'community') as parts, (select max(at) from clinic.audit where action = 'hours.save') as hours");
     const pairs = await many<{ treatment: string; at: Date }>(pool(), "select treatment, max(coalesce(withdrawn_at, published_at)) as at from clinic.gallery group by treatment");
-    return { facts: day(kept?.facts), hours: day(kept?.hours), pairs: Object.fromEntries(pairs.map((p) => [p.treatment, today(p.at)])) };
+    return { facts: day(kept?.facts), parts: day(kept?.parts), hours: day(kept?.hours), pairs: Object.fromEntries(pairs.map((p) => [p.treatment, today(p.at)])) };
   } catch (e) { note("The days of the pages could not be read", e); return none; }
 });
 /** The latest of these days, and never one still to come. */
@@ -43,7 +45,7 @@ export async function treatmentChanged(slug: string, kept?: Awaited<ReturnType<t
 }
 
 export async function publicPages(): Promise<PublicPage[]> {
-  const [prices, pairs, pieces, facts, hours, open, kept] = await Promise.all([currentPrices(), sitePairs(), sitePieces(), publicFacts(), publicHours(), bookingOpen(), keptDays()]);
+  const [prices, pairs, pieces, facts, hours, open, kept, ask, parts] = await Promise.all([currentPrices(), sitePairs(), sitePieces(), publicFacts(), publicHours(), bookingOpen(), keptDays(), askPage(), siteParts()]);
   const print = (...x: unknown[]) => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
   const page = (path: string, changed: string, said: unknown, more: string[] = []): PublicPage => {
     const own: readonly Lang[] = paired(path) ? langs : ["fa"], images = (lang: Lang) => [`${ORIGIN}${shareImage(lang, path).url}`, ...more];
@@ -62,6 +64,8 @@ export async function publicPages(): Promise<PublicPage[]> {
     page("/book", latest(factsChecked, kept.hours), visits),
     ...(pairs.length ? [page("/before-after", pairDay, pairs, pairs.flatMap((p) => [`${ORIGIN}/before-after/${p.id}/before`, `${ORIGIN}/before-after/${p.id}/after`]))] : []),
     ...(pieces.length ? [page("/read", latest(...pieces.map((p) => today(p.updated_at))), pieces.map((p) => [p.slug, p.title])), ...pieces.map((p) => page(`/read/${p.slug}`, latest(today(p.updated_at)), [p.title, p.body]))] : []),
+    ...(ask.shown ? [page("/ask", latest(...ask.all.map((a) => today(a.updated_at)), kept.parts), [ask.open, ask.all.map((a) => [a.slug, a.title])]), ...ask.all.map((a) => page(`/ask/${a.slug}`, latest(today(a.updated_at)), [a.title, a.answer]))] : []),
+    ...(parts.gifts ? [page("/gift", latest(kept.parts), "gift")] : []),
     page("/privacy", privacyChanged, privacyChanged),
   ];
 }

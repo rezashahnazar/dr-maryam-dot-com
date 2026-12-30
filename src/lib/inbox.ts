@@ -7,6 +7,7 @@ import type { Hint } from "./ai";
 import { sameId } from "./ids";
 import { isDirect, refusedSaid, sendTo, type Direct } from "./inbound";
 import { tellMessage } from "./mail";
+import { sharedLink } from "./passon";
 import { clinicalOn } from "./mode";
 import { Refused } from "./refused";
 import { log, type Staff } from "./staff";
@@ -71,7 +72,7 @@ export const links = (q: Q) =>
       (select count(*) from clinic.visits v where v.link_id = l.id)::int as asked,
       (select count(*) from clinic.visits v where v.link_id = l.id and v.status in ('arrived', 'done'))::int as came,
       coalesce((select sum(m.toman) from clinic.payments m join clinic.visits v on v.id = m.visit_id where v.link_id = l.id and m.void_at is null and m.method <> 'credit'), 0)::bigint as toman
-    from clinic.links l order by l.active desc, l.created_at desc`);
+    from clinic.links l where l.about is null order by l.active desc, l.created_at desc`);
 export async function addLink(db: Db, s: Staff, l: { slug: string; title: string; channel: string; target: string }) {
   const slug = l.slug.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug)) throw new Refused("نشانی را با حروف انگلیسی، عدد و خط تیره بنویسید، مثل lip-filler.");
@@ -87,7 +88,7 @@ export async function setLink(db: Db, s: Staff, id: string, active: boolean) {
 }
 /** Where a short link leads. Counts the opening, and nothing about who opened it. */
 export async function openLink(q: Q, slug: string) {
-  const l = /^[a-z0-9-]{2,40}$/.test(slug) ? await one<{ id: string; target: string }>(q, "select id, target from clinic.links where slug = $1 and active", [slug]) : undefined;
+  const l = /^[a-z0-9-]{2,40}$/.test(slug) ? (await one<{ id: string; target: string }>(q, "select id, target from clinic.links where slug = $1 and active", [slug])) ?? (await sharedLink(q, slug)) : undefined;
   if (l) await q.query("insert into clinic.link_days (link_id, day, opens) values ($1, $2, 1) on conflict (link_id, day) do update set opens = clinic.link_days.opens + 1", [l.id, today()]);
   return l?.target ?? null;
 }

@@ -22,6 +22,8 @@ export type Person = {
   /** They have a page of their own to read it on. */
   page: boolean;
   news: boolean; newsKey: string | null; told: number; prefs: Prefs; here: boolean;
+  /** Where one press ends what they asked for, if that is not the page of a patient's choices. */
+  stop?: string;
 };
 export type Parcel = { id: string; notice: string; event: EventId; kind: Kind; person: Person; office: OfficeId | null; title: string; line: string; href: string; letter: Letter | null; at: Date; until: Date | null; campaign: string | null };
 /** `usd` is what it cost, where each one has a price. */

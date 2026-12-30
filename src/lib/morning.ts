@@ -40,7 +40,7 @@ export async function mornings(db: Db, steps: readonly Step[], { day = today(), 
 export const forgetMornings = (q: Q) => q.query("delete from clinic.mornings where day < $1::date - 60", [today()]);
 
 /** Pieces that write to people. When one of them stays undone, someone here has to know. */
-const TO_PEOPLE = ["followups", "reviews", "club", "campaigns", "digest"];
+const TO_PEOPLE = ["followups", "reviews", "club", "campaigns", "topics", "digest"];
 export type Late = "letters" | "instagram" | "silent";
 /** The one thing about the morning that is worth telling, if there is any. Most failures mend themselves by the next call and are not. */
 export async function morningTrouble(q: Q, day = today()): Promise<Late | null> {

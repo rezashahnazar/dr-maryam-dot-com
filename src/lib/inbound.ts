@@ -95,6 +95,19 @@ export async function sendTo(q: Q, c: Direct, thread: string, text: string, auto
   }
   return null;
 }
+/** One picture with its words, or the words alone, on a channel of hers. Null when it is there; "slow" when nobody knows. */
+export async function sendPost(c: "telegram" | "bale", chat: string, words: string, picture: Buffer | null): Promise<string | null> {
+  if (demo()) return null;
+  if (!connected(c)) return "not connected";
+  if (!picture) return post(c, `${env[c]().api}/bot${env[c]().token}/sendMessage`, { chat_id: chat, text: words });
+  const f = new FormData();
+  f.set("chat_id", chat); f.set("caption", words); f.set("photo", new Blob([new Uint8Array(picture)], { type: "image/jpeg" }), "picture.jpg");
+  const res = await call(c, `${env[c]().api}/bot${env[c]().token}/sendPhoto`, { method: "POST", body: f }, { once: true, wait: 30_000, total: 45_000 }).catch((e: Error) => e);
+  const out = res instanceof Response ? ((await res.json().catch(() => null)) as { ok?: boolean; description?: string } | null) : null;
+  if (res instanceof Response && res.ok && out && out.ok !== false) return null;
+  note(`A post was not taken by ${c}`, res instanceof Response ? res.status : res);
+  return res instanceof Response ? `${res.status} ${out?.description ?? ""}`.trim() : "slow";
+}
 export function split(text: string, max: number) {
   const out: string[] = [];
   let rest = text.trim();

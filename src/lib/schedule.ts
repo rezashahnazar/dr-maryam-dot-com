@@ -51,7 +51,10 @@ export function freeStarts(open: { opens: string; closes: string }, busy: readon
   return out;
 }
 const busyOn = (q: Q, office: OfficeId, first: string, last: string) =>
-  many<Busy>(q, "select day, clock, minutes from clinic.visits where office = $1 and day between $2 and $3 and clock is not null and status in ('new', 'confirmed', 'arrived', 'done')", [office, first, last]);
+  many<Busy>(q, `select day, clock, minutes from clinic.visits where office = $1 and day between $2 and $3 and clock is not null and status in ('new', 'confirmed', 'arrived', 'done')
+    union all select day, clock, minutes from clinic.pairs where office = $1 and day between $2 and $3 and state = 'open' and until > now()`, [office, first, last]);
+/** The free start just after this one, or just before it, so that two people come one after the other. */
+export const beside = (times: readonly string[] | null | undefined, clock: string, minutes: number) => [toMinutes(clock) + minutes, toMinutes(clock) - minutes].filter((m) => m >= 0).map(toClock).find((t) => times?.includes(t)) ?? null;
 
 /** `times` is null when the office has not set its hours for that day: people then ask for the day, and the office phones. */
 export type Offer = { day: string; times: string[] | null };
