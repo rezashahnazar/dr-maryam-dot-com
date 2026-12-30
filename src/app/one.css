@@ -9,6 +9,7 @@
 .sent-page dt{flex:none;font-size:var(--t2);color:var(--soft)}
 .sent-page dd{font-weight:500;text-align:end}
 .sent-page form{margin-top:16px}
+.sent-page section>form:first-child{margin-top:0}
 .sent-page .acts{gap:8px;margin-top:16px}
 .sent-page .acts .btn{flex:1}
 .sent-page .check{display:flex;align-items:flex-start;gap:10px;font-size:var(--t3);line-height:1.8;cursor:pointer}

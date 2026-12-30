@@ -4,7 +4,11 @@ import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import type { State } from "@/app/clinic/actions";
-import { editMember, join, memberOf, useGift as takeGift } from "@/lib/club";
+import { editMember, join, memberOf, nameInvite, newInvite, useGift as takeGift } from "@/lib/club";
+import { isOpen, mustBeOpen } from "@/lib/community";
+import { answerFamily, askFamily, ASKED, endFamily, wardOf } from "@/lib/families";
+import { setFollow } from "@/lib/follow";
+import { ORIGIN } from "@/lib/origin";
 import { hasDb, pool, type Db } from "@/lib/db";
 import { faDigits, longDay, near, today } from "@/lib/days";
 import { askGuide, roomToday, stageOf, type Answer, type Page } from "@/lib/guide";
@@ -103,16 +107,33 @@ export async function goOut() {
 
 /* inside */
 export const bookMine = own(async (db, m, f) => {
-  const office = text(f, "office"), day = text(f, "day"), clock = text(f, "clock") || null;
+  const office = text(f, "office"), day = text(f, "day"), clock = text(f, "clock") || null, forWhom = text(f, "for");
+  // For someone whose visits are in their hands. It is asked again here, and only on their own signed-in page, never by a link.
+  const ward = forWhom && !text(f, "token") ? await wardOf(db, m.id, forWhom) : undefined;
+  if (forWhom && !ward) throw new Refused("نوبت‌های او دیگر با شما نیست.");
+  const together = text(f, "together") && (await isOpen(db, "pair")) ? { as: text(f, "as", 40) } : null;
   if (!(await bookingOpen())) throw new Refused("رزرو آنلاین بسته است. با مطب تماس بگیرید.");
   if (!isOfficeId(office)) throw new Refused("مطب را انتخاب کنید.");
   const o = (await offers(db))[office].find((x) => x.day === day);
   if (!o || (o.times && !(clock && o.times.includes(clock)))) throw new Refused("این وقت دیگر خالی نیست. وقت دیگری انتخاب کنید.");
-  const made = await createRequest(db, { office, day, clock: o.times ? clock : null, name: m.name, mobile: m.mobile, email: m.email }, "web", new Date(), { patient: m.id });
-  if (!made.ok) throw new Refused(made.why === "taken" ? "این وقت همین حالا گرفته شد. وقت دیگری انتخاب کنید." : "سه درخواست باز دارید. برای نوبت دیگر با مطب تماس بگیرید.");
+  const made = await createRequest(db, { office, day, clock: o.times ? clock : null, name: ward?.name ?? m.name, mobile: m.mobile, email: m.email }, "web", new Date(), { patient: ward?.id ?? m.id, together });
+  if (!made.ok) throw new Refused(made.why === "taken" ? "این وقت همین حالا گرفته شد. وقت دیگری انتخاب کنید." : made.why === "alone" ? "کنار این ساعت جای خالی نیست. ساعت دیگری انتخاب کنید." : "سه درخواست باز دارید. برای نوبت دیگر با مطب تماس بگیرید.");
   if (!made.repeat) after(async () => { await tellOffice(db, office, day, "fa", made.id); await deliver(db); });
-  return { ok: `درخواست ${longDay(day)} ثبت شد. مطب تماس می‌گیرد.` };
+  return { ok: `درخواست ${longDay(day)} ثبت شد. مطب تماس می‌گیرد.`, ...(made.with && { link: `${ORIGIN}/with/${made.with}` }) };
 }, 12);
+/** What speaks for this person to others is done only where they signed in themselves. A private link can be in someone else's hands. */
+const self = (work: (db: Db, m: Mine, f: FormData) => Promise<State | void>, max = 30) => own(async (db, m, f) => { if (text(f, "token") || m.scope !== "full") throw new Refused("برای این کار با موبایل خودتان وارد شوید."); return work(db, m, f); }, max);
+export const inviteName = self(async (db, m, f) => { await mustBeOpen(db, "invite"); await nameInvite(db, m.id, text(f, "as", 80)); return { ok: text(f, "as").trim() ? "روی دعوت نوشته می‌شود." : "دعوت بدون نام می‌رود." }; });
+export const inviteNew = self(async (db, m) => { await newInvite(db, m.id); return { ok: "لینک تازه ساخته شد. قبلی دیگر کار نمی‌کند." }; }, 8);
+export const familyAsk = self(async (db, m, f) => { await askFamily(db, m, { name: text(f, "name"), mobile: text(f, "mobile") }); after(() => deliver(db)); return { ok: ASKED }; }, 12);
+export const familyAnswer = self(async (db, m, f) => { const yes = Boolean(text(f, "yes")); await answerFamily(db, m.id, text(f, "id"), yes); after(() => deliver(db)); return { ok: yes ? "انجام شد." : "پذیرفته نشد. به او گفته نمی‌شود." }; });
+export const familyEnd = self(async (db, m, f) => { await endFamily(db, m.id, text(f, "id")); return { ok: "پایان یافت." }; });
+export async function topicSet(topic: string, on: boolean): Promise<{ error?: string }> {
+  try { const m = await mine(); if (m?.scope !== "full") return { error: "دوباره وارد شوید." }; if (!(await allow(pool(), `me:${m.id}`, 60, 60))) return { error: MANY }; await setFollow(pool(), m.email, String(topic), on === true); return {}; } catch (e) {
+    if (e instanceof Refused) return { error: e.message };
+    note("A subject was not kept", e); return { error: saidOf(e) };
+  }
+}
 export const joinMine = own(async (db, m, f) => { await join(db, null, m.id, { news: Boolean(text(f, "news")), born: text(f, "born"), friend: text(f, "friend") }); return { ok: "عضو باشگاه شدید." }; }, 12);
 export const saveMine = own(async (db, m, f) => {
   if (await memberOf(db, m.id)) await editMember(db, null, m.id, { news: Boolean(text(f, "news")), born: text(f, "born") });

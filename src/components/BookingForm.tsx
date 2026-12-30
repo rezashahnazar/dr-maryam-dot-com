@@ -61,7 +61,7 @@ export function Received({ lang, done, onClose }: { lang: Lang; done: Done; onCl
       {onClose ? (
         <button type="button" className={done.with ? "btn quiet wide" : "btn wide"} onClick={onClose}>{w.ok}</button>
       ) : (
-        <a className="btn wide" href={at(lang, "/")}>{w.back}</a>
+        <a className={done.with ? "btn quiet wide" : "btn wide"} href={at(lang, "/")}>{w.back}</a>
       )}
     </div>
   );

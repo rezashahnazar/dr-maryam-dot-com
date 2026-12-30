@@ -66,7 +66,8 @@ export async function requestIn(c: Q, r: NewRequest, source: Source, now: Date, 
   const same = await one<{ id: string; code: string; clock: string | null }>(c, "select id, code, clock from clinic.visits where mobile = $1 and name = $2 and office = $3 and day = $4 and status in ('new', 'confirmed', 'arrived')", [r.mobile, r.name, r.office, r.day]);
   if (same) return { ok: true, id: same.id, code: same.code, clock: same.clock, repeat: true };
   if (source === "web") {
-    const open = await one<{ n: number }>(c, "select count(*)::int as n from clinic.visits where mobile = $1 and status in ('new', 'confirmed') and day >= $2", [r.mobile, today(now)]);
+    // Someone signed in is counted by themselves: one mobile may look after the visits of a whole family.
+    const open = await one<{ n: number }>(c, `select count(*)::int as n from clinic.visits where ${more.patient ? "patient_id = $1::uuid" : "mobile = $1"} and status in ('new', 'confirmed') and day >= $2`, [more.patient ?? r.mobile, today(now)]);
     if (open!.n >= OPEN_LIMIT) return { ok: false, why: "too_many" };
   }
   const { minutes } = await bookingRules(c);
