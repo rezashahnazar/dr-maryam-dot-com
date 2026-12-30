@@ -56,3 +56,6 @@ prices*.json
 
 # the office computer
 /office/backups/
+
+# written by the development server
+AGENTS.md

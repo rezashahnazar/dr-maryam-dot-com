@@ -54,7 +54,7 @@ export function Answer({ lang, shown }: { lang: Lang; shown: Shown }) {
   return (
     <div className="answer" data-two={beside || undefined}>
       <div className="said">
-        {shown.helped && f && <p className="helped"><AiMark quiet />{w.understood}</p>}
+        {shown.helped && f && f.topic !== "other" && <p className="helped"><AiMark quiet />{w.understood}</p>}
         <p className="say">{r.say}</p>
         {r.more && <p>{r.more}</p>}
       </div>

@@ -10,7 +10,7 @@ import { replies } from "@/content/replies";
 import { careIn, doctorIn, listOf, officeIn, treatmentIn } from "@/content/said";
 import { bySlug } from "@/content/treatments";
 import { plainText, subject, type Found } from "./concierge";
-import { addDays, dayIn, digitsIn, today, weekdayOf } from "./days";
+import { addDays, clockNow, dayIn, digitsIn, latinDigits, today, weekdayOf } from "./days";
 import { dateIn, toman } from "./prices";
 
 export type PriceRow = { id: string; name: string; note?: string; for?: readonly string[]; at: readonly [number | null, number | null] };
@@ -40,6 +40,11 @@ function openFrom(day: string, live: Days, only?: OfficeId) {
   for (let i = 0, d = day; i < 15; i++, d = addDays(d, 1)) { const o = officeOn(weekdayOf(d)); if (o && (!only || o === only) && !live?.closed.some((c) => c.day === d && (!c.office || c.office === o))) return { day: d, office: o }; }
   return null;
 }
+/** Whether the office has closed for the day, read from its published hours: "ساعت ۱۳ تا ۲۰". Where the days differ it does not judge. */
+export function isOver(hours: string | null, clock = clockNow()) {
+  const m = /^\D*[\d:]+\D+(\d{1,2})(?::(\d\d))?$/.exec(latinDigits(hours ?? ""));
+  return Boolean(m) && clock >= `${m![1]!.padStart(2, "0")}:${m![2] ?? "00"}`;
+}
 /** The first free start, in one office or in either. */
 export const firstFree = (o: Offered, office?: OfficeId, day?: string) =>
   (office ? [office] : officeIds).flatMap((id) => o[id].filter((x) => (!day || x.day === day) && x.times?.length !== 0).slice(0, 1).map((x) => ({ office: id, ...x }))).sort((a, b) => (a.day + (a.times?.[0] ?? "") < b.day + (b.times?.[0] ?? "") ? -1 : 1));
@@ -64,6 +69,7 @@ export function replyTo(f: Found | null, q: string, s: Site, live: Days, lang: L
   const maps = (): Line[] => officeIds.map((o) => ({ href: place(o).map, title: place(o).label, sub: place(o).address, end: w.route, out: true }));
   const pages = (list = named): Line[] => list.map((x) => ({ href: at(lang, `/treatments/${x.slug}`), title: x.name, sub: x.line }));
   const booking = (o: OfficeId | "" = ""): Press => ({ text: w.book, href: at(lang, o ? `/book?office=${o}` : "/book"), book: { office: o } }), asking: Press[] = lang === "fa" && s.ask ? [{ text: w.ask, href: "/ask" }] : [];
+  const over = isOver(s.hours[officeOn(weekdayOf(now)) ?? "karaj"]) && Boolean(officeOn(weekdayOf(now))), from = (day_: string) => (day_ === now && over ? addDays(now, 1) : day_);
   const listed = Boolean(s.prices), priceQ = (x: (typeof named)[number]) => (listed ? [w.price(x.name)] : []);
 
   switch (topic) {
@@ -89,6 +95,7 @@ export function replyTo(f: Found | null, q: string, s: Site, live: Days, lang: L
     }
     case "place.day": {
       const when = day ?? now, on = officeOn(weekdayOf(when)), shut = !on || Boolean(live?.closed.some((c) => c.day === when && (!c.office || c.office === on))), name = dayName(lang, when);
+      if (!shut && on && when === now && over && (!office || office === on)) { const n = openFrom(addDays(now, 1), live, office); return { say: w.over(place(on).name), more: n ? w.nextIn(dayIn.long(lang, n.day), place(n.office).name) : undefined, lines: phones(office), next: [w.soonest, w.hours, w.offices] }; }
       if (!shut && on && (!office || office === on)) return { say: w.here(name, place(on).name, s.hours[on]), more: place(on).address, act: { text: w.route, href: place(on).map, out: true }, links: [{ text: ltr(place(on).phone), href: `tel:${place(on).tel}` }], next: [w.soonest, w.hours] };
       const after = openFrom(addDays(when, 1), live, office), more = after ? w.nextIn(dayIn.long(lang, after.day), place(after.office).name) : undefined;
       return { say: shut || !on ? w.shut(name) : w.notHere(name, place(office!).name, place(on).name), more, lines: phones(office), next: [w.soonest, w.hours, w.offices] };
@@ -109,7 +116,7 @@ export function replyTo(f: Found | null, q: string, s: Site, live: Days, lang: L
 
     case "time": {
       const want = office ?? (day ? officeOn(weekdayOf(day)) ?? undefined : undefined), next = [w.today, ...(one ? priceQ(one) : []), w.pay, w.offices].slice(0, 3);
-      if (!s.open || !live?.offers) { const n = openFrom(day ?? now, live, want); return { say: n ? w.byPhone(dayName(lang, n.day), place(n.office).name) : w.byPhoneOnly, lines: phones(want), next }; }
+      if (!s.open || !live?.offers) { const n = openFrom(from(day ?? now), live, want); return { say: n ? w.byPhone(dayName(lang, n.day), place(n.office).name) : w.byPhoneOnly, lines: phones(want), next }; }
       const then = day ? firstFree(live.offers, want, day) : [], list = then.length ? then : firstFree(live.offers, office), x = list[0], missed = day && !then.length ? w.notThen(dayName(lang, day)) : "";
       if (!x) return { say: missed + w.full, lines: phones(want), next };
       const other = list[1], link = { href: at(lang, `/book?office=${x.office}`) };

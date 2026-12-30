@@ -18,7 +18,7 @@ const fa = {
   phoneOf: (o: string, n: string) => `شماره‌ی مطب ${o} ${n} است.`, phonesAre: "برای هر مطب با شماره‌ی خودش تماس بگیرید.",
   open1: (o: string, days: string, h: string | null) => `مطب ${o} ${days}${h ? `، ${h}` : ""} باز است.`, openBoth: (h: string) => `هر دو مطب ${h} باز است، هر کدام در روزهای خودش.`, openDays: "هر مطب در روزهای خودش باز است.",
   here: (d: string, o: string, h: string | null) => `${d} در ${o} هستیم${h ? `، ${h}` : ""}.`, notHere: (d: string, o: string, on: string) => `${d} در ${o} نیستیم، در ${on} هستیم.`, shut: (d: string) => `${d} مطب تعطیل است.`,
-  nextIn: (d: string, o: string) => `روز بعد: ${d}، ${o}.`, days: (d: string, h: string | null) => `${d}${h ? `، ${h}` : ""}`, today_: "امروز", tomorrow: "فردا", route: "مسیریابی", call: "تماس",
+  over: (o: string) => `کار امروز مطب ${o} تمام شده است.`, nextIn: (d: string, o: string) => `روز بعد: ${d}، ${o}.`, days: (d: string, h: string | null) => `${d}${h ? `، ${h}` : ""}`, today_: "امروز", tomorrow: "فردا", route: "مسیریابی", call: "تماس",
   // prices
   costs: (name: string, a: string | null, b: string | null) => (a && b ? (a === b ? `${name} در هر دو مطب ${a} تومان است.` : `${name} در کرج ${a} و در تهران ${b} تومان است.`) : `${name} فقط در ${a ? "کرج" : "تهران"} انجام می‌شود: ${a ?? b} تومان.`),
   costsIn: (name: string, o: string, a: string) => `${name} در ${o} ${a} تومان است.`, notIn: (name: string, o: string) => `${name} در ${o} انجام نمی‌شود.`,
@@ -55,7 +55,7 @@ const en: typeof fa = {
   phoneOf: (o, n) => `The number of the ${o} office is ${n}.`, phonesAre: "Each office has its own number.",
   open1: (o, days, h) => `The ${o} office is open on ${days}${h ? `, ${h}` : ""}.`, openBoth: (h) => `Both offices are open ${h}, each on its own days.`, openDays: "Each office is open on its own days.",
   here: (d, o, h) => `${d === "Today" || d === "Tomorrow" ? d : `On ${d}`} we are in ${o}${h ? `, ${h}` : ""}.`, notHere: (d, o, on) => `${d === "Today" || d === "Tomorrow" ? d : `On ${d}`} we are not in ${o} but in ${on}.`, shut: (d) => `The offices are closed ${mid(d)}.`,
-  nextIn: (d, o) => `The next day: ${d}, ${o}.`, days: (d, h) => `${d}${h ? `, ${h}` : ""}`, today_: "Today", tomorrow: "Tomorrow", route: "Directions", call: "Call",
+  over: (o) => `The ${o} office has closed for today.`, nextIn: (d, o) => `The next day: ${d}, ${o}.`, days: (d, h) => `${d}${h ? `, ${h}` : ""}`, today_: "Today", tomorrow: "Tomorrow", route: "Directions", call: "Call",
   costs: (name, a, b) => (a && b ? (a === b ? `${name} is ${a} tomans at both offices.` : `${name} is ${a} tomans in Karaj and ${b} tomans in Tehran.`) : `${name} is offered only in ${a ? "Karaj" : "Tehran"}, for ${a ?? b} tomans.`),
   costsIn: (name, o, a) => `${name} in ${o} is ${a} tomans.`, notIn: (name, o) => `${name} is not offered in ${o}.`,
   range: (name, o, a, b) => `${name}${o ? ` in ${o}` : ""} costs from ${a} to ${b} tomans.`, these: "These treatments",

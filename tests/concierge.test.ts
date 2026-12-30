@@ -8,7 +8,7 @@ import { words } from "@/content/words";
 import { topics, understand, type Topic } from "@/lib/concierge";
 import { addDays, weekdayOf } from "@/lib/days";
 import { offer, ready } from "@/lib/ready";
-import { namedRows, replyTo, settle, type Days, type Site } from "@/lib/reply";
+import { isOver, namedRows, replyTo, settle, type Days, type Site } from "@/lib/reply";
 
 const NOW = "2026-12-30";
 /** Said the way people say it. A sentence that was once misunderstood on the site belongs here. */
@@ -116,6 +116,11 @@ describe("the field on the public site", () => {
   it("tells rows apart only by words that tell them apart", () => {
     const rows = site.prices!.rows;
     expect(namedRows("قیمت بوتاکس", rows.slice(0, 2))).toEqual([]); expect(namedRows("زیر بغل بوتاکس چند", rows.slice(0, 2)).map((r) => r.id)).toEqual(["arm"]); expect(namedRows("قیمت طلا", rows)).toEqual([]);
+  });
+  it("knows when an office has closed for the day", () => {
+    expect(isOver("ساعت ۱۳ تا ۲۰", "19:59")).toBe(false); expect(isOver("ساعت ۱۳ تا ۲۰", "20:00")).toBe(true); expect(isOver("13:00 to 19:30", "19:29")).toBe(false); expect(isOver("13:00 to 19:30", "19:30")).toBe(true);
+    // Different hours on different days, or none known: it does not judge.
+    expect(isOver("شنبه ۱۳ تا ۲۰، یکشنبه ۱۰ تا ۱۴", "23:00")).toBe(false); expect(isOver(null, "23:00")).toBe(false);
   });
   it("offers whole questions from the first letters", () => {
     expect(offer("بوت", "fa", true)[0]).toBe("قیمت بوتاکس"); expect(offer("ژل", "fa", true)[0]).toBe("قیمت فیلر"); expect(offer("دکتر ک", "fa", true)[0]).toBe("دکتر کجا درس خوانده؟"); expect(offer("قیم", "fa", true, "filler").slice(0, 2)).toEqual(["قیمت‌ها", "قیمت فیلر"]);
