@@ -218,6 +218,19 @@
 .me .ring-me{margin-top:14px}
 @media (hover:hover) and (pointer:fine){.me .bell:hover{background:var(--press)}.mine-told a:hover{background:var(--fill)}}
 .choices .toggle:checked{background:var(--ink)}
+
+/* receipts of one's own, and the page behind a private link */
+.slips{margin-top:8px}
+.slips li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;font-size:var(--t2)}
+.slips a:first-child{font-weight:600}
+.slips a:last-child{color:var(--soft)}
+.paper .now{max-width:460px}
+.paper .now .btn{margin-block:16px 12px}
+.paper .sums{display:grid;gap:4px;margin:12px 0 4px}
+.paper .sums>div{display:flex;justify-content:space-between;gap:16px;font-size:var(--t3)}
+.paper .sums dt{color:var(--soft)}
+.paper .sums dd{font-weight:600;font-variant-numeric:tabular-nums}
+
 .gate .drawn{margin-bottom:16px}
 /* light crosses the card once when it comes into view, and each time it is turned */
 .turn>span::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.2) 50%,transparent 62%);transform:translateX(-100%);animation:light 1.5s .5s var(--out)}

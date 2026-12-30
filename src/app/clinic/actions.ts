@@ -212,9 +212,12 @@ export const dayClose = act(async (s, f) => {
   return said("حساب روز بسته شد.");
 });
 const place = (f: FormData): OfficeId | null => { const o = text(f, "office"); return isOfficeId(o) ? o : null; };
-export const expense = act(async (s, f) => (await addExpense(pool(), s, { office: place(f), day: text(f, "day"), kind: text(f, "kind"), label: text(f, "label"), toman: readToman(text(f, "toman")) }), said("هزینه ثبت شد.")));
-export const obligation = act(async (s, f) => (await addObligation(pool(), s, { office: place(f), label: text(f, "label"), due: fromPersian(text(f, "due")), every: text(f, "every"), toman: readToman(text(f, "toman")) }), said("ثبت شد.")));
-export const obligationDone = act(async (s, f) => (await settle(pool(), s, text(f, "id"), readToman(text(f, "toman")), text(f, "kind")), said("انجام شد. تاریخ بعدی تنظیم شد.")));
+export const expense = act(async (s, f) => {
+  const r = await addExpense(pool(), s, { office: place(f), day: text(f, "day"), kind: text(f, "kind"), label: text(f, "label"), toman: readToman(text(f, "toman")), payee: text(f, "payee"), account: nul(text(f, "account")), paper: nul(text(f, "paper")) });
+  return said(r.asked ? "از حد شما بیشتر است. بعد از تأیید پزشک ثبت می‌شود." : "هزینه ثبت شد.");
+});
+export const obligation = act(async (s, f) => (await addObligation(pool(), s, { office: place(f), label: text(f, "label"), due: fromPersian(text(f, "due")), every: text(f, "every"), toman: readToman(text(f, "toman")), kind: text(f, "kind"), payee: text(f, "payee") }), said("ثبت شد.")));
+export const obligationDone = act(async (s, f) => (await settle(pool(), s, text(f, "id"), readToman(text(f, "toman")), text(f, "kind"), nul(text(f, "account"))), said("انجام شد. تاریخ بعدی تنظیم شد.")));
 export const obligationDrop = act(async (s, f) => (await dropObligation(pool(), s, text(f, "id")), said("حذف شد.")));
 
 /* stock */
@@ -224,7 +227,7 @@ export const delivery = act(async (s, f) => {
   if (!qty) throw new Refused("تعداد را وارد کنید.");
   // Boxes show a month. The batch is good until its last day.
   const expires = month ? new Date(Date.UTC(Number(month[1]), Number(month[2]), 0)).toISOString().slice(0, 10) : "";
-  await receive(pool(), s, { product: text(f, "product"), office: text(f, "office"), lot: text(f, "lot"), expires, code: text(f, "code"), qty, gtin: text(f, "gtin") });
+  await receive(pool(), s, { product: text(f, "product"), office: text(f, "office"), lot: text(f, "lot"), expires, code: text(f, "code"), qty, gtin: text(f, "gtin"), paid: readToman(text(f, "paid")), spend: Boolean(text(f, "spend")) });
   return said("به انبار اضافه شد.");
 });
 export const stockFix = act(async (s, f) => {
@@ -518,3 +521,96 @@ export const noticeWords = act(async (s, f) => {
 });
 export const noticeAgain = act(async (s, f) => (await sendAgain(pool(), s, text(f, "id")), said("دوباره فرستاده می‌شود.")));
 export const pageAnswer = act(async (s, f) => (await answerPage(pool(), s, text(f, "id"), text(f, "reply", 2000)), said("پاسخ در صفحه‌ی بیمار گذاشته شد.")));
+
+/* ---- the books: bills, receipts, drawers, the bank, months ---- */
+import { closeTills, saveAccount, transfer, voidTransfer } from "@/lib/accounts";
+import { matchByHand, restAside, settleLine } from "@/lib/bank";
+import { eventSeen, saveFinance } from "@/lib/books";
+import { undoImport } from "@/lib/imports";
+import { agree, endAgreement, evenParts, remindOf } from "@/lib/instalments";
+import { expenseKinds, isExpenseKind } from "@/content/money";
+import { addLine, answerMoney, billOf, changeWay, discount, owedBy, refund, take, Twice, undoTake, type Way } from "@/lib/money";
+import { endShares, sendPack, shutMonth } from "@/lib/monthpack";
+import { monthWords } from "@/lib/monthwords";
+import { draftPaper } from "@/lib/papers";
+import { mailReceipt } from "@/lib/receipts";
+import { priceBatch } from "@/lib/stock";
+import { memberOf, spendable } from "@/lib/club";
+import { mayOpen } from "@/lib/access";
+const fa = (n: number) => n.toLocaleString("fa-IR"), many_ = (f: FormData, k: string) => f.getAll(k).filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 60));
+/** The whole of "patient pays and leaves" in one press: the money in one way or several, the receipt, and the end of the visit. */
+export const payTake = act(async (s, f) => {
+  const ways: Way[] = many_(f, "way").flatMap((method, i) => { const toman = readToman(many_(f, "toman")[i] ?? ""); return toman === null ? [] : [{ method: method as Way["method"], toman, account: nul(many_(f, "account")[i] ?? ""), ref: latinDigits(many_(f, "ref")[i] ?? "").trim() || null }]; });
+  if (!ways.length || ways.some((w) => w.toman < 0)) throw new Refused("مبلغ را وارد کنید.");
+  try {
+    const r = await take(pool(), s, forVisit(f), ways, { again: Boolean(text(f, "again")), agreement: nul(text(f, "agreement")) });
+    let left = false;
+    if (text(f, "leaves") && text(f, "visit")) left = await move(pool(), s, text(f, "visit"), "done").then(() => true, (e: unknown) => { if (e instanceof Refused) return false; throw e; });
+    return said(`${fa(ways.reduce((n, w) => n + w.toman, 0))} تومان ثبت شد.${r.owed > 0 ? ` ${fa(r.owed)} مانده.` : ""}${r.earned ? ` ${fa(r.earned)} اعتبار گرفت.` : ""}`, { id: r.receipt ?? undefined, go: left ? "left" : undefined });
+  } catch (e) {
+    // Not a refusal but a question: was it really given twice?
+    if (e instanceof Twice) return { error: e.message, id: "twice", n: ++turn };
+    throw e;
+  }
+});
+export const payUndo = act(async (s, f) => {
+  await undoTake(pool(), s, text(f, "id"));
+  if (text(f, "visit")) await move(pool(), s, text(f, "visit"), "arrived").catch((e: unknown) => { if (!(e instanceof Refused)) throw e; });
+  return said("پرداخت برگشت.");
+});
+/** What a payment sheet shows once it is open: the bill as it stands now, and the credit that could pay some of it. */
+export async function payLook(patient: string, visit: string | null): Promise<{ owed: number; credit: number; lines: { id: string; label: string; qty: number; toman: number }[] } | null> {
+  const s = await need(), db = pool();
+  try { await mayOpen(db, s, String(patient)); } catch { return null; }
+  const [owed, bill, rules] = await Promise.all([owedBy(db, patient), billOf(db, patient, visit), clubRules(db)]);
+  return { owed, credit: rules.on && (await memberOf(db, patient, rules)) ? await spendable(db, patient, owed) : 0, lines: bill.lines.map((l) => ({ id: l.id, label: l.why ? `${l.label}، ${l.why}` : l.label, qty: l.qty, toman: l.toman })) };
+}
+export const billAdd = act(async (s, f) => { await addLine(pool(), s, forVisit(f), { item: nul(text(f, "item")), label: text(f, "label"), qty: count(text(f, "qty")) ?? 1, toman: readToman(text(f, "toman")) }); return said("به صورت‌حساب اضافه شد."); });
+export const billOff = act(async (s, f) => {
+  const r = await discount(pool(), s, forVisit(f), { percent: text(f, "how") === "toman" ? null : count(text(f, "percent")), toman: text(f, "how") === "toman" ? readToman(text(f, "toman")) : null, why: text(f, "why") });
+  return said(r.asked ? `تخفیف ${fa(r.toman)} تومان منتظر تأیید پزشک است.` : `${fa(r.toman)} تومان تخفیف ثبت شد.`);
+});
+export const payBack = act(async (s, f) => { const r = await refund(pool(), s, { payment: text(f, "id"), toman: readToman(text(f, "toman")), method: nul(text(f, "method")), why: text(f, "why"), bill: Boolean(text(f, "bill")) }); return said(r.asked ? "منتظر تأیید پزشک است." : "برگشت پول ثبت شد."); });
+export const payWay = act(async (s, f) => (await changeWay(pool(), s, text(f, "id"), text(f, "account")), said("روش پرداخت اصلاح شد.")));
+export const receiptMail = act(async (s, f) => (await mailReceipt(pool(), s, text(f, "id"), Boolean(text(f, "names"))), said("رسید به ایمیلش فرستاده شد.")));
+export const partsMake = act(async (s, f) => {
+  const n = count(text(f, "n")) ?? 0, sum = readToman(text(f, "toman")) ?? 0, first = fromPersian(text(f, "first")), own = many_(f, "part").map((x, i) => ({ toman: readToman(x) ?? 0, due: fromPersian(many_(f, "due")[i] ?? "") ?? "" })).filter((p) => p.toman || p.due);
+  if (!own.length && (n < 1 || n > 24 || !first)) throw new Refused("تعداد و تاریخ اولین قسط را وارد کنید، مثل ۱۴۰۵/۱۱/۰۱.");
+  await agree(pool(), s, { ...forVisit(f), parts: own.length ? own : evenParts(sum, n, first!), note: text(f, "note") });
+  return said("قسط‌ها ثبت شد.");
+});
+export const partsEnd = act(async (s, f) => (await endAgreement(pool(), s, text(f, "id"), text(f, "why")), said("قرار قسط بسته شد.")));
+export const owedAsk = act(async (s, f) => { const how = text(f, "how") as "sms" | "copy" | "mail"; await remindOf(pool(), s, text(f, "patient"), how, text(f, "words", 1200)); return said(how === "mail" ? "یادآوری فرستاده شد." : "ثبت شد."); });
+export const moneyMove = act(async (s, f) => {
+  const [from, to] = ["from", "to"].map((k) => (text(f, k) === "doctor" ? null : nul(text(f, k)))) as [string | null, string | null];
+  await transfer(pool(), s, { from, to, toman: readToman(text(f, "toman")), ref: latinDigits(text(f, "ref")), note: text(f, "note") });
+  return said("ثبت شد.");
+});
+export const moveVoid = act(async (s, f) => (await voidTransfer(pool(), s, text(f, "id"), text(f, "why")), said("خط خورد.")));
+export const tillsClose = act(async (s, f) => {
+  const n = (k: string) => { const raw = latinDigits(text(f, k)).replace(/[\s,،٬\u200e\u200f]/g, "").replace("−", "-"); return /^-?\d+$/.test(raw) ? Number(raw) : NaN; };
+  await closeTills(pool(), s, text(f, "office"), text(f, "day"), (list) => list.filter((t) => text(f, `n.${t.id}`)).map((t) => ({ account: t.id, counted: n(`n.${t.id}`), why: text(f, `why.${t.id}`, 200) })), text(f, "note"));
+  return said("حساب روز بسته شد.");
+});
+export const moneyAnswer = act(async (s, f) => { const yes = text(f, "yes") === "1", kind = await answerMoney(pool(), s, text(f, "id"), yes); return said(yes ? ({ discount: "تخفیف ثبت شد.", refund: "برگشت پول ثبت شد.", expense: "هزینه ثبت شد." } as const)[kind] : "رد شد."); });
+export const eventOk = act(async (s, f) => (await eventSeen(pool(), s, text(f, "id") || "all"), said("دیده شد.")));
+export const bankMatch = act(async (s, f) => (await matchByHand(pool(), s, text(f, "line"), text(f, "payment")), said("کنار هم گذاشته شد.")));
+export const bankLine = act(async (s, f) => { const kind = text(f, "kind"); await settleLine(pool(), s, text(f, "line"), text(f, "aside") ? { aside: text(f, "why") } : { expense: { kind: isExpenseKind(kind) ? kind : "other", label: text(f, "label"), office: place(f) } }); return said(text(f, "aside") ? "کنار گذاشته شد." : "هزینه ثبت شد."); });
+export const bankRest = act(async (s, f) => { const n = await restAside(pool(), s, text(f, "account")); return said(`${fa(n)} ردیف کنار گذاشته شد.`); });
+export const importUndo = act(async (s, f) => (await undoImport(pool(), s, text(f, "id")), said("همه‌ی ردیف‌های این فایل برگشت.")));
+export const monthShut = act(async (s, f) => (await shutMonth(pool(), s, text(f, "first")), said("ماه بسته شد. از این پس اصلاح با تاریخ روز ثبت می‌شود.")));
+export const monthSend = act(async (s, f) => { const r = await sendPack(pool(), s, text(f, "first")); return r.sent ? said("برای حسابدار فرستاده شد.") : said("این لینک را برای حسابدار بفرستید. تا سه هفته باز می‌شود.", { link: r.url }); });
+export const monthUnsend = act(async (s, f) => (await endShares(pool(), s, text(f, "first")), said("لینک بسته شد.")));
+export const wordsFor = act(async (s, f) => { await pace(s); return said("", { data: await monthWords(pool(), s, text(f, "first")) }); });
+export const paperRead = act(async (s, f) => { await pace(s); const d = await draftPaper(pool(), s, text(f, "id")); return said("", { data: { ...d, day: d.day ?? "" } }); });
+export const accountSave = act(async (s, f) => {
+  const opening = latinDigits(text(f, "opening")).trim() === "0" ? 0 : readToman(text(f, "opening"));
+  await saveAccount(pool(), s, { id: nul(text(f, "id")), office: place(f), kind: text(f, "kind"), name: text(f, "name"), opening, opened: opening === null ? null : text(f, "opened").trim() ? fromPersian(text(f, "opened")) : today(), active: text(f, "active") !== "no" });
+  return said("ذخیره شد.");
+});
+export const financeSave = act(async (s, f) => {
+  const pct = (k: string) => Number(latinDigits(text(f, k)).trim() || "0"), sum = (k: string) => readToman(text(f, k)) ?? 0, part = text(f, "part");
+  await saveFinance(pool(), s, part === "limits" ? { discount: { assistant: pct("off.assistant"), admin: pct("off.admin") }, petty: sum("petty"), drawer: sum("drawer") } : part === "budgets" ? { budgets: Object.fromEntries(Object.keys(expenseKinds).map((k) => [k, sum(`budget.${k}`)])) } : part === "targets" ? { targets: Object.fromEntries(officeIds.map((o) => [o, sum(`target.${o}`)])) } : { accountant: text(f, "accountant") });
+  return said("ذخیره شد.");
+});
+export const batchPaid = act(async (s, f) => (await priceBatch(pool(), s, text(f, "batch"), readToman(text(f, "paid"))), said("قیمت خرید ذخیره شد.")));

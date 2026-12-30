@@ -211,10 +211,8 @@ describe("names and numbers", () => {
   });
 });
 
-// The assistant's own files say `e.message` in six places. They belong to whoever works on them and were reported; this list may only get shorter.
-const REPORTED = ["src/app/clinic/ask/route.ts", "src/lib/assistant.ts", "src/lib/turns.ts"];
 it("lets no log line in the code carry the words of an error", () => {
   const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "src"], { encoding: "utf8" }).split("\n").filter((f) => /\.tsx?$/.test(f)), bad: string[] = [];
-  for (const f of files) for (const [i, l] of readFileSync(f, "utf8").split("\n").entries()) if (/console\.\w+\(.*(?:\.message|\.stack|\bwhy\b.*slice|JSON\.stringify)/.test(l) && !f.endsWith("migrate.ts") && !REPORTED.includes(f)) bad.push(`${f}:${i + 1}`);
+  for (const f of files) for (const [i, l] of readFileSync(f, "utf8").split("\n").entries()) if (/console\.\w+\(.*(?:\.message|\.stack|\bwhy\b.*slice|JSON\.stringify)/.test(l) && !f.endsWith("migrate.ts")) bad.push(`${f}:${i + 1}`);
   expect(bad).toEqual([]);
 });

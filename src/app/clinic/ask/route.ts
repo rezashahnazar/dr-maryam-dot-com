@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import type { Why } from "@/content/assistant";
 import { hasDb, pool } from "@/lib/db";
+import { note } from "@/lib/note";
 import type { Staff } from "@/lib/staff";
 import { ask, follow, forget, goOn, snapshot, stop, type Asked } from "@/lib/turns";
 import { me } from "../session";
@@ -21,7 +22,7 @@ function pour(req: Request, s: Staff, turn: string, from: number, thread?: strin
       try {
         c.enqueue(text.encode(`event: turn\ndata: ${JSON.stringify({ turn, thread })}\n\n`));
         for await (const p of follow(pool(), s, turn, from, signal)) c.enqueue(text.encode(p ? `id: ${p.n}\ndata: ${JSON.stringify(p.part)}\n\n` : ": \n\n"));
-      } catch (e) { if (!signal.aborted) console.error("An answer could not be handed over", e instanceof Error ? e.message : e); }
+      } catch (e) { if (!signal.aborted) note("An answer could not be handed over", e); }
       finally { try { c.close(); } catch { /* whoever listened has gone */ } }
     },
     cancel: () => gone.abort(),
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   if (text("do") === "forget") { await forget(db, s, text("thread")); return new Response(null, { status: 204 }); }
   let got: Asked;
   try { got = text("do") === "on" ? await goOn(db, s, turn) : await ask(db, s, { id: turn, thread: text("thread") || null, text: text("text"), place: text("place") }); } catch (e) {
-    console.error("A question was not taken", e instanceof Error ? e.message : e);
+    note("A question was not taken", e);
     return no("broken");
   }
   if ("why" in got) return no(got.why, 200, { turn: got.turn, thread: got.thread });

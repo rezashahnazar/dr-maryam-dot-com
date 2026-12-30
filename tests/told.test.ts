@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (jar.has(k) ? { name: k, value: jar.get(k)! } : undefined), set: (k: string, v: string, o?: { maxAge?: number }) => void (o?.maxAge === 0 ? jar.delete(k) : jar.set(k, v)) }), headers: async () => new Headers({ "x-forwarded-for": "192.0.2.7" }) }));
 vi.mock("next/server", async (real) => ({ ...(await real<object>()), after: () => {} }));
 
-import { wordsOf } from "@/content/notices";
+import { events, wordsOf } from "@/content/notices";
 import { POST as pushed } from "@/app/api/push/[id]/route";
 import { GET as keyOf, POST as subscribe } from "@/app/api/push/route";
 import { POST as renewed } from "@/app/api/push/renew/route";
@@ -18,11 +18,15 @@ import { GET as line } from "@/app/clinic/live/route";
 import { quietHere } from "@/app/quiet";
 import { addDays, nextOpen, today } from "@/lib/days";
 import { many, one, type Db } from "@/lib/db";
+import { eventSeen, tell } from "@/lib/books";
 import { embeddedDb } from "@/lib/embedded";
 import { apply } from "@/lib/hub";
 import { forgetLines } from "@/lib/line";
 import { openLine, openLines } from "@/lib/live";
+import { remindOf } from "@/lib/instalments";
 import { applyMigrations } from "@/lib/migrate";
+import { addLine, answerMoney, discount, take, undoTake, voidLine } from "@/lib/money";
+import { mailReceipt } from "@/lib/receipts";
 import { letters, tellMessage, tellOffice } from "@/lib/mail";
 import { answerPage, choicesBy, choose, failures, findHeard, myChoices, numbers, prefsOf, saveLimits, saveMedia, saveMine, saveWords, seeAll, sendAgain, testMine, timeline, toldPatient, toldStaff } from "@/lib/notice-room";
 import { deliver, mailEvent, notify, practiceOf } from "@/lib/notify";
@@ -201,6 +205,53 @@ describe("what people see of it", () => {
     expect((await say("set_notice_limits", { news_at_most: 2 }))[1]![1]).toContain("حداکثر ۲ بار"); await run("set_notice_limits", { news_at_most: 2 }, doctor); expect((await practiceOf(db)).news).toMatchObject({ max: 2, days: 30, from: "00:00" });
     await expect(run("set_notice_ways", { event: "warning", ways: [] }, doctor)).rejects.toThrow(); await expect(run("word_notice", { event: "visit.confirmed", subject: "سلام" }, admin)).rejects.toThrow();
     expect(await say("word_notice", { event: "visit.confirmed", original: true })).toEqual([["خبر", expect.any(String)], ["متن", "برگشت به متن اول"]]);
+  });
+
+  describe("money", () => {
+    const M = 1_000_000, bill = async (toman = 10 * M) => { const p = await person(), at = { patient: p, visit: null, office: "karaj" }; await addLine(db, doctor, at, { label: "کار", toman }); return { p, at }; };
+    const heard = (event: string, s: Staff) => many<{ title: string; line: string; href: string; settled_why: string | null; id: string; about: string | null }>(db, "select id, title, line, href, settled_why, about from clinic.notices where event = $1 and staff_id = $2 order by made_at desc", [event, s.id]);
+    it("tells the doctor what waits for her, and whoever asked what she said, with no amount on a locked phone", async () => {
+      const { p, at } = await bill(); await keepPush(db, { staff: doctor.id }, browser());
+      expect(await discount(db, desk, at, { percent: 40, why: "دوست خانوادگی" })).toMatchObject({ asked: true });
+      const [ask] = await heard("money.ask", doctor); expect(ask!.line).toBe("تخفیف، ۴٬۰۰۰٬۰۰۰ تومان، از دستیار کرج"); expect(await heard("money.ask", admin)).toEqual([]);
+      // Why someone gets a discount can say a lot about them. It stands in the books and nowhere else.
+      expect(JSON.stringify(ask)).not.toContain("خانوادگی");
+      for (const e of ["money.ask", "money.answered", "money.unusual"] as const) expect(events[e].bell).not.toMatch(/[{\d۰-۹]|تومان/);
+      await answerMoney(db, doctor, ask!.about!.slice(9), true); await expect(answerMoney(db, doctor, ask!.about!.slice(9), true)).rejects.toThrow();
+      expect((await heard("money.ask", doctor))[0]!.settled_why).toBe("answered"); expect(await heard("money.answered", desk)).toMatchObject([{ line: "تخفیف ۴٬۰۰۰٬۰۰۰ تومان: تأیید شد", href: `/clinic/patients/${p}` }]);
+      // She said yes to it herself, so it is nothing unusual to her.
+      expect(await heard("money.unusual", doctor)).toEqual([]);
+    });
+    it("tells her of something unusual once, not of what she did herself, and lets it go when it was looked at", async () => {
+      const { at } = await bill(), a = await take(db, desk, at, [{ method: "pos", toman: 2 * M }]), b = await take(db, doctor, at, [{ method: "pos", toman: 3 * M }]);
+      await undoTake(db, desk, a.receipt!).catch(() => voidLine(db, doctor, "payments", a.payments[0]!, "اشتباه")); await voidLine(db, doctor, "payments", b.payments[0]!, "اشتباه");
+      const before = (await heard("money.unusual", doctor)).length, e = { kind: "difference", about: "karaj 2027-01-09", office: "karaj", toman: -350_000, staff: desk.id } as const;
+      await tell(db, e); await tell(db, e); const list = await heard("money.unusual", doctor);
+      expect(list).toHaveLength(before + 1); expect(list[0]!.line).toBe("صندوق با ثبت‌ها فرق داشت، ۳۵۰٬۰۰۰ تومان، مطب کرج");
+      await eventSeen(db, admin, list[0]!.about!.slice(6)); expect((await heard("money.unusual", doctor))[0]!.settled_why).toBe("handled");
+      // Told again after that, it stays quiet: it is the same event.
+      await tell(db, e); expect(await heard("money.unusual", doctor)).toHaveLength(before + 1);
+      // One kind, and hers to switch off.
+      expect((await myChoices(db, doctor)).rows.map((r) => r.id)).toEqual(expect.arrayContaining(["money.unusual", "money.ask"]));
+      await saveMedia(db, doctor, "money.unusual", []); expect((await practiceOf(db)).media["money.unusual"]).toEqual(["app"]);
+    });
+    it("sends a receipt and a reminder with the person's own choice, and tells the desk when it did not go", async () => {
+      const { p, at } = await bill(), a = await take(db, desk, at, [{ method: "pos", toman: 2 * M }]); await mailReceipt(db, desk, a.receipt!); await mailReceipt(db, desk, a.receipt!);
+      expect(await many(db, "select n.settled_why is null as stands, o.kind, o.status from clinic.notices n join clinic.notice_sends s on s.notice_id = n.id and s.medium = 'email' join clinic.outbox o on o.id = s.id where n.event = 'money.receipt' and n.patient_id = $1 order by n.made_at", [p])).toEqual([{ stands: false, kind: "receipt", status: "dropped" }, { stands: true, kind: "receipt", status: "waiting" }]);
+      const line = (await toldPatient(db, { id: p, scope: "full" })).items[0]!; expect([line.title, line.line.startsWith("۲٬۰۰۰٬۰۰۰ تومان، "), line.href]).toEqual(["رسید پرداخت شما", true, `/me/receipt/${a.receipt}`]);
+      const key = (await one<{ news_key: string }>(db, "select news_key from clinic.patients where id = $1", [p]))!.news_key; await choose(db, key, "visit", "email", false);
+      const shares = () => many(db, "select 1 from clinic.shares where ref = $1", [a.receipt]), was = (await shares()).length;
+      await expect(mailReceipt(db, desk, a.receipt!)).rejects.toThrow("خودش"); expect(await shares()).toHaveLength(was);
+      const words = "سلام، وقت بخیر. ۸ میلیون تومان مانده است."; await expect(remindOf(db, desk, p, "mail", words)).rejects.toThrow("خودش"); expect(await many(db, "select 1 from clinic.audit where patient_id = $1 and action = 'money.asked'", [p])).toEqual([]);
+      await choose(db, key, "visit", "email", true); await remindOf(db, desk, p, "mail", words); await deliver(db); expect(mails).toContain("یادآوری از مطب");
+    });
+    it("carries a request from the office computer to her phone, and her answer back", async () => {
+      const id = crypto.randomUUID(), now = new Date().toISOString(), p = await person(), row = (state: string, more = {}) => ({ t: "money_asks", k: id, at: new Date().toISOString(), r: { id, kind: "refund", office: "karaj", patient_id: p, toman: 500_000, why: "x", input: {}, staff_id: desk.id, state, at: now, ...more } }), from = crypto.randomUUID();
+      const go = (r: object) => apply(db, [r as never], { from, unseen: "0", veiled: false, skew: 0 });
+      await go(row("waiting")); await go(row("waiting")); expect((await heard("money.ask", doctor)).filter((x) => x.about === `approval:${id}`)).toMatchObject([{ settled_why: null }]);
+      await go(row("no", { closed_by: doctor.id, closed_at: now })); expect((await heard("money.ask", doctor)).filter((x) => x.about === `approval:${id}`)).toMatchObject([{ settled_why: "answered" }]);
+      expect((await heard("money.answered", desk))[0]!.line).toBe("برگشت پول ۵۰۰٬۰۰۰ تومان: تأیید نشد");
+    });
   });
 
   it("tells those at the office computer what arrived while they were apart, in one burst, and nothing that is old or answered", async () => {

@@ -5,8 +5,8 @@ import type { Choices, Group } from "@/lib/notice-room";
 import { setChoice } from "./actions";
 
 const say = {
-  fa: { email: "ایمیل", push: "اعلان", visit: "نوبت‌ها و پاسخ مطب", care: "احوال‌پرسی و مراقبت", news: "خبر و پیشنهاد", quiet: "اگر هر دو خاموش باشد، نوبتتان را یادآوری نمی‌کنیم.", none: "اعلان روی هیچ گوشی‌ای روشن نیست." },
-  en: { email: "Email", push: "Phone", visit: "Your visits and our answers", care: "How you are after a visit", news: "News and offers, in Persian", quiet: "With both off, we will not remind you of your visit.", none: "Notifications are not on for any phone." },
+  fa: { email: "ایمیل", push: "اعلان", visit: "نوبت، حساب و پاسخ مطب", care: "احوال‌پرسی و مراقبت", news: "خبر و پیشنهاد", quiet: "اگر هر دو خاموش باشد، نوبتتان را یادآوری نمی‌کنیم.", none: "اعلان روی هیچ گوشی‌ای روشن نیست." },
+  en: { email: "Email", push: "Phone", visit: "Your visits, account and our answers", care: "How you are after a visit", news: "News and offers, in Persian", quiet: "With both off, we will not remind you of your visit.", none: "Notifications are not on for any phone." },
 };
 /** What to hear about, and by which way. Each switch holds at once. */
 export function ChoiceList({ c }: { c: Pick<Choices, "key" | "on" | "record" | "devices" | "lang"> }) {

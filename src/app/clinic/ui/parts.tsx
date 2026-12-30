@@ -9,6 +9,7 @@ import { deskDays } from "@/lib/slots";
 import { book, joinTo, later, step, visitMinutes } from "../actions";
 import { Act, Row, Sheet, Word } from "./client";
 import { HelpAt } from "./guide";
+import { PaySheet } from "./pay";
 import { Time } from "./time";
 
 /** Read once for a page, however many forms are on it. */
@@ -108,7 +109,8 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
             </div>
           </Sheet>
         )}
-        {v.status === "arrived" && file && (record ? <a className="btn small" href={file}>پرونده</a> : <a className="btn small" href={file}>پرداخت</a>)}
+        {v.status === "arrived" && file && (record ? <a className="btn small" href={file}>پرونده</a> : <PaySheet patient={v.patient_id!} name={v.name} visit={v.id} office={v.office} owed={v.owed} leaves />)}
+        {v.status === "done" && v.owed > 0 && v.patient_id && <PaySheet patient={v.patient_id} name={v.name} visit={v.id} office={v.office} owed={v.owed} className="btn small ghost" />}
         <Sheet icon className="dots" title={v.name} label={<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></g></svg>}>
           <p className="line"><Phone mobile={v.mobile} /><span>{longDay(v.day)}، {offices[v.office].name}</span></p>
           {(v.before > 0 || v.link) && <p className="line"><span>{v.before > 0 && `مراجعه‌ی ${faDigits(v.before + 1)}`}</span><span>{v.link && `از ${v.link}`}</span></p>}

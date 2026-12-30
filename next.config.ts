@@ -67,7 +67,7 @@ const config: NextConfig = {
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     { source: "/me/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/me" }] },
     {
-      source: "/:private(clinic|me|my|c|g|n|how|visit|sooner)/:path*",
+      source: "/:private(clinic|me|my|c|g|n|how|visit|sooner|paper)/:path*",
       headers: secret,
     },
     { source: "/en/:private(visit|sooner)/:path*", headers: secret },

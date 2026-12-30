@@ -6,15 +6,15 @@ import { search } from "../find";
 
 /** Search as you type. What is typed never enters the page's address. */
 export function Find({ first }: { first: Hit[] }) {
-  const [list, setList] = useState(first), [words, setWords] = useState(""), [busy, setBusy] = useState(false);
+  const [list, setList] = useState(first), [words, setWords] = useState(""), [busy, setBusy] = useState(false), [lost, setLost] = useState(false);
   const turn = useRef(0);
   useEffect(() => {
     const n = ++turn.current;
-    if (!words.trim()) { setList(first); setBusy(false); return; }
+    if (!words.trim()) { setList(first); setBusy(false); setLost(false); return; }
     setBusy(true);
     const t = setTimeout(async () => {
       const found = await search(words).catch(() => null);
-      if (n === turn.current) { if (found) setList(found); setBusy(false); }
+      if (n === turn.current) { setLost(!found); if (found) setList(found); setBusy(false); }
     }, 220);
     return () => clearTimeout(t);
   }, [words, first]);
@@ -25,7 +25,7 @@ export function Find({ first }: { first: Hit[] }) {
         <input type="search" value={words} onChange={(e) => setWords(e.target.value)} placeholder="نام، یا چند رقم آخر موبایل" aria-label="جست‌وجوی بیمار" autoComplete="off" />
       </div>
       <section className="panel flush">
-        {list.length ? (
+        {lost ? <p className="empty" role="status">جست‌وجو انجام نشد. اینترنت را ببینید و دوباره بنویسید.</p> : list.length ? (
           <ul className="people">
             {list.map((p) => (
               <li key={p.id}>

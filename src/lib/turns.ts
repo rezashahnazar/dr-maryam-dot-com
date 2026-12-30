@@ -14,6 +14,7 @@ import { asking, converse, history, SECONDS, situation, Stop, type Hands } from 
 import { clockNow } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import { mind, mindName, whyEnded } from "./engine";
+import { note as logged } from "./note";
 import { clinicalOn, demo } from "./mode";
 import { patientOf } from "./patients";
 import { carryOut, prepare, type Done } from "./prepare";
@@ -64,8 +65,12 @@ export async function ask(db: Db, s: Staff, x: { id: string; thread?: string | n
   try {
     await db.query("insert into clinic.turns (id, thread_id, asked, place, worker) values ($1, $2, $3, $4, $5)", [x.id, thread, text, /^\/clinic[\w/-]*$/.test(x.place) ? x.place.slice(0, 120) : "/clinic", worker]);
   } catch (e) {
-    // The other device was quicker by a moment, or this very press came in twice at once.
-    const first = /unique|duplicate/i.test((e as Error).message) && (await one<{ id: string }>(db, "select id from clinic.turns where thread_id = $1 and state = 'running'", [thread]));
+    if (!/unique|duplicate/i.test((e as Error).message)) throw e;
+    // This very press came in twice at once, and the first one has made its conversation already.
+    const same = await one<{ thread: string }>(db, `select u.thread_id as thread ${OWN}`, [x.id, s.id]);
+    if (same) { if (!old && same.thread !== thread) await db.query("delete from clinic.threads where id = $1", [thread]); return { turn: x.id, thread: same.thread }; }
+    // The other device was quicker by a moment.
+    const first = await one<{ id: string }>(db, "select id from clinic.turns where thread_id = $1 and state = 'running'", [thread]);
     if (!first) throw e;
     return first.id === x.id ? { turn: x.id, thread } : { why: "other", turn: first.id, thread };
   }
@@ -112,7 +117,7 @@ async function work(db: Db, s: Staff, id: string, worker: string): Promise<void>
   const stopper = new AbortController(), limit = AbortSignal.timeout(SECONDS * 1000), signal = AbortSignal.any([stopper.signal, limit]), from = Date.now();
   live.set(id, stopper);
   let queue: Part[] = [], tail: Promise<unknown> = Promise.resolve(), clock: ReturnType<typeof setTimeout> | undefined;
-  const flush = () => { clearTimeout(clock); clock = undefined; const now = queue; queue = []; if (now.length) tail = tail.then(async () => { if (!(await addParts(db, id, worker, now))) stopper.abort(new LetGo()); wake(id); }).catch((e: Error) => { console.error("A piece of an answer was not kept", e.message); stopper.abort(new LetGo()); }); return tail; };
+  const flush = () => { clearTimeout(clock); clock = undefined; const now = queue; queue = []; if (now.length) tail = tail.then(async () => { if (!(await addParts(db, id, worker, now))) stopper.abort(new LetGo()); wake(id); }).catch((e: Error) => { logged("A piece of an answer was not kept", e); stopper.abort(new LetGo()); }); return tail; };
   const emit = (p: Part) => { queue.push(p); clock ??= setTimeout(() => void flush(), GATHER); };
   const beat = setInterval(() => void one<{ stop: boolean }>(db, "update clinic.turns set beat_at = now() where id = $1 and worker = $2 and state = 'running' returning stop", [id, worker]).then((r) => { if (!r) stopper.abort(new LetGo()); else if (r.stop) stopper.abort(new Halted()); }, () => {}), BEAT);
   let end: { state: TurnState; why?: Why } = { state: "failed", why: "broken" };
@@ -163,14 +168,14 @@ async function work(db: Db, s: Staff, id: string, worker: string): Promise<void>
   } catch (e) {
     if (e instanceof LetGo) { clearInterval(beat); clearTimeout(clock); live.delete(id); return; }
     if (e instanceof Halted) end = { state: "stopped" };
-    else { console.error("An answer failed", e instanceof Error ? e.message : e); end = { state: "failed", why: "broken" }; }
+    else { logged("An answer failed", e); end = { state: "failed", why: "broken" }; }
   }
   clearInterval(beat);
   await flush();
   if (end.state === "done" && (await one(db, "select 1 from clinic.turn_cards where turn_id = $1 and state = 'open'", [id]).catch(() => undefined))) end.state = "waiting";
   // The last piece and the new state in one statement: nobody sees one without the other.
   await db.query(`with u as (update clinic.turns set state = $3, why = $4, worker = null, ended_at = now() where id = $1 and worker = $2 returning id)
-    insert into clinic.turn_parts (turn_id, n, part) select id, (select coalesce(max(n), 0) + 1 from clinic.turn_parts where turn_id = $1), $5 from u`, [id, worker, end.state, end.why ?? null, JSON.stringify({ t: "end", ...end })]).catch((e: Error) => console.error("An answer was not closed", e.message));
+    insert into clinic.turn_parts (turn_id, n, part) select id, (select coalesce(max(n), 0) + 1 from clinic.turn_parts where turn_id = $1), $5 from u`, [id, worker, end.state, end.why ?? null, JSON.stringify({ t: "end", ...end })]).catch((e) => logged("An answer was not closed", e));
   live.delete(id); wake(id);
 }
 /** What the person typed, with every name in it hidden, and what became of the cards since they last wrote. */
@@ -250,7 +255,7 @@ export async function press(db: Db, s: Staff, id: string): Promise<Done> {
   try { out = await carryOut(db, s, c, NAME); } catch (e) {
     if (e instanceof Refused) return no(e.message, e.message === cardWhy.changed ? "gone" : "failed");
     // It broke somewhere in the middle, so nobody can say what was done.
-    console.error("A card failed", c.tool, e instanceof Error ? e.message : e);
+    logged(`A card failed: ${c.tool}`, e);
     return no(cardWhy.unknown);
   }
   await close("done", out.said, out.href);

@@ -128,7 +128,7 @@ async function Events({ s }: { s: Staff }) {
       </div>
     </Panel>
   );
-  return <div className="stack-panels" data-guide="notices-events">{group("به بیماران", [["نوبت و پاسخ مطب", (id) => events[id].to === "patient" && groupOf(id) === "visit"], ["مراقبت بعد از ویزیت", (id) => events[id].to === "patient" && groupOf(id) === "care"], ["خبر و پیشنهاد، فقط با بله‌ی خود بیمار", (id) => events[id].to === "patient" && groupOf(id) === "news"]])}{group("به همکاران", (["office", "doctor", "admin", "one"] as const).map((a) => [audiences[a], (id: EventId) => events[id].to === a]))}<p className="hint">کد ورود، دعوت همکار و خبر عوض شدن رمز همیشه با ایمیل می‌رود و خاموش نمی‌شود.</p></div>;
+  return <div className="stack-panels" data-guide="notices-events">{group("به بیماران", [["نوبت، حساب و پاسخ مطب", (id) => events[id].to === "patient" && groupOf(id) === "visit"], ["مراقبت بعد از ویزیت", (id) => events[id].to === "patient" && groupOf(id) === "care"], ["خبر و پیشنهاد، فقط با بله‌ی خود بیمار", (id) => events[id].to === "patient" && groupOf(id) === "news"]])}{group("به همکاران", (["office", "doctor", "admin", "one"] as const).map((a) => [audiences[a], (id: EventId) => events[id].to === a]))}<p className="hint">کد ورود، دعوت همکار و خبر عوض شدن رمز همیشه با ایمیل می‌رود و خاموش نمی‌شود.</p></div>;
 }
 
 async function Limits() {

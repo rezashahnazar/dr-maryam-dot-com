@@ -51,7 +51,7 @@ type Loose = Common & { to?: To; staff?: string; office?: OfficeId | null; words
 /** How many people it goes to, how many had been told already, and whether it broke. */
 /** The call itself was wrong. Its words are ours, about an event and never about a person, so the log may carry them. */
 class Misuse extends TypeError { constructor(readonly what: string) { super(what); } }
-export type Told = { went: number; again: number; people: number; failed?: true };
+export type Told = { went: number; again: number; people: number; failed?: true; /** Which ways were not taken, and why. For whoever told one person. */ not?: Partial<Record<MediumId, Why>> };
 
 export async function notify<E extends EventId>(q: Q, event: E, x: Telling<E>, now = new Date()): Promise<Told> {
   const work = (c: Q) => tell(c, event, x as Loose, now);
@@ -188,6 +188,7 @@ async function tell(q: Q, id: EventId, x: Loose, now: Date): Promise<Told> {
       const m = media.get(name)!, lacks = name === "email" && !ready, v: Verdict = lacks ? { go: false, why: "event-off" } : verdictFor(r, opens, id, name, p, { office, at, until, self: x.not === "self" }, now);
       const held = v.go && first && name !== "app", send = randomUUID(), state = !v.go ? "skipped" : held ? "held" : !m.send && !m.queue && v.at <= now ? "sent" : "waiting";
       await q.query("insert into clinic.notice_sends (id, notice_id, medium, place, state, why, words, send_at, at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [send, row.id, name, place, state, held ? "first" : v.why, held && ready ? JSON.stringify(ready) : null, v.go ? v.at : at, now]);
+      if (!v.go) (out.not ??= {})[name] = v.why;
       if (!v.go || held) continue;
       went++;
       if (e.first && name !== "app") first = true;

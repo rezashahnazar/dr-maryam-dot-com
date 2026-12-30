@@ -4,7 +4,7 @@ import type { Role } from "@/lib/staff";
 export type Section = { id: string; name: string; also?: string; roles?: readonly Role[] };
 const boss = ["doctor", "admin"] as const, doctor = ["doctor"] as const;
 export const settings: readonly { group: string; items: readonly Section[] }[] = [
-  { group: "مطب", items: [{ id: "staff", name: "کارکنان", also: "دعوت دستیار پزشک", roles: boss }, { id: "prices", name: "قیمت‌ها", also: "تعرفه", roles: boss }, { id: "hours", name: "ساعت و تعطیلی", also: "ساعت کار" }] },
+  { group: "مطب", items: [{ id: "staff", name: "کارکنان", also: "دعوت دستیار پزشک", roles: boss }, { id: "prices", name: "قیمت‌ها", also: "تعرفه", roles: boss }, { id: "hours", name: "ساعت و تعطیلی", also: "ساعت کار" }, { id: "finance", name: "حساب و پول", also: "صندوق کارت‌خوان تخفیف بودجه هدف حسابدار تنخواه", roles: boss }] },
   { group: "هوش مصنوعی", items: [{ id: "agents", name: "دستیار هوشمند خودم", also: "اتصال کلود چت جی پی تی agent mcp تأیید" }, { id: "ai", name: "کارهای هوش مصنوعی", also: "هوش مصنوعی مدل آزمون", roles: doctor }, { id: "guide", name: "پاسخ به سؤال‌های سایت", also: "راهنمای سایت", roles: doctor }] },
   { group: "سایت", items: [{ id: "online", name: "رزرو آنلاین", also: "باز و بسته کردن نوبت سایت", roles: boss }, { id: "gallery", name: "قبل و بعد", also: "گالری عکس", roles: doctor }] },
   { group: "خبر و پیام", items: [{ id: "mine", name: "خبرهای من", also: "اعلان زنگ گوشی ساعت سکوت دستگاه" }, { id: "notices", name: "همه‌ی خبرها", also: "اعلان ایمیل یادآوری متن سقف نرسیده وضعیت فرستاده", roles: boss }, { id: "mail", name: "ایمیل", also: "خبردار هشدار نظر گوگل", roles: boss }, { id: "channels", name: "پیام‌های رسیده", also: "واتساپ تلگرام بله اینستاگرام صندوق", roles: boss }] },
@@ -12,7 +12,7 @@ export const settings: readonly { group: string; items: readonly Section[] }[] =
 ];
 export const screens: readonly (Section & { href: string })[] = [
   { id: "today", name: "امروز", href: "/clinic" }, { id: "calendar", name: "تقویم", also: "نوبت درخواست منتظر تماس", href: "/clinic/calendar" }, { id: "patients", name: "بیماران", also: "پرونده", href: "/clinic/patients" },
-  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "پیگیری‌ها", also: "برگشت", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "campaigns", name: "کمپین‌ها", also: "بازاریابی ایمیل پیشنهاد خبر", roles: boss, href: "/clinic/campaigns" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز", href: "/clinic/money" },
+  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "پیگیری‌ها", also: "برگشت", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "campaigns", name: "کمپین‌ها", also: "بازاریابی ایمیل پیشنهاد خبر", roles: boss, href: "/clinic/campaigns" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز قسط بدهی رسید بانک گزارش سود", href: "/clinic/money" },
   { id: "stock", name: "انبار", also: "بسته کالا موجودی", href: "/clinic/stock" }, { id: "content", name: "محتوا", also: "ریل کپشن مقاله", roles: boss, href: "/clinic/content" }, { id: "settings", name: "تنظیمات", href: "/clinic/settings" }, { id: "start", name: "شروع کار", also: "تصمیم پرسش اولین قدم", roles: boss, href: "/clinic/start" },
 ];
 export const may = (x: Section, role: Role) => !x.roles || x.roles.includes(role);

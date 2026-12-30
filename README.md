@@ -58,7 +58,7 @@ language. A treatment, a question or a price row without its English fails `test
 | Patients | One record across both offices: notes, treatments, photos, consent, warnings, balance |
 | Returns | Who should be back, from the dates set with each treatment |
 | Messages | Instagram, WhatsApp, Telegram and Bale messages as they arrive, the rest typed in, all as tasks, and what each reel led to |
-| Money | Payments, daily close against what was counted, month, expenses, due dates, and how the practice is doing: first visits, attendance, reviews kept, waste |
+| Money | How the month is going, bills and receipts, instalments and who owes, drawers and the daily close, spending with photos of bills, the bank's list beside ours, what each treatment leaves, months that close, files in and out |
 | Stock | Batches with expiry, what is left, who received a lot. The code on a box is read with the camera |
 | Club | Members, credit that comes back from payments, thanks, printed cards. Off until the doctor or an administrator opens it |
 | Campaigns | Letters by email to people who asked for news, signed by the doctor, with what each one really changed |
@@ -71,6 +71,22 @@ deleted; the database refuses it.
 **Who sees what** (`src/lib/access.ts`): the doctor sees everything. An assistant sees their own office:
 calendar, payments, stock, treatments and warnings, but no notes. The system administrator runs settings and
 opens a patient only after writing a reason, which the doctor reads in the log.
+
+### Money
+
+Payments are written down here, never made here: the card reader, card to card, and cash.
+
+- **Whole tomans.** Every amount is an integer, and shares are cut without a decimal point (`part` in `src/lib/books.ts`). Rials in a file are turned into tomans, and what does not divide is named.
+- **A payment** is two presses from the day's list. It gets a receipt at once, numbered without a gap for each office and Persian year; a computer in an office counts in a series of its own. Whoever wrote it can take it back for three minutes. The same amount again within three minutes is asked about.
+- **Limits** are in **Settings → Money**: how much off an assistant may give, and what may be spent from the small-cash box. What is above waits for the doctor. Everything there has a start value.
+- **A drawer** begins with what was counted last. A difference asks for a reason, and the app points at the entry that may explain it.
+- **The bank's file** (Excel or CSV, any order of columns, any digits, rials or tomans) may be given as often as one likes. Each line finds its payment by the tracking number, then by amount and time; only the rest is shown.
+- **A closed month** takes no change, in the app or past it. A correction is an entry of its own day that points back. The accountant gets a private link to that month for three weeks, without a name or a treatment.
+- **What leaves** as a file can never run as a formula. Names are in it only when the doctor asks.
+- `tell` in `src/lib/books.ts` is the one place where something unusual is written down. A new way of sending news joins there.
+
+With a real Postgres, `RACE_DATABASE_URL=postgres://… pnpm vitest run tests/races.test.ts` proves what happens when two
+people press at the same moment. It empties that database first.
 
 ### Turning it on
 
@@ -113,7 +129,8 @@ a copy on a computer there: see [office/README.md](office/README.md).
 DATABASE_URL=postgres://… BACKUP_PASSPHRASE='…' pnpm tsx scripts/restore.ts clinic-backup-….json
 ```
 
-Photo files are not in it.
+Photo files are not in it. The file arrives in pieces and the app says so if the end is missing, so a download that broke
+off is never taken for a copy.
 
 ### Email
 
@@ -133,9 +150,10 @@ One of the ways the app tells people something (see *Telling people*), through R
 People can write back. With receiving on for the domain in Resend (its MX record in DNS), press **Connect** beside email in
 **Settings → Incoming messages** once, and what arrives at the address in `MAIL_FROM` becomes a message in the app, answered
 from there in the same conversation (`src/lib/mailbox.ts`). Only their own words are kept, without the letter they answer.
-Connecting it also asks Resend to say which of our own letters arrived and which bounced; a mailbox connected earlier
-learns that by itself at the next morning run. Whether a letter was opened is not tracked, because that takes a hidden
-picture in every letter. Bounces, automatic replies and newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
+A letter that bounced is shown to the staff, and whoever calls one unwanted gets no more news. Connecting also asks Resend to
+say which of our own letters arrived; a mailbox connected before this was added learns it by itself at the next morning run.
+Whether a letter was opened is not tracked, because that takes a hidden picture in every letter. Automatic replies and
+newsletters are ignored, and so is mail to other names on the domain. A letter is tied to a
 patient's record only when the sender's mail service vouches for the address. The daily run looks for letters that could
 not be handed over. While clinical records are off, the words are read from Resend each time and not kept here.
 
@@ -143,8 +161,20 @@ Put `[mail-test]` in a commit message and the build sends one letter to Resend's
 address, and prints what became of them. Before adding a subdomain in Resend, give that name its own record in DNS: its
 mail records alone take it out of Vercel's `*` record, and the site at that name stops resolving.
 
-Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning (`vercel.json`),
-tries failed letters again and hands over those more than a month ahead.
+Reminders are handed to Resend when the visit is confirmed. `/api/daily`, called by Vercel each morning and once more at noon
+(`vercel.json`), does the day's work piece by piece (`src/lib/morning.ts`). One piece that fails does not stop the others, what
+was done is written down, and the second call does only what is left. The doctor reads a line about it only when she has to act.
+
+### When something fails
+
+- **The database** may sleep or move. Reading waits for it and asks once more; a change is repeated only when it is certain
+  that nothing was done (`src/lib/db.ts`). Public pages stay up with the phones, and are made again half a minute later.
+- **A letter** keeps its own key, so sending it again never makes two. Trouble at the mail service never uses it up.
+- **In the browser** every request has a time limit and one plain sentence for what went wrong (`src/client/reach.ts`,
+  `src/content/trouble.ts`). What was typed, recorded or photographed stays until it has arrived.
+- **Errors in the logs** carry the kind of failure and never its words, because those can hold a name (`src/lib/note.ts`).
+
+`tests/races.test.ts` and part of `tests/faults.test.ts` need a real Postgres at `FAULTS_DATABASE_URL`. Its `clinic` schema is dropped.
 
 ### Messengers
 
@@ -241,6 +271,7 @@ what happened; who hears it, by which way, at what hour and in which words is de
 - `src/lib/media.ts` holds the ways: email, the app itself, and notifications in the browser. A new one, such as SMS or Bale, is one object with four parts: its name, whether it works, whether it can reach this person, and how it sends. `tests/notify.test.ts` adds one in a few lines.
 - `clinic.notices` keeps what was said and `clinic.notice_sends` what became of it by each way (migration 0020). Triggers in the database end a notice when its matter is over, so nothing rings for a visit already confirmed or a message already answered. `clinic.outbox` stays what it was, the letters waiting for Resend.
 - A patient's warning that nobody opens goes on after ten minutes, first to the office and then to the admin. Those letters are given to Resend beforehand and taken back when someone looks, so it works while nothing here is awake.
+- Money tells through it as well: whatever is unusual in the books (`tell` in `src/lib/books.ts`) and whatever waits for the doctor's yes reach her, her answer reaches whoever asked, and a receipt or a reminder goes to a patient the way they chose. An amount stands in the app and in the letter, never on a locked screen. A letter someone pressed for says so when it did not go.
 - **Notifications in the browser** need nothing from outside: the two keys are made once and kept in the database, and the browsers' own services carry them. They are off in previews and the demo. What shows on a locked screen never has a name or a health fact. Staff turn them on in **Settings → My notices**, patients on their page, after a request for a visit, or after a question. `public/bell.js` is what both workers share; the patients' worker (`public/me/sw.js`, for `/me` only) keeps no page at all.
 - **Live**: an open screen holds one line (`/clinic/live`, `/me/live`) and hears within about two seconds. All lines of one server share a single small question to the database. Where a line cannot stay open, the screen asks every few seconds as before. The reasons are at the top of `src/lib/live.ts`.
 - **Whoever is awake turns the wheel** (`tick`): open screens, the office computer, visits to the booking page, Resend's messages and the morning run each hand over what is due. `GET /api/tick` does the same for an outside clock, if the plan allows one more often than daily. It sends only what is due, so it may be called by anyone, any number of times.

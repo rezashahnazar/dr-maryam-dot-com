@@ -2,8 +2,10 @@
  * What each journey tells. Every function here gathers the facts and names the event; who hears it, when and in which
  * words is not decided here. They carry the names they had while letters were the only way, and mail.ts still offers them.
  */
+import { randomUUID } from "node:crypto";
 import { at, type Lang } from "@/content/lang";
-import { type EventId } from "@/content/notices";
+import { eventNames, type EventKind } from "@/content/money";
+import { reasons, type EventId } from "@/content/notices";
 import { offices, type OfficeId } from "@/content/practice";
 import { officeIn } from "@/content/said";
 import { signs } from "@/content/signs";
@@ -12,8 +14,9 @@ import { addDays, dayIn, faDigits, longDay, shortDay, today } from "./days";
 import { isId, many, one, type Q } from "./db";
 import { factsOf } from "./facts";
 import { moment } from "./mail";
-import { notify, practiceOf, settle, viaOf } from "./notify";
+import { notify, practiceOf, settle, viaOf, type Told } from "./notify";
 import { ORIGIN } from "./origin";
+import { Refused } from "./refused";
 import { sha, type Alert } from "./staff";
 
 const REMIND_AT = "18:00";
@@ -128,7 +131,40 @@ export async function tellArrived(q: Q, came: readonly { t: string; k: string }[
   if (ids("visits").length) for (const v of await many<{ id: string; office: OfficeId; day: string; lang: Lang }>(q, `select id, office, day, lang from clinic.visits where id = any($1) and status = 'new' and day >= $2 and created_at ${young} order by created_at limit 40`, [ids("visits"), today()])) await tellOffice(q, v.office, v.day, v.lang, v.id);
   if (ids("messages").length) for (const m of await many<{ id: string }>(q, `select id from clinic.messages where id = any($1) and status = 'open' and created_at ${young} order by created_at limit 40`, [ids("messages")])) await tellMessage(q, m.id);
   if (ids("plans").length) for (const p of await many<{ id: string; patient_id: string }>(q, `select id, patient_id from clinic.plans where id = any($1) and ended_at is null and signed_at ${young} order by signed_at limit 40`, [ids("plans")])) await tellPlan(q, p.id, p.patient_id);
+  for (const id of ids("money_asks")) await tellApproval(q, id);
+  for (const id of ids("money_events")) await tellMoney(q, id);
   if (ids("checkins").length) for (const k of await many<{ id: string; patient_id: string; office: OfficeId; feeling: string }>(q, `select k.id, k.patient_id, k.feeling, p.office from clinic.checkins k join clinic.patients p on p.id = k.patient_id where k.id = any($1) and k.seen_at is null and k.feeling <> 'fine' and k.at ${young} order by k.at limit 40`, [ids("checkins")])) {
     if (k.feeling === "warning") await tellDoctor(q, { about: `checkin:${k.id}`, office: k.office, href: `/clinic/patients/${k.patient_id}` }); else await tellQuestion(q, k.id, k.office, k.patient_id);
   }
+}
+
+/* money */
+const toman = (n: number) => `${Math.abs(n).toLocaleString("fa-IR")} تومان`;
+/** Something unusual in the books, once, to the doctor, unless she did it herself. Called where it is written down (books.ts), and where it arrives from the other copy. */
+export async function tellMoney(q: Q, id: string) {
+  const e = await one<{ kind: EventKind; office: OfficeId | null; toman: number | null; link: string; staff_id: string | null; seen: boolean; old: boolean }>(q, "select kind, office, toman, link, staff_id, seen_at is not null as seen, at < now() - interval '3 days' as old from clinic.money_events where id = $1", [id]);
+  if (!e) return;
+  if (e.seen) return void (await settle(q, `money:${id}`, "handled"));
+  if (!e.old) await notify(q, "money.unusual", { about: `money:${id}`, office: e.office, not: e.staff_id ?? undefined, href: e.link, facts: { what: [eventNames[e.kind], e.toman ? toman(e.toman) : "", e.office ? `مطب ${offices[e.office].name}` : ""].filter(Boolean).join("، ") } });
+}
+const asked = { discount: "تخفیف", refund: "برگشت پول", expense: "هزینه" } as const;
+/** While it waits, the doctor hears of it. Her answer ends that, and goes to whoever asked. */
+export async function tellApproval(q: Q, id: string) {
+  const a = await one<{ kind: keyof typeof asked; office: OfficeId; patient_id: string | null; toman: number; state: string; staff_id: string; name: string; old: boolean }>(q, "select a.kind, a.office, a.patient_id, a.toman, a.state, a.staff_id, s.name, coalesce(a.closed_at, a.at) < now() - interval '3 days' as old from clinic.money_asks a join clinic.staff s on s.id = a.staff_id where a.id = $1", [id]);
+  if (!a) return;
+  if (a.state === "waiting") return void (await notify(q, "money.ask", { about: `approval:${id}`, office: a.office, not: a.staff_id, facts: { what: asked[a.kind], toman: toman(a.toman), from: a.name } }));
+  await settle(q, `approval:${id}`, "answered");
+  if (!a.old && (a.state === "yes" || a.state === "no")) await notify(q, "money.answered", { staff: a.staff_id, key: `${id} ${a.state}`, ...(a.patient_id && { href: `/clinic/patients/${a.patient_id}` }), facts: { what: `${asked[a.kind]} ${toman(a.toman)}: ${a.state === "yes" ? "تأیید شد" : "تأیید نشد"}` } });
+}
+/** A letter someone pressed for has to say so when it did not go. Call inside the transaction, so that nothing of it stays. */
+const byMail = (t: Told) => { const why = t.not?.email; if (t.failed || !t.people || why) throw new Refused(why ? `ایمیل نرفت: ${reasons[why]}.` : "ایمیل نرفت. دوباره امتحان کنید."); };
+export async function tellReceipt(q: Q, r: { id: string; patient: string; email: string; name: string; total: number; day: string; no: string }, url: string, days: number, names: boolean) {
+  // Pressed again, it is sent again, and the one before it no longer matters.
+  await settle(q, `receipt:${r.id}`, "over");
+  byMail(await notify(q, "money.receipt", { to: { patient: r.patient, email: r.email, name: r.name }, about: `receipt:${r.id}`, href: `/me/receipt/${r.id}${names ? "?names=1" : ""}`, facts: { toman: toman(r.total), day: shortDay(r.day), no: r.no, link: url, for: faDigits(days) } }));
+}
+/** The words were written by a person, who read them before they went. */
+export async function tellOwed(q: Q, patient: string, body: string) {
+  const title = "یادآوری از مطب";
+  byMail(await notify(q, "money.reminder", { to: { patient }, key: `owed ${randomUUID()}`, words: { title, line: "مانده‌ی حسابتان در همین صفحه است.", letter: { subject: title, body } } }));
 }

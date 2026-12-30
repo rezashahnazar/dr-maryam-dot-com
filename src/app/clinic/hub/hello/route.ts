@@ -7,4 +7,4 @@ import { turn } from "@/app/turn";
 import { forHub } from "../caller";
 
 /** An office computer calls every twenty seconds, which also makes it a clock for whatever is due. */
-export const GET = (req: Request) => forHub(req, async () => { turn(); return Response.json({ epoch: await epoch(pool()), clinical: clinicalOn(), version: await version(pool()), missing: clinicalOn() ? await missingPhotos(pool()) : [], now: new Date().toISOString() } satisfies Hello); });
+export const GET = (req: Request) => forHub(req, async (hub) => { turn(); return Response.json({ office: hub.office, epoch: await epoch(pool()), clinical: clinicalOn(), version: await version(pool()), missing: await missingPhotos(pool(), clinicalOn()), now: new Date().toISOString() } satisfies Hello); });

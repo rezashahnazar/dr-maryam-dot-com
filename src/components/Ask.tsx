@@ -12,7 +12,7 @@ export function Ask() {
     const question = String(new FormData(e.currentTarget).get("question") ?? "").trim();
     if (question.length < 3) return setReply({ error: "سؤال را بنویسید." });
     setBusy(true); setReply(null);
-    const out = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }).then((r) => r.json() as Promise<Reply>).catch(() => ({ error: "پاسخی نرسید. با مطب تماس بگیرید." }));
+    const out = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }), signal: AbortSignal.timeout(30_000) }).then((r) => r.json() as Promise<Reply>).catch(() => ({ error: "پاسخی نرسید. با مطب تماس بگیرید." }));
     setReply(out); setBusy(false);
   }
   return (

@@ -18,7 +18,7 @@ export type MediumId = "app" | "push" | "email" | (string & {});
 /** Parts of a sentence that are filled in, under the name each language gives them. Someone who edits the words keeps them. */
 export const tokens = {
   name: ["نام", "name"], when: ["وقت", "when"], day: ["روز", "day"], office: ["مطب", "office"], place: ["نشانی", "address"], link: ["لینک", "link"], page: ["صفحه", "page"],
-  toman: ["مبلغ", "amount"], phone: ["تلفن", "phone"], phones: ["تلفن‌ها", "phones"], signs: ["علامت‌ها", "signs"], from: ["از", "from"], what: ["شرح", "what"], minutes: ["دقیقه", "minutes"], n: ["شمار", "count"], note: ["یادآوری", "note"],
+  toman: ["مبلغ", "amount"], phone: ["تلفن", "phone"], phones: ["تلفن‌ها", "phones"], signs: ["علامت‌ها", "signs"], from: ["از", "from"], what: ["شرح", "what"], minutes: ["دقیقه", "minutes"], n: ["شمار", "count"], note: ["یادآوری", "note"], no: ["شماره", "number"], for: ["مدت", "days"],
 } as const;
 export type Token = keyof typeof tokens;
 /** `choices` is the way to change what one hears, small below the letter. */
@@ -103,6 +103,12 @@ const all = {
     fa: { title: "زمان یک مورد از برنامه‌تان تمام شد", line: "در برنامه‌تان تیک خورده است." },
     en: { title: "One thing in your plan is over", line: "It is ticked off in your plan, in Persian." },
   },
+  "money.receipt": {
+    name: "رسید پرداخت", to: "patient", kind: "now", via: ["app", "email"], may: ["push"], href: "/me", hours: 24 * 14, outbox: "receipt",
+    fa: { title: "رسید پرداخت شما", line: "{مبلغ}، {روز}", letter: { subject: `رسید پرداخت، مطب ${pf}`, body: "سلام {نام}،\n\n{مبلغ} در {روز} دریافت شد. شماره‌ی رسید: {شماره}\n\nدیدن رسید:\n{لینک}\n\nاین لینک تا {مدت} روز باز می‌شود و فقط برای شماست." } },
+  },
+  // Written, read and sent by a person, each time.
+  "money.reminder": { name: "یادآوری مانده یا قسط", to: "patient", kind: "now", via: ["app", "email"], may: ["push"], given: true, href: "/me", hours: 24 * 14, outbox: "account", fa: { title: "یادآوری از مطب", line: "" } },
   "care.how": {
     name: "احوال‌پرسی بعد از درمان", to: "patient", kind: "care", via: ["app", "push", "email"], href: "/me", hours: 24 * 10, outbox: "followup",
     fa: { title: "حالتان چطور است؟", line: "اگر چیزی نگرانتان کرده، به ما بگویید.", letter: { subject: `حالتان چطور است؟ مطب ${pf}`, body: "سلام {نام}،\n\nمی‌خواهیم بدانیم بعد از آخرین مراجعه حالتان چطور است.\n\nبه ما بگویید:\n{لینک}\n\nاگر یکی از این‌ها را دارید، منتظر جواب نمانید و همین حالا تماس بگیرید: {علامت‌ها}.\n{تلفن‌ها}\nاورژانس: ۱۱۵" } },
@@ -163,9 +169,18 @@ const all = {
   },
   summary: { name: "خلاصه‌ی هر صبح", to: "one", kind: "know", via: ["email"], given: true, href: "/clinic", hours: 14, outbox: "digest", bell: "خلاصه‌ی امروز مطب", fa: { title: "خلاصه‌ی امروز", line: "" } },
   "doctor.note": { name: "یادداشت پزشک برای مدیر", to: "admin", kind: "now", via: ["app", "push", "email"], given: true, href: "/clinic/start", hours: 24 * 14, outbox: "office", bell: "پزشک یادداشتی برای شما گذاشته", fa: { title: "پزشک یادداشتی برای شما گذاشته است", line: "" } },
+  // Money. What a locked phone shows never has an amount in it; the app and the letter do.
   "money.unusual": {
-    name: "مورد مالی غیرعادی", to: "doctor", also: ["admin"], kind: "now", via: ["app", "push"], may: ["email"], href: "/clinic/money", hours: 24 * 7, join: 60, outbox: "notice", bell: "یک مورد مالی را ببینید",
-    fa: { title: "یک مورد مالی را ببینید", many: "{شمار} مورد مالی را ببینید", line: "{شرح}", letter: { subject: "یک مورد مالی را ببینید", body: "در حساب مطب چیزی ثبت شده که بهتر است خودتان ببینید." } },
+    name: "مورد مالی برای دیدن", to: "doctor", kind: "know", via: ["app", "push"], may: ["email"], href: "/clinic/money?view=look", hours: 24 * 7, join: 60, outbox: "notice", bell: "یک مورد مالی را ببینید",
+    fa: { title: "یک مورد مالی را ببینید", many: "{شمار} مورد مالی را ببینید", line: "{شرح}", letter: { subject: "یک مورد مالی را ببینید", body: "{شرح}." } },
+  },
+  "money.ask": {
+    name: "درخواست مالی منتظر تأیید", to: "doctor", kind: "now", via: ["app", "push"], may: ["email"], href: "/clinic/money?view=look", hours: 24 * 14, join: 30, outbox: "notice", bell: "درخواستی منتظر تأیید شماست",
+    fa: { title: "درخواستی منتظر تأیید شماست", many: "{شمار} درخواست مالی منتظر تأیید شماست", line: "{شرح}، {مبلغ}، از {از}", letter: { subject: "درخواستی منتظر تأیید شماست", body: "{از} برای این کار به تأیید شما نیاز دارد: {شرح}، {مبلغ}." } },
+  },
+  "money.answered": {
+    name: "پاسخ پزشک به درخواست مالی", to: "one", kind: "now", via: ["app", "push"], may: ["email"], href: "/clinic/money", hours: 24 * 7, join: 30, outbox: "notice", bell: "پزشک به درخواست شما جواب داد",
+    fa: { title: "پزشک به درخواست شما جواب داد", many: "پزشک به {شمار} درخواست شما جواب داد", line: "{شرح}", letter: { subject: "پزشک به درخواست شما جواب داد", body: "{شرح}." } },
   },
   "work.ready": {
     name: "کاری که خواسته بودید آماده شد", to: "one", kind: "know", via: ["app", "push"], may: ["email"], href: "/clinic", hours: 24 * 3, outbox: "notice", bell: "کاری که خواسته بودید آماده است",

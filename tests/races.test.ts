@@ -56,6 +56,15 @@ describe.skipIf(!there)("at the same second", () => {
       expect(r.ok.filter((x) => "work" in x)).toHaveLength(1); expect(r.ok.filter((x) => "why" in x && x.why === "other")).toHaveLength(3);
     } finally { delete process.env.OPENROUTER_API_KEY; }
   });
+  it("the same first question arriving three times at once is one question in one conversation", async () => {
+    process.env.OPENROUTER_API_KEY = "stand-in";
+    try {
+      const id = randomUUID(), r = await settled(Array.from({ length: 3 }, () => question(db, doctor, { id, thread: null, text: "فردا کدام مطب است؟", place: "/clinic" })));
+      expect(r.no).toEqual([]); expect(r.ok.filter((x) => "work" in x)).toHaveLength(1); expect(new Set(r.ok.map((x) => x.thread)).size).toBe(1);
+      expect(await many(db, "select 1 from clinic.turns where id = $1", [id])).toHaveLength(1);
+      await db.query("update clinic.turns set state = 'done'");
+    } finally { delete process.env.OPENROUTER_API_KEY; }
+  });
   it("one person pressing five times has one visit", async () => {
     const m = mobile(), r = await Promise.all(Array.from({ length: 5 }, () => ask("15:20", "یک نفر", m))); expect(new Set(r.map((x) => x.ok && x.code)).size).toBe(1); expect(r.filter((x) => x.ok && !x.repeat)).toHaveLength(1);
   });

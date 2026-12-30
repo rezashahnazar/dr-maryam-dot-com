@@ -1,4 +1,5 @@
 /** Two invented weeks of messages for the demo, written straight into the tables: nothing is ever sent from there. */
+import { eventNames, type EventKind } from "@/content/money";
 import { events, fill, wordsOf, type EventId, type Facts, type Sent, type Why } from "@/content/notices";
 import { offices, type OfficeId } from "@/content/practice";
 import { faDigits, longDay } from "./days";
@@ -26,6 +27,11 @@ export async function demoNotices(db: Db, who: { doctor: string; karaj: string; 
     await add({ event: m.need === "doctor" ? "message.doctor" : "message.new", staff: m.need === "doctor" ? who.doctor : who.karaj, about: `message:${m.id}`, facts: { from: { instagram: "اینستاگرام", telegram: "تلگرام", bale: "بله", whatsapp: "واتساپ", email: "ایمیل" }[m.channel] ?? "تلفن" }, ago: 95 + i * 60, app: now, push: ["reached"], seen: i > 3 });
   const ask = await one<{ id: string }>(db, "select id from clinic.agent_asks where state = 'waiting' limit 1");
   if (ask) await add({ event: "agent.ask", staff: who.doctor, about: `ask:${ask.id}`, facts: { what: "اصلاح موجودی" }, ago: 25, app: now, push: ["reached"], for: 20 });
+  const toman = (n: number) => `${Math.abs(n).toLocaleString("fa-IR")} تومان`;
+  for (const [i, a] of (await many<{ id: string; kind: string; office: OfficeId; toman: number; by: string }>(db, "select a.id, a.kind, a.office, a.toman, s.name as by from clinic.money_asks a join clinic.staff s on s.id = a.staff_id where a.state = 'waiting' order by a.at desc limit 3")).entries())
+    await add({ event: "money.ask", staff: who.doctor, office: a.office, about: `approval:${a.id}`, facts: { what: { discount: "تخفیف", refund: "برگشت پول", expense: "هزینه" }[a.kind] ?? "", toman: toman(a.toman), from: a.by }, ago: 48 + i * 30, app: now, push: ["reached"] });
+  const odd = await one<{ id: string; kind: EventKind; office: OfficeId | null; toman: number | null; link: string }>(db, "select id, kind, office, toman, link from clinic.money_events where seen_at is null order by at desc limit 1");
+  if (odd) await add({ event: "money.unusual", staff: who.doctor, office: odd.office ?? undefined, about: `money:${odd.id}`, href: odd.link, facts: { what: [eventNames[odd.kind], odd.toman ? toman(odd.toman) : "", odd.office ? `مطب ${name(odd.office)}` : ""].filter(Boolean).join("، ") }, ago: 300, app: now, push: ["waiting", "closed"], seen: true });
   await add({ event: "work.ready", staff: who.doctor, facts: { what: "گزارش دی‌ماه" }, href: "/clinic/money?view=practice", ago: 190, app: ["opened"], push: ["dropped", "seen"], seen: true });
   await add({ event: "visit.given_up", staff: who.karaj, office: "karaj", facts: { when: "شنبه ساعت ۱۷:۲۰", office: "کرج" }, ago: 420, app: now, push: ["skipped", "in-summary"], email: ["skipped", "in-summary"], seen: true, for: 30 });
   await add({ event: "notices.failed", staff: who.admin, ago: 200, app: now });

@@ -105,7 +105,7 @@ export async function saveMine(db: Db, s: Staff, x: { set: Record<string, string
 }
 
 /** The three things a patient may hear about, and the two ways. The key comes from a letter: it opens these choices and nothing else. */
-export const groups = { visit: { name: "نوبت‌ها و پاسخ مطب", en: "Your visits and our answers" }, care: { name: "احوال‌پرسی و مراقبت", en: "How you are after a visit" }, news: { name: "خبر و پیشنهاد", en: "News and offers" } } as const;
+export const groups = { visit: { name: "نوبت، حساب و پاسخ مطب", en: "Your visits, account and our answers" }, care: { name: "احوال‌پرسی و مراقبت", en: "How you are after a visit" }, news: { name: "خبر و پیشنهاد", en: "News and offers" } } as const;
 export type Group = keyof typeof groups;
 export type Choices = { ref: string; key: string; lang: Lang; record: boolean; on: Record<Group, { email: boolean; push: boolean }>; devices: number };
 export async function choicesBy(q: Q, key: string): Promise<Choices | null> {

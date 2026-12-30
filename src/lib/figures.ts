@@ -9,7 +9,8 @@ import { needClinical, patientScope } from "./access";
 import { returnKind, type Return } from "./care";
 import { addDays, daysBetween, longDay, monthName, persianMonth, today } from "./days";
 import { many, one, type Q } from "./db";
-import { methodName, type Method } from "./money";
+import { byMethod, owing as debts, received, receivedByDay } from "./finance";
+import { reminder } from "./instalments";
 import { currentPrices, itemName } from "./pricebook";
 import { Refused } from "./refused";
 import type { Staff } from "./staff";
@@ -83,18 +84,20 @@ export async function suppliesFor(q: Q, s: Staff, x: { day: string; offices: rea
   return { day: x.day, day_fa: longDay(x.day), expected: people, planned_treatments: needs, note: needs.length ? undefined : "Nobody expected that day has a planned treatment on record, so what they come for is not known.", low_or_expiring: trouble.map(({ batch: _b, ...t }) => t) };
 }
 
-/** Whoever still owes something, the largest first. */
-export async function owing(q: Q, s: Staff, limit = 20) {
-  const rows = await many<{ patient_id: string; name: string; mobile: string; owes: number; last: string | null }>(q, `select p.id as patient_id, p.name, p.mobile, (c.n - coalesce(m.n, 0))::bigint as owes, (select max(day) from clinic.visits v where v.patient_id = p.id and v.status = 'done') as last
-    from clinic.patients p join (select patient_id, sum(toman) as n from clinic.charges where void_at is null group by 1) c on c.patient_id = p.id left join (select patient_id, sum(toman) as n from clinic.payments where void_at is null group by 1) m on m.patient_id = p.id
-    where c.n > coalesce(m.n, 0) and $1::text[] is not null and ${patientScope(s, 1)} order by owes desc`, [s.offices]);
-  return { patients_in_all: rows.length, owed_in_all_toman: rows.reduce((n, r) => n + r.owes, 0), patients: rows.slice(0, Math.min(40, limit)).map((r) => ({ patient_id: r.patient_id, name: r.name, mobile: r.mobile, owes_toman: r.owes, last_visit: r.last })) };
+/** Whoever still owes something, the largest first. Counted where the books count it, so an answer and the screen agree. */
+export async function owing(q: Q, s: Staff, limit = 20, reminders = false, now = today()) {
+  const rows = (await debts(q, s, now)).sort((a, b) => b.toman - a.toman);
+  return {
+    patients_in_all: rows.length, owed_in_all_toman: rows.reduce((n, r) => n + r.toman, 0), should_have_been_paid_by_now_toman: rows.reduce((n, r) => n + r.due, 0),
+    patients: rows.slice(0, Math.min(40, limit)).map((r) => ({ patient_id: r.id, name: r.name, mobile: r.mobile, owes_toman: r.toman, due_now_toman: r.due, since: r.since, days: r.days, ...(r.plan && { instalments: r.plan.parts.filter((p) => p.left > 0).map((p) => ({ due: p.due, due_fa: longDay(p.due), toman: p.left, late: p.late })) }), last_reminded: r.asked, ...(reminders && r.due > 0 && { reminder: reminder({ name: r.name, office: r.office, toman: r.due }) }) })),
+  };
 }
-/** What came in between two days. Club credit is not money and is not counted. */
+/** What came in between two days, less what went back. Club credit is not money and is not counted. */
 export async function incomeBetween(q: Q, x: Span & { offices: readonly OfficeId[]; by?: "day" | "office" | "method" }) {
-  const then = before(x), sum = async (y: Span) => (await one<{ n: number }>(q, "select coalesce(sum(toman), 0)::bigint as n from clinic.payments where office = any($1) and day between $2 and $3 and void_at is null and method <> 'credit'", [x.offices, y.from, y.to]))!.n, by = x.by ?? "day";
-  const [now, old, rows] = await Promise.all([sum(x), sum(then), many<{ k: string; n: number }>(q, `select ${by}::text as k, sum(toman)::bigint as n from clinic.payments where office = any($1) and day between $2 and $3 and void_at is null and method <> 'credit' group by 1 order by ${by === "day" ? 1 : "2 desc"}`, [x.offices, x.from, x.to])]);
-  return { ...said(x), offices: x.offices, income_toman: now, same_length_before: { ...said(then), income_toman: old }, by, groups: rows.slice(-40).map((r) => ({ name: by === "day" ? longDay(r.k) : by === "office" ? facts[r.k as OfficeId].name : methodName[r.k as Method], toman: r.n })) };
+  const then = before(x), by = x.by ?? "day";
+  const [now, old, rows] = await Promise.all([received(q, x.offices, x.from, x.to), received(q, x.offices, then.from, then.to), by === "day" ? receivedByDay(q, x.offices, x.from, x.to) : by === "method" ? byMethod(q, x.offices, x.from, x.to) : []]);
+  const groups = by === "office" ? x.offices.filter((o) => now.by[o]).map((o) => ({ name: facts[o].name, toman: now.by[o]! })).sort((a, b) => b.toman - a.toman) : rows.slice(-40).map((r) => ({ name: "day" in r ? longDay(r.day) : r.name, toman: r.toman }));
+  return { ...said(x), offices: x.offices, income_toman: now.all, same_length_before: { ...said(then), income_toman: old.all }, by, groups };
 }
 /** Visits between two days: how many came, did not come, or were cancelled. */
 export async function visitCounts(q: Q, x: Span & { offices: readonly OfficeId[]; by?: "office" | "day" }) {
