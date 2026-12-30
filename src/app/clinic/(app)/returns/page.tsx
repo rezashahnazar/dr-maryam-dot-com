@@ -50,7 +50,7 @@ export default async function Returns() {
                 <div className="do">
                   {r.booked ? <Act action={returnClose} now="gone"><Hidden id={r.id} how="done" /><button className="btn ghost small" type="submit">بستن</button></Act> : (
                     <>
-                      <Sheet label="نوبت" title={`نوبت برای ${r.name}`} className="btn small"><BookForm offices={s.offices} who={{ id: r.patient_id, name: r.name, mobile: r.mobile }} office={r.office} day={r.due > now ? r.due : undefined} back={r.id} /></Sheet>
+                      <Sheet label="نوبت" title={`نوبت برای ${r.name}`} className={r.due <= now ? "btn small" : "btn ghost small"}><BookForm offices={s.offices} who={{ id: r.patient_id, name: r.name, mobile: r.mobile }} office={r.office} day={r.due > now ? r.due : undefined} back={r.id} /></Sheet>
                       <a className="btn ghost small" href={invite(r)}>پیامک</a>
                       <Act action={returnClose} now="gone"><Hidden id={r.id} how="later" /><button className="text" type="submit">هفته‌ی بعد</button></Act>
                       <Act action={returnClose} now="gone"><Hidden id={r.id} how="dropped" /><button className="text" type="submit">نمی‌آید</button></Act>

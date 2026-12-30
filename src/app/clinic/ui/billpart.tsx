@@ -42,7 +42,7 @@ export async function BillPart({ s, p, visit, live, office, owed, credit, lines 
         {bill.gross > 0 && <Sheet label="تخفیف" title="تخفیف" className="btn ghost small"><OffForm {...x} gross={bill.gross} off={bill.off} limit={s.role === "doctor" ? null : set.discount[s.role]} /></Sheet>}
       </div>
       {next && (
-        <div className="due"><p><b>{next.late ? "قسط عقب‌افتاده" : "قسط بعدی"}</b><small className={next.late ? "bad" : ""}>{near(next.due, now)}، {shortDay(next.due)}</small></p><b>{money(next.left)}</b>
+        <div className="next-part"><p><b>{next.late ? "قسط عقب‌افتاده" : "قسط بعدی"}</b><small className={next.late ? "bad" : ""}>{near(next.due, now)}، {shortDay(next.due)}</small></p><b>{money(next.left)}</b>
           <PaySheet label="گرفتم" patient={p.id} name={p.name} visit={visit} office={office} owed={owed} amount={next.left} agreement={plan!.id} tills={bank} /></div>
       )}
       {next && !beside ? <details className="more wide"><summary>پرداختی جز قسط</summary>{form}</details> : form}

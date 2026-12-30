@@ -119,7 +119,7 @@ body>:is(header,footer){flex:none}
 .answers thead td{font-size:var(--t1);color:var(--soft)}
 .answers thead th{width:27%;font-size:var(--t1);font-weight:400;color:var(--soft);text-align:end}
 .answers tbody th{padding-block:5px;font-weight:400;text-align:start}
-.answers tbody td{padding-block:5px;font-weight:600;text-align:end;white-space:nowrap;vertical-align:top;font-variant-numeric:tabular-nums}
+.answers tbody td{padding-block:5px;font-weight:600;text-align:end;white-space:nowrap;vertical-align:top;font-variant-numeric:var(--figures)}
 .answers table small{display:block;font-size:var(--t1);font-weight:400;line-height:1.6;color:var(--soft)}
 .phones{display:grid;gap:4px;margin-top:10px}
 .phones a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 14px;border-radius:var(--r1);background:var(--paper)}
@@ -136,7 +136,7 @@ body>:is(header,footer){flex:none}
 .answers .tell{margin-top:4px}
 .free+.free{margin-top:14px}
 .slots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-.slots a:not(.link){display:grid;place-items:center;min-width:64px;min-height:40px;border-radius:var(--r1);background:var(--paper);font-weight:600;font-variant-numeric:tabular-nums}
+.slots a:not(.link){display:grid;place-items:center;min-width:64px;min-height:40px;border-radius:var(--r1);background:var(--paper);font-weight:600;font-variant-numeric:var(--figures)}
 @media (hover:hover) and (pointer:fine){.slots a:not(.link):hover{background:var(--wine);color:var(--paper)}}
 .slots .link{padding-inline:8px}
 /* the way to it from every page */
