@@ -22,8 +22,8 @@ export async function Header({ lang = "fa", path }: { lang?: Lang; path: string 
           <nav aria-label={w.main}>
             <a href={home ? "#treatments" : at(lang, "/treatments")}>{w.treatments}</a>
             {(await currentPrices()) && <a href={at(lang, "/prices")}>{w.prices}</a>}
-            {fa && (await sitePairs()).length > 0 && <a href="/before-after">قبل و بعد</a>}
-            <a href={home ? "#offices" : at(lang, "/#offices")}>{w.offices}</a>
+            {fa && (await sitePairs()).length > 0 && <a href="/before-after" className="less">قبل و بعد</a>}
+            <a className="less" href={home ? "#offices" : at(lang, "/#offices")}>{w.offices}</a>
             {fa && <a href="/me">صفحه‌ی من</a>}
             <Other lang={lang} path={path} />
           </nav>

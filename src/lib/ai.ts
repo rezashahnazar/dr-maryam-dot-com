@@ -13,7 +13,7 @@ import { areas, returnsOf, treatmentsOf } from "./care";
 import { addDays, faDigits, latinDigits, longDay, shortDay, today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import { clinicalOn, demo } from "./mode";
-import { aiOn, complete, list, mayTellPatient, modelName, numbersIn, objectIn, onlyNumbersFrom, str } from "./model";
+import { aiOn, complete, list, mayTellPatient, modelLabel, numbersIn, objectIn, onlyNumbersFrom, str } from "./model";
 import { note } from "./note";
 import { careFor, checkinsOf, intakeOf, intakeQuestions, isFiller, signs } from "./passes";
 import { notesOf, patientOf } from "./patients";
@@ -67,9 +67,9 @@ async function linesOf(q: Q, patient: { id: string; name: string }): Promise<Lin
   ];
 }
 const written = (lines: readonly Line[]) => lines.map((l) => `[${l.ref}] ${shortDay(l.day)} ${l.text}`).join("\n").slice(0, 18_000);
-const fingerprint = (...parts: string[]) => createHash("sha256").update([VERSION, modelName(), ...parts].join("\u0000")).digest("hex").slice(0, 24);
+const fingerprint = (...parts: string[]) => createHash("sha256").update([VERSION, modelLabel(), ...parts].join("\u0000")).digest("hex").slice(0, 24);
 async function keep(q: Q, kind: string, sent: string, got: string, o: { patient?: string | null; staff?: string | null; mark?: string } = {}) {
-  return (await one<{ id: string }>(q, "insert into clinic.drafts (kind, model, prompt_version, sent, got, patient_id, staff_id, mark) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id", [kind, modelName() || "none", VERSION, sent, got, isId(o.patient) ? o.patient : null, o.staff ?? null, o.mark ?? null]))!.id;
+  return (await one<{ id: string }>(q, "insert into clinic.drafts (kind, model, prompt_version, sent, got, patient_id, staff_id, mark) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id", [kind, modelLabel() || "none", VERSION, sent, got, isId(o.patient) ? o.patient : null, o.staff ?? null, o.mark ?? null]))!.id;
 }
 export const kept = async (db: Db, s: Staff, id: string, yes: boolean) => { if (isId(id)) await db.query("update clinic.drafts set kept = $2 where id = $1 and (staff_id = $3 or staff_id is null)", [id, yes, s.id]); };
 const failed = () => new Refused("پیش‌نویس آماده نشد. می‌توانید خودتان بنویسید.");

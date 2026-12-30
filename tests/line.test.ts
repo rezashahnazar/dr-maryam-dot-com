@@ -92,6 +92,7 @@ describe("the models", () => {
   it("are always asked by a real name, one at a time", async () => {
     plan = [{ body: { choices: [{ message: { content: "سلام" } }] } }];
     for (const kind of ["guide", "triage", "visit", "brief", "piece"]) await complete(kind, "s", "u");
+    await (await import("@/lib/model")).see("paper", "s", Buffer.from("x"));
     const { mindName } = await import("@/lib/engine");
     for (const m of [...seen.flatMap((x) => [x.body.model as string, ...(x.body.models as string[])]), mindName(), mindName(true)]) expect(m).toMatch(/^[a-z0-9-]+\/[a-z0-9.-]+$/);
     // Work on a record never goes to the quick one.

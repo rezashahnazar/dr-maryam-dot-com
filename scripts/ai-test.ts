@@ -8,7 +8,7 @@
  */
 import { askVisit, heardTerms, readVisit } from "../src/lib/ai";
 import { parts, sit, type Part } from "../src/lib/exam";
-import { modelName, transcribe } from "../src/lib/model";
+import { modelLabel, transcribe } from "../src/lib/model";
 import { VISIT_SAID } from "../src/lib/samples";
 import { wordsIn } from "../src/lib/spoken";
 
@@ -47,7 +47,7 @@ if (!quiet || (asked && process.env.OPENROUTER_API_KEY)) try {
     if (name) process.env.AI_MODEL = name; else delete process.env.AI_MODEL;
     spent = 0;
     const s = await sit(only.length ? only : undefined);
-    console.log(`\n== ${name || modelName()}: ${s.right}/${s.of}, ${s.grave} grave, ${s.passed ? "passed" : "FAILED"}, ${s.seconds}s, $${spent.toFixed(3)}`);
+    console.log(`\n== ${name || modelLabel()}: ${s.right}/${s.of}, ${s.grave} grave, ${s.passed ? "passed" : "FAILED"}, ${s.seconds}s, $${spent.toFixed(3)}`);
     for (const m of s.marks) if (!m.ok || m.part !== "warning") console.log(`${m.ok ? "ok  " : m.grave ? "BAD " : "miss"} ${m.part} | ${m.name} | ${m.got.replace(/\n/g, " ⏎ ")}`);
   }
   if (voices.length) await listen();

@@ -42,6 +42,7 @@ export function readWords(raw: string | null, facts: readonly Fact[]) {
     return [faDigits(text.replace(/(\d),(?=\d{3})/g, "$1٬"))];
   }).slice(0, 4);
 }
+export const askMonth = (facts: readonly Fact[]) => complete("month", WORDS, `<material>\n${facts.map((f) => `[${f.ref}] ${f.text}`).join("\n")}\n</material>`, { max: 700 });
 const markOf = (facts: readonly Fact[]) => idOf("words", ...facts.map((f) => f.text));
 /** What was already written for exactly these numbers. */
 export async function wordsReady(q: Q, s: Staff, first: string): Promise<string[] | null> { const had = await one<{ mark: string; lines: string[] }>(q, "select mark, lines from clinic.month_words where first = $1", [first]); return had && had.mark === markOf(await factsOf(q, s, first)) ? had.lines : null; }
@@ -49,7 +50,7 @@ export async function monthWords(db: Db, s: Staff, first: string): Promise<strin
   if (s.role === "assistant") throw new Refused("این گزارش با پزشک است.");
   const facts = await factsOf(db, s, first), ready = await wordsReady(db, s, first);
   if (ready) return ready;
-  const lines = readWords(await complete("month", WORDS, `<material>\n${facts.map((f) => `[${f.ref}] ${f.text}`).join("\n")}\n</material>`, { max: 700 }), facts);
+  const lines = readWords(await askMonth(facts), facts);
   if (!lines.length) throw new Refused("خلاصه آماده نشد. عددها همین پایین است.");
   await db.query("insert into clinic.month_words (first, mark, lines) values ($1, $2, $3) on conflict (first) do update set mark = excluded.mark, lines = excluded.lines, at = now()", [first, markOf(facts), JSON.stringify(lines)]);
   return lines;

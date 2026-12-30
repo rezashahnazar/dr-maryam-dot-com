@@ -41,9 +41,10 @@ export function readDraft(raw: string | null, now = today()): Draft | null {
   const clean = (v: unknown, max: number) => str(v, max).replace(/[<>]/g, "").replace(/\d[\d\s-]{8,}\d/g, "").trim();
   return { payee: clean(o.payee, 80), day: good, toman: odd ? null : toman, label: clean(o.label, 60), kind: typeof o.kind === "string" && isExpenseKind(o.kind) ? o.kind : "other", unsure };
 }
+export const askPaper = (jpeg: Buffer) => see("paper", PAPER, jpeg);
 /** Fills the form from the photo. Nothing is written until a person has looked and pressed. */
 export async function draftPaper(q: Q, s: Staff, id: string): Promise<Draft> {
-  const out = readDraft(await see("paper", PAPER, await readPaper(q, s, id)));
+  const out = readDraft(await askPaper(await readPaper(q, s, id)));
   if (!out) throw new Refused("نوشته‌ی این عکس خوانده نشد. مبلغ را خودتان بنویسید.");
   return out;
 }

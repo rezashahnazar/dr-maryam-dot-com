@@ -13,7 +13,7 @@ import { faDigits, today } from "./days";
 import { isId, many, one, type Db, type Q } from "./db";
 import { publicFacts, visitFee } from "./facts";
 import { clinicalOn } from "./mode";
-import { aiOn, complete, mayTellPatient, modelName, nearest, objectIn, onlyNumbersFrom } from "./model";
+import { aiOn, complete, mayTellPatient, modelLabel, nearest, objectIn, onlyNumbersFrom } from "./model";
 import { lastPass } from "./exam-gate";
 import { sitePieces } from "./pieces";
 import { currentPrices } from "./pricebook";
@@ -36,7 +36,7 @@ export async function stageOf(q: Q): Promise<Stage> {
   return (await one<{ value: { stage: Stage } }>(q, "select value from clinic.settings where key = 'guide'"))?.value.stage ?? "off";
 }
 export async function trial(q: Q) {
-  const r = (await one<{ good: number; all: number }>(q, "select count(*) filter (where good)::int as good, count(*)::int as all from (select good from clinic.guide where good is not null and model = $1 order by at desc limit $2) x", [modelName(), TRIAL.of]))!;
+  const r = (await one<{ good: number; all: number }>(q, "select count(*) filter (where good)::int as good, count(*)::int as all from (select good from clinic.guide where good is not null and model = $1 order by at desc limit $2) x", [modelLabel(), TRIAL.of]))!;
   return { ...r, ready: r.good >= TRIAL.right };
 }
 export async function setStage(db: Db, s: Staff, to: string, channels: readonly string[] = []) {
@@ -106,7 +106,7 @@ export async function askGuide(db: Db, stage: "staff" | "patients", raw: string,
   }
   // What a patient typed can say something about their health. It is kept only where health records may be kept.
   const kept = stage === "staff" || clinicalOn() ? anonymous(question) : "";
-  const row = await one<{ id: string }>(db, "insert into clinic.guide (stage, question, kind, answer, page, model) values ($1, $2, $3, $4, $5, $6) returning id", [stage, kept, out.kind, out.text, page, alarm ? null : modelName() || null]);
+  const row = await one<{ id: string }>(db, "insert into clinic.guide (stage, question, kind, answer, page, model) values ($1, $2, $3, $4, $5, $6) returning id", [stage, kept, out.kind, out.text, page, alarm ? null : modelLabel() || null]);
   return { ...out, id: row!.id };
 }
 export type Asked = { id: string; at: Date; stage: "staff" | "patients"; question: string; kind: Answer["kind"]; answer: string; page: string | null; good: boolean | null };

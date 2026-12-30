@@ -23,8 +23,8 @@ export const voiceOn = aiOn;
 /** Short work that someone is waiting for. The quick model did it as well in the test, for a sixteenth of the cost. Records stay with the careful one. */
 const quick = new Set(["guide", "triage"]);
 /** What the test was passed with: both of them together. */
-export const modelName = () => (demo() ? "sample" : aiOn() ? process.env.AI_MODEL || `${MODEL}, ${QUICK}` : "");
-/** The careful one alone, as an address to send to. `modelName` is a label. */
+export const modelLabel = () => (demo() ? "sample" : aiOn() ? process.env.AI_MODEL || `${MODEL}, ${QUICK}` : "");
+/** The careful one alone, as an address to send to. `modelLabel` is a label. */
 export const writer = () => process.env.AI_MODEL || MODEL;
 const modelFor = (kind: string) => process.env.AI_MODEL || (quick.has(kind) ? QUICK : MODEL);
 export const voiceName = () => process.env.AI_VOICE_MODEL || VOICE;
@@ -126,7 +126,7 @@ export const mayTellPatient = (text: string, material = "") => { const own = fla
 export async function see(kind: string, system: string, jpeg: Buffer, wait = 45_000): Promise<string | null> {
   if (demo()) { await asIfThinking(1400); return sample(kind, "", system); }
   const own = process.env.AI_MODEL ? {} : { models: [NEXT] };
-  const out = await work<Used & { choices?: { finish_reason?: string; message?: { content?: string } }[] }>(kind, modelName(), "chat/completions",
+  const out = await work<Used & { choices?: { finish_reason?: string; message?: { content?: string } }[] }>(kind, writer(), "chat/completions",
     { ...own, max_tokens: 700 + THINKING, reasoning: { effort: "low", exclude: true }, messages: [{ role: "system", content: system }, { role: "user", content: [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpeg.toString("base64")}` } }] }] },
     { wait, total: wait + 5_000, tries: 2 }, (b) => (b.choices?.[0]?.finish_reason === "length" ? { ended: "cut" as const } : b.choices?.[0]?.message?.content?.trim()));
   return out?.choices?.[0]?.message?.content?.trim() || null;

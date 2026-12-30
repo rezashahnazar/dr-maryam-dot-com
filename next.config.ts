@@ -44,7 +44,7 @@ const config: NextConfig = {
   // The embedded database is only for the demo and the tests.
   ...(demo
     ? { outputFileTracingIncludes: { "/*": ["./migrations/*.sql", "./src/assets/demo/*.jpg", "./node_modules/@electric-sql/pglite/dist/*.{wasm,data,js}"] } }
-    : { outputFileTracingExcludes: { "/*": ["./node_modules/@electric-sql/**", "./node_modules/.pnpm/@electric-sql*/**", "./src/assets/demo/**"] } }),
+    : { outputFileTracingIncludes: { "/clinic/settings": ["./src/assets/exam/*.jpg"] }, outputFileTracingExcludes: { "/*": ["./node_modules/@electric-sql/**", "./node_modules/.pnpm/@electric-sql*/**", "./src/assets/demo/**"] } }),
   turbopack: { resolveAlias: { "site-fonts": licensed ? "./src/fonts/licensed.ts" : "./src/fonts/open.ts" } },
   headers: async () => [
     {
