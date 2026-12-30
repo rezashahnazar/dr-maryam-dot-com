@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { isSource } from "@/content/found";
 import { at, isLang } from "@/content/lang";
 import { pool } from "@/lib/db";
 import { note } from "@/lib/note";
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     if (!read.ok) return reply(422, { why: read.why });
     const from = /(?:^|;\s*)from=([a-z0-9-]{2,40})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null, friend = /(?:^|;\s*)friend=([a-z0-9]{6})(?:;|$)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
     if (!(await allow(p, saved, 40, 60))) return reply(429, { why: "rate" });
-    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend });
+    const made = await createRequest(p, read.value, "web", new Date(), { link: from, friend, found: isSource(data.via) ? data.via : null });
     if (!made.ok || made.repeat) await giveBack(p, saved);
     if (!made.ok) return reply(409, { why: made.why });
     // The visit is saved. Whatever fails after this must not tell them that it was not.

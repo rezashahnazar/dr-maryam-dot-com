@@ -65,6 +65,7 @@ export const looking: Record<string, string> = {
   today: "امروز مطب", how_to: "راهنمای برنامه", list_visits: "نوبت‌ها", free_times: "وقت‌های خالی", find_patients: "بیماران", get_patient: "مشخصات بیمار", list_returns: "پیگیری‌ها", waitlist: "فهرست وقت زودتر", visit_counts: "شمار ویزیت‌ها", find_prices: "قیمت‌ها",
   list_messages: "پیام‌ها", day_money: "دریافتی روز", patient_account: "حساب بیمار", who_owes: "بدهی‌ها", income_between: "دریافتی‌ها", list_expenses: "هزینه‌های مطب", month_report: "گزارش ماه", list_stock: "انبار", club_overview: "باشگاه", read_card: "کارت",
   money_overview: "حساب این ماه", money_rows: "ردیف‌های حساب", months_report: "سود و زیان ماه‌ها", earnings_report: "درآمد هر درمان", worth_a_look: "موارد نیازمند نگاه", bank_left: "ردیف‌های باز بانک",
+  growth_overview: "رشد مطب", list_groups: "گروه‌های بیماران", group_people: "افراد یک گروه", patient_sources: "منبع بیماران", empty_times: "وقت‌های خالی", list_journeys: "ایمیل‌های خودکار", content_calendar: "تقویم محتوا",
   campaign_ideas: "کمپین‌ها", list_articles: "نوشته‌ها", reel_links: "لینک‌های ریل", get_settings: "تنظیمات", treatment_counts: "درمان‌های ثبت‌شده", treated_patients: "بیماران این درمان", last_treatments: "درمان‌های بیمار", supplies_for_day: "نیاز آن روز و انبار", get_record: "پرونده", treatment_items: "فهرست درمان‌ها",
 };
 
@@ -84,7 +85,7 @@ const at: [RegExp, Partial<Record<Role, Say>> & { all?: Say }][] = [
   [/^\/clinic\/money/, { all: ["دریافتی این ماه با ماه پیش چه فرقی دارد؟", "چه کسانی بدهی دارند؟", "کدام سررسیدها نزدیک است؟"], assistant: ["دریافتی امروز چقدر است؟", "چه کسانی بدهی دارند؟", "کدام روزها بسته نشده؟"] }],
   [/^\/clinic\/stock/, { all: ["فردا چه چیزی از انبار کم است؟", "کدام بسته زودتر منقضی می‌شود؟", "این ماه چند واحد بوتاکس مصرف شد؟"], admin: ["چه چیزی رو به اتمام است؟", "کدام بسته زودتر منقضی می‌شود؟", "بسته‌ی تازه را چطور ثبت کنم؟"] }],
   [/^\/clinic\/club/, { all: ["بیشترین اعتبار با چه کسانی است؟", "اعتبار چند ماه می‌ماند؟", "چطور کسی را عضو کنم؟"] }],
-  [/^\/clinic\/campaigns/, { all: ["کدام کمپین اثر داشته؟", "حالا به چه کسانی ایمیل بزنیم خوب است؟", "کدام روز خلوت است؟"] }],
+  [/^\/clinic\/(?:growth|campaigns)/, { all: ["این هفته برای رشد چه کنم؟", "بیماران تازه از کجا می‌آیند؟", "کدام ایمیل اثر داشته؟"] }],
   [/^\/clinic\/content/, { all: ["کدام نوشته هنوز منتشر نشده؟", "کدام ریل نوبت آورده؟", "چطور از ریل صفحه بسازم؟"] }],
   [/^\/clinic\/settings/, { all: ["رزرو آنلاین باز است؟", "قیمت بوتاکس در هر مطب چقدر است؟", "چطور دستیار تازه دعوت کنم؟"], assistant: ["قیمت بوتاکس در هر مطب چقدر است؟", "ساعت کار مطب را کجا ببینم؟", "رمزم را چطور عوض کنم؟"] }],
 ];
