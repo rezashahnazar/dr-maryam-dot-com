@@ -44,13 +44,13 @@ export async function Visit({ lang, id }: { lang: Lang; id: string }) {
               <div><dt>{o.label}</dt><dd>{o.address}{lang === "en" && <address lang="fa" dir="rtl">{officeIn("fa", v.office).name}، {officeIn("fa", v.office, unit).address}</address>}</dd></div>
               <div><dt>{t.phone}</dt><dd><a className="phone" href={`tel:${o.tel}`}><bdi dir="ltr">{o.phone}</bdi></a></dd></div>
             </dl>
-            {open && <Ring who={{ as: "visit", visit: v.id }} at={v.status === "new" ? "booked" : "visit"} lang={lang} />}
             {open ? (
               <div className="acts">
                 <a className="btn" href={o.map} target="_blank" rel="noopener">{w.map}</a>
                 <details className="leave"><summary className="link">{t.cannot}</summary><form action={leave}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="lang" value={lang} /><p>{t.given}</p><button className="btn" type="submit">{t.cancel}</button></form></details>
               </div>
             ) : <div className="acts"><a className="btn" href={at(lang, `/book?office=${v.office}`)}>{t.another}</a></div>}
+            {open && <Ring who={{ as: "visit", visit: v.id }} at={v.status === "new" ? "booked" : "visit"} lang={lang} />}
           </>
         )}
       </main>

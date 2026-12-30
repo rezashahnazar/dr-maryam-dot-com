@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { nextOpen, addDays, today } from "@/lib/days";
 import { many, one, transaction, type Db } from "@/lib/db";
 import { forgetLines } from "@/lib/line";
-import { digest, letters, tellOffice } from "@/lib/mail";
+import { digest, letters, moment, tellOffice } from "@/lib/mail";
 import { applyMigrations } from "@/lib/migrate";
 import { deliver, notify } from "@/lib/notify";
 import { keepPush, keysOf } from "@/lib/push";
@@ -15,6 +15,8 @@ import { createRequest, move } from "@/lib/visits";
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("several at once, on a real database", () => {
   let db: Db & { end(): Promise<void> }, desk: Staff, mails: string[] = [], rings = 0, slow = 0;
+  /** While the practice is open, because what is only good to know waits for that. Whatever hour the test runs at. */
+  const open = moment(nextOpen("karaj", addDays(today(), 1)), "15:00");
   const same = <T,>(n: number, work: (i: number) => Promise<T>) => Promise.all(Array.from({ length: n }, (_, i) => work(i)));
   beforeAll(async () => {
     process.env.CLINICAL_RECORDS = "on";
@@ -38,13 +40,13 @@ describe.skipIf(!url)("several at once, on a real database", () => {
   });
   it("hands each thing over once while several hand over at the same time", async () => {
     await keepPush(db, { staff: desk.id }, browser());
-    for (let i = 0; i < 25; i++) await notify(db, "work.ready", { staff: desk.id, key: `job ${i}`, facts: { what: "گزارش" } });
+    for (let i = 0; i < 25; i++) await notify(db, "work.ready", { staff: desk.id, key: `job ${i}`, facts: { what: "گزارش" } }, open);
     for (let i = 0; i < 10; i++) await tellOffice(db, "karaj", nextOpen("karaj", addDays(today(), 1)), "fa", crypto.randomUUID());
     slow = 15;
-    await same(6, () => deliver(db));
+    await same(6, () => deliver(db, open));
     expect([rings - 25 >= 1 && rings - 25 <= 6, mails.length]).toEqual([true, 10]);
     expect(await many(db, "select 1 from clinic.notice_sends where medium = 'push' and state in ('waiting', 'sending')")).toEqual([]);
-    await same(3, () => deliver(db)); expect(mails).toHaveLength(10);
+    await same(3, () => deliver(db, open)); expect(mails).toHaveLength(10);
   }, 30_000);
   it("tells one thing once when it is told ten times at once", async () => {
     await same(10, () => notify(db, "agent.ask", { staff: desk.id, about: "ask:one", facts: { what: "کار" } }));
@@ -62,11 +64,11 @@ describe.skipIf(!url)("several at once, on a real database", () => {
     expect(mails.filter((m) => m === "desk@example.com")).toHaveLength(1);
   });
   it("frees what a process that died was holding", async () => {
-    await notify(db, "work.ready", { staff: desk.id, key: "lost", facts: { what: "گزارش" } });
+    await notify(db, "work.ready", { staff: desk.id, key: "lost", facts: { what: "گزارش" } }, open);
     await db.query("update clinic.notice_sends set state = 'sending', claimed_at = now() where medium = 'push' and state = 'waiting'");
-    await deliver(db); expect(rings).toBe(0);
+    await deliver(db, open); expect(rings).toBe(0);
     await db.query("update clinic.notice_sends set claimed_at = now() - interval '3 minutes' where state = 'sending'");
-    await deliver(db); expect(rings).toBe(1);
+    await deliver(db, open); expect(rings).toBe(1);
   });
   it("asks whether something is due without reading a table through", async () => {
     await db.query("analyze clinic.notice_sends"); await db.query("set enable_seqscan = off").catch(() => {});

@@ -14,7 +14,7 @@ import { demo } from "./mode";
 import { DUE, tick } from "./notify";
 
 const EVERY = 1_500, LASTS = 270_000, PRESENCE = 30_000, CHECK = 60_000, MOST = 400;
-export const version = () => process.env.VERCEL_DEPLOYMENT_ID ?? process.env.NEXT_DEPLOYMENT_ID ?? "here";
+export const version = () => process.env.VERCEL_DEPLOYMENT_ID || process.env.NEXT_DEPLOYMENT_ID || "here";
 /** The demo on the internet keeps its practice in a file store, which is no place to ask every second. */
 export const liveHere = () => !(demo() && process.env.VERCEL);
 

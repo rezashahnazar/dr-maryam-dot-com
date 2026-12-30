@@ -1095,12 +1095,13 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 .cl .ways .toggle:checked{background:var(--ink)}
 .cl .ways .toggle:checked::after{transform:translateX(-14px)}
 .ways>p b{color:var(--soft);font-size:var(--t1);font-weight:400;text-align:center}
-.ways span{justify-self:start}
-.ways span :is(b,small){display:block}
-.ways span b{font-weight:400}
-.ways label{display:grid;place-items:center;min-height:36px;min-width:48px;cursor:pointer}
-.ways i{color:var(--soft);font-size:var(--t1)}
-.ways .text{justify-self:end}
+/* only the row itself: its words open in a sheet that lies inside it */
+.ways>*>span{justify-self:start}
+.ways>*>span :is(b,small){display:block}
+.ways>*>span b{font-weight:400}
+.ways>*>label{display:grid;place-items:center;min-height:36px;min-width:48px;cursor:pointer}
+.ways>*>i{color:var(--soft);font-size:var(--t1)}
+.ways>*>.text{justify-self:end}
 .went{width:100%;border-collapse:collapse}
 .went :is(th,td){padding:7px 4px;text-align:center;font-weight:400}
 .went thead th{color:var(--soft);font-size:var(--t1)}
@@ -1134,7 +1135,7 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 .got dl{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:2px;font-size:var(--t2)}
 .got dl>div{display:flex;gap:6px}
 .got dt{color:var(--soft)}
-.got dd small{margin-inline-start:6px}
+
 .got dd small::before{content:"، "}
 .got [data-state=skipped] dd,.got [data-state=dropped] dd{color:var(--soft)}
 .got [data-state=failed] dd{color:var(--red)}
