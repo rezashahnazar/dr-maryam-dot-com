@@ -11,7 +11,7 @@ import { importBank, planBank } from "@/lib/bank";
 import { events, owedBy } from "@/lib/books";
 import { cardsIn, giveCredit, join, makeCards, memberOf, sellGift, useGift } from "@/lib/club";
 import { addDays, addPersianMonths, latinDigits, persianMonth, shortDay, today } from "@/lib/days";
-import { many, one, type Db } from "@/lib/db";
+import { many, one, steady, type Db } from "@/lib/db";
 import { agree } from "@/lib/instalments";
 import { applyMigrations } from "@/lib/migrate";
 import { addExpense, addLine, answerMoney, closeOf, discount, moneyAsks, refund, take, takings, voidLine } from "@/lib/money";
@@ -27,7 +27,7 @@ describe.skipIf(!url)("two people at the same moment", () => {
   /** Nothing may end in a circle of people waiting for each other, or in anything but a polite refusal. */
   const polite = (r: PromiseSettledResult<unknown>[]) => { for (const x of r) if (x.status === "rejected") expect((x.reason as Error).constructor.name, (x.reason as Error).message).toMatch(/Refused|Twice/); };
   beforeAll(async () => {
-    process.env.CLINICAL_RECORDS = "on"; pool = new pg.Pool({ connectionString: url, max: 16 }); db = pool as unknown as Db;
+    process.env.CLINICAL_RECORDS = "on"; pool = new pg.Pool({ connectionString: url, max: 16 }); db = steady(pool);
     await db.query("drop schema if exists clinic cascade"); const c = await db.connect(); try { await applyMigrations(c); } finally { c.release(); }
     const add = async (name: string, mobile: string, role: Staff["role"]): Promise<Staff> => ({ id: (await one<{ id: string }>(db, "insert into clinic.staff (name, mobile, role, offices, password) values ($1, $2, $3, '{karaj,tehran}', 'x') returning id", [name, mobile, role]))!.id, name, role, offices: ["karaj", "tehran"] });
     doctor = await add("دکتر آزمایشی", "09120000001", "doctor"); a = await add("نگار نمونه", "09120000002", "assistant"); b = await add("مهسا نمونه", "09120000003", "assistant");

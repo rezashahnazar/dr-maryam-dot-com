@@ -60,11 +60,18 @@ export const onGo = (f: (href: string) => void) => { gone = f; };
 const rest = (ms: number) => new Promise<void>((ok) => { const done = () => { clearTimeout(t); removeEventListener("online", done); document.removeEventListener("visibilitychange", seen); ok(); }, seen = () => { if (!document.hidden) done(); }, t = setTimeout(done, ms); addEventListener("online", done); document.addEventListener("visibilitychange", seen); });
 const end = (r: Raw, why: Why, state: TurnState = "failed") => { r.state = state; r.why = why; tell(); };
 
+/** The server says something every ten seconds, if only that it is still there. A line that is silent for longer has died without saying so. */
+const SILENT = 25_000;
+async function knock(url: string, init: RequestInit = {}, wait = SILENT): Promise<Response> {
+  const c = new AbortController(), clock = setTimeout(() => c.abort(), wait);
+  try { return await fetch(url, { cache: "no-store", ...init, signal: c.signal }); } finally { clearTimeout(clock); }
+}
 /** Reads one answer from an open line. True when it was heard to its end. */
 async function drink(r: Raw, res: Response): Promise<boolean> {
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
   for (let text = ""; ;) {
-    const { done, value } = await reader.read();
+    let clock: ReturnType<typeof setTimeout> | undefined;
+    const { done, value } = await Promise.race([reader.read(), new Promise<never>((_, no) => { clock = setTimeout(() => no(new Error("silent")), SILENT); })]).finally(() => clearTimeout(clock)).catch((e) => { void reader.cancel().catch(() => {}); throw e; });
     if (done) return false;
     text += value;
     let cut: number, over = false, changed = false;
@@ -90,7 +97,7 @@ async function stay(r: Raw, ask?: () => Promise<Response>) {
     for (let miss = 0; ; ) {
       const had = r.last;
       try {
-        const res = await (ask ?? (() => fetch(`/clinic/ask?turn=${r.id}&after=${r.last}`, { cache: "no-store" })))();
+        const res = await (ask ?? (() => knock(`/clinic/ask?turn=${r.id}&after=${r.last}`)))();
         if (res.status === 401) return end(r, "out");
         if (!res.ok) throw new Error();
         if (res.headers.get("content-type")?.includes("json")) {
@@ -114,12 +121,12 @@ async function stay(r: Raw, ask?: () => Promise<Response>) {
     }
   } finally { listening.delete(r.id); lost = false; tell(); }
 }
-const post = (body: object) => fetch("/clinic/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const post = (body: object) => knock("/clinic/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const busy = () => { const t = talk.turns.at(-1); return t?.state === "running" ? t.id : null; };
 
 /** What the server has, for a page that was just opened, and for one that slept. */
 export async function load() {
-  const res = await fetch(`/clinic/ask${(thread ??= store.get("thread")) ? `?thread=${thread}` : ""}`, { cache: "no-store" }).catch(() => null), s = res?.ok ? ((await res.json().catch(() => null)) as { thread?: string; turns?: Turn[] } | null) : null;
+  const res = await knock(`/clinic/ask${(thread ??= store.get("thread")) ? `?thread=${thread}` : ""}`, {}, 12_000).catch(() => null), s = res?.ok ? ((await res.json().catch(() => null)) as { thread?: string; turns?: Turn[] } | null) : null;
   known = true;
   if (!s) return tell();
   if (busy() && listening.size) return tell();

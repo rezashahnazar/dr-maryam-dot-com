@@ -12,6 +12,7 @@ import { screens, settings, type Section } from "@/content/sections";
 import { addDays, dayDate, dayName, faDigits, latinDigits, near, shortDay, today, weekdayOf } from "./days";
 import { ROOM } from "./engine";
 import { decide, mayTellPatient, numbersIn } from "./model";
+import { note } from "./note";
 import { BadCall } from "./prepare";
 import { Refused } from "./refused";
 import { wrongWith } from "./schema-check";
@@ -195,7 +196,7 @@ export async function converse(t: Talk): Promise<{ why?: Why }> {
         if (x.kind !== "read") { rest = ""; failed = true; }
         if (e instanceof BadCall || e instanceof UnknownMark) { wrong = true; return { wrong_call: e instanceof BadCall ? e.message : `${e.message}. ${e.field === "patient_id" ? "Find the person with find_patients first." : "Look it up first."}`, do: "Correct it, once." }; }
         if (e instanceof Refused) return { refused: await veil.hide(e.message) };
-        console.error("The assistant's tool failed", x.name, e instanceof Error ? e.message : e);
+        note(`The assistant's tool failed: ${x.name}`, e);
         return { did_not_work: true, do: "Say plainly that this part could not be read just now. Do not guess." };
       }
     },

@@ -54,7 +54,7 @@ export async function receiptOf(q: Q, id: string, names = false): Promise<Receip
   // Money beyond this bill went to an older one, or stays for the next. Said out loud, so that the paper adds up.
   const total = live.reduce((n, p) => n + p.toman, 0), earlier = live.length && own.length ? before!.n : 0, over = live.length ? total + earlier - lines.reduce((n, l) => n + l.toman, 0) : 0, old = Math.min(Math.max(0, over), Math.max(0, older!.n));
   if (old) lines.push({ label: "مانده‌ی قبلی", qty: 1, toman: old });
-  if (over - old > 0) lines.push({ label: "پیش‌پرداخت", qty: 1, toman: over - old });
+  if (over - old > 0 && lines.length) lines.push({ label: "پیش‌پرداخت", qty: 1, toman: over - old });
   const o = offices[r.office], unit = facts.unit[r.office];
   return {
     id, no: receiptNo(r), office: r.office, day, name: r.name, patient: r.patient_id, email: r.email, lines: lines.map((l) => ({ label: l.label, qty: l.qty, toman: l.toman })), paid, total, earlier, owed,
