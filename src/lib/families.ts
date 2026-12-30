@@ -31,7 +31,7 @@ export async function askFamily(db: Db, keeper: { id: string; name: string }, x:
     const p = await one<{ id: string }>(c, "select id from clinic.patients where mobile = $1 and name = $2 and id <> $3 order by created_at limit 1", [mobile, name, keeper.id]);
     if (!p) return;
     const f = await one<{ id: string }>(c, "insert into clinic.families (keeper_id, member_id, kind) values ($1, $2, 'adult') on conflict (keeper_id, member_id) where state in ('asked', 'on') do nothing returning id", [keeper.id, p.id]);
-    if (f) await notify(c, "family.ask", { to: { patient: p.id }, about: `family:${f.id}`, facts: { from: keeper.name, link: `${ORIGIN}/me#family` } });
+    if (f) await notify(c, "family.ask", { to: { patient: p.id }, about: `family:${f.id}`, facts: { from: keeper.name, link: `${ORIGIN}/me#asks` } });
   });
 }
 /** Only the person themself, on their own page. */

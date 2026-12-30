@@ -84,7 +84,7 @@ const config: NextConfig = {
   // Addresses from the earlier sites.
   redirects: async () => [
     // An office computer serves the clinic app only.
-    ...(process.env.CLINIC_HUB === "1" ? ["/", "/book", "/prices", "/treatments/:path*", "/offices/:path*", "/en/:path*"].map((source) => ({ source, destination: "/clinic", permanent: false })) : []),
+    ...(process.env.CLINIC_HUB === "1" ? ["/", "/book", "/prices", "/treatments/:path*", "/offices/:path*", "/en/:path*", "/ask/:path*", "/gift/:path*", "/with/:path*", "/f/:path*", "/follow/:path*"].map((source) => ({ source, destination: "/clinic", permanent: false })) : []),
     { source: "/desk/:path*", destination: "/clinic", permanent: false },
     { source: "/gallery", destination: "/treatments", permanent: true },
     { source: "/auth/:path*", destination: "/book", permanent: false },

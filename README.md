@@ -17,6 +17,10 @@ Next.js (App Router), React, plain SQL on Postgres. Hosted on Vercel.
 | `/sooner/…` | An earlier time that opened, for someone who asked to hear about one |
 | `/en/…` | The pages above in English, one for one. See “Two languages” |
 | `/before-after` | Pairs of photos the doctor published. The page and its links exist only when there is at least one |
+| `/ask`, `/ask/…` | Questions people asked, answered and signed by the doctor, one page each, and the box to ask one. See “Together” |
+| `/gift`, `/gift/…` | Asking for a gift, and a gift itself: one address for whoever gives it, another for whoever it is for |
+| `/with/…`, `/f/…` | A time held for someone beside a friend's, and a friend's invitation |
+| `/follow/…` | Confirming and ending a subject one follows |
 | `/r/…` | Short links for reels. They count openings and mark a later booking with the reel |
 | `/my/…` | A patient's private page: treatments, lot numbers, next visit, aftercare, warning signs |
 | `/me` | A patient's own page: next visit, treatments, answers, club credit, their data. Opened with a code to the email on the record, or with a member card for the club alone |
@@ -36,7 +40,7 @@ Each public page is one component in `src/components/pages`, drawn in Persian at
 English facts, treatments and the names of the price rows are in `src/content/en.ts`, and `src/content/said.ts` picks the
 language. A treatment, a question or a price row without its English fails `tests/english.test.ts`.
 
-- `/before-after` and `/read` stay Persian: the doctor writes their words herself. So do `/me`, the question guide and the clinic app.
+- `/before-after`, `/read`, `/ask` and `/gift` stay Persian: the doctor writes their words herself, or they lead into Persian pages. So do `/me`, the question guide and the clinic app.
 - The language has to be right in the HTML, so every part of the app has its own root layout around `src/components/Root.tsx`.
 - A visit remembers the language it was asked for in. Its letters, its calendar entry and the page they lead to follow it.
 
@@ -62,6 +66,7 @@ language. A treatment, a question or a price row without its English fails `test
 | Stock | Batches with expiry, what is left, who received a lot. The code on a box is read with the camera |
 | Club | Members, credit that comes back from payments, thanks, printed cards. Off until the doctor or an administrator opens it |
 | Campaigns | Letters by email to people who asked for news, signed by the doctor, with what each one really changed |
+| Content | Her words from a reel as a caption, slides and a page; questions from the site, with the most asked first; what goes to her own channels and when |
 | Settings | Staff, the club's rules, one's own AI agents, prices, hours and holidays, before and after, the site's question guide, email, messengers, the office computer, the log, offline use, backup |
 
 One entry for a treatment updates the record, the stock, the bill and the next visit in one transaction
@@ -261,6 +266,22 @@ takes its credit back. The share for introducing a friend starts at zero. Cards 
 digit is a check), made as a print file with bleed, a gloss layer and a code on each, and given to a person at the desk by reading
 the code. A card opens the club only, never anything about health.
 
+### Together
+What people can do with the site and with one another. Nine switches in **Settings → پرسش، دعوت و هدیه** (`src/content/community.ts`,
+`src/lib/community.ts`, migration 0023); all but sharing start off, and a closed part leaves no page, box or button behind.
+
+The rule above everything else: **that someone is a patient is seen by nobody whom that person did not tell.** Nothing names who asked, came,
+gave or invited; no page counts friends or shows members; a review is never rewarded, and a reply to one never confirms anything.
+`tests/community.test.ts` and `tests/together.test.ts` hold this from every side, on the embedded database or a real one (`COMMUNITY_DATABASE_URL`).
+
+- **Ask the doctor** (`questions.ts`, `bare.ts`, `asked-ai.ts`): a warning sign is read first, answered with the phone and kept nowhere, even when the part is closed. Then what is already answered is offered. What is left is stored without names, numbers and addresses; the same question by several people is one row that rises. A draft uses only her own published words, says what it could not find there, and only the doctor signs. A signed answer is a page with its own data for search engines, and feeds the site's search, the question guide, `llms.txt` and the public agent tool. An address left with a question gets one letter and is deleted.
+- **Following a subject** (`follow.ts`): starts with a pressed link, two letters in thirty days at most, never the subject in the title of a letter, one press to leave. The list is not joined to records; on `/me` a patient chooses for the address on theirs.
+- **Two together** (`pairs.ts`, `beside.ts`): one request holds the time beside it for up to 24 hours. The second person sees the day, the time, the office and the name the first one wrote, answers for themselves, and gets a visit and a record of their own. The first one reads yes or no. After an answer the page is empty, because both have its address.
+- **An invitation** (`club.ts`): `/f/<code>` shows no name unless its owner put one there. The friend says whether the inviter may hear that they came; without that nothing is told and no credit is given to the inviter. Credit follows the club's rules, which start at zero.
+- **A gift** (`gifts.ts`): asked for on the site, paid at the desk, and only then real, as a gift card of the club. It opens on the day that was chosen. Crossing out its payment ends it.
+- **Family** (`families.ts`): an adult agrees on their own page; a child is linked at the desk and let go at eighteen. Whoever arranges visits sees the visits and nothing else. Asking says the same whether or not the number is known.
+- **Sharing and channels** (`passon.ts`, `poster.ts`, `posts.ts`): pictures are drawn in the browser in the site's own typeface. Each page has one short link that counts what it brought and not who sent it. Her Telegram and Bale channels get a post at the hour she chooses, after her yes, never twice; the hourly clock sends them, so hours are at half past. Instagram is by hand: posting there for her needs Meta's approval of an app.
+
 ### Telling people
 Everything the clinic tells anyone, patients and staff, goes through one call: `notify(q, "visit.confirmed", { … })` in
 `src/lib/notify.ts`. The ten lines at the top of that file are its manual. Whoever writes a new journey names an event and
@@ -274,6 +295,7 @@ what happened; who hears it, by which way, at what hour and in which words is de
 - Money tells through it as well: whatever is unusual in the books (`tell` in `src/lib/books.ts`) and whatever waits for the doctor's yes reach her, her answer reaches whoever asked, and a receipt or a reminder goes to a patient the way they chose. An amount stands in the app and in the letter, never on a locked screen. A letter someone pressed for says so when it did not go.
 - **Notifications in the browser** need nothing from outside: the two keys are made once and kept in the database, and the browsers' own services carry them. They are off in previews and the demo. What shows on a locked screen never has a name or a health fact. Staff turn them on in **Settings → My notices**, patients on their page, after a request for a visit, or after a question. `public/bell.js` is what both workers share; the patients' worker (`public/me/sw.js`, for `/me` only) keeps no page at all.
 - **Live**: an open screen holds one line (`/clinic/live`, `/me/live`) and hears within about two seconds. All lines of one server share a single small question to the database. Where a line cannot stay open, the screen asks every few seconds as before. The reasons are at the top of `src/lib/live.ts`.
+- Following a subject is outside those choices: it belongs to an address and not to a record, has a ceiling of its own, and `To.follow` in `notify()` is its way. A complaint of spam ends it together with the rest.
 - **Whoever is awake turns the wheel** (`tick`): open screens, the office computer, visits to the booking page, Resend's messages and the morning run each hand over what is due. `GET /api/tick` does the same for an outside clock, if the plan allows one more often than daily. It sends only what is due, so it may be called by anyone, any number of times.
 - **Settings → News and messages** switches ways per event, rewords what is safe to reword, sets hours and ceilings, and shows what was sent, reached, opened and lost, with the one thing to do about each, and everything one person was told. Each patient's choices are one link away in every email (`/n/…`), and one press there still ends news and offers.
 - After a restored backup nothing old goes out.

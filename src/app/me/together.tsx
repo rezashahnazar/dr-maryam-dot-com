@@ -29,8 +29,8 @@ export function Invite({ link, as, member, thanks }: { link: string; as: string 
 }
 
 /** Someone asks to look after this person's visits. It waits for one press, and a no is told to nobody. */
-export const Asks = ({ list }: { list: Keeper[] }) => <>{list.filter((k) => k.asked).map((k) => (
-  <section key={k.link} className="asks-me"><h2>{k.name} می‌خواهد نوبت‌های شما را بگیرد</h2><p className="soft">فقط روز و ساعت نوبت‌ها را می‌بیند و جابه‌جا می‌کند. پرونده، درمان و پرداخت‌ها دیده نمی‌شود. هر وقت بخواهید پایانش می‌دهید.</p>
+export const Asks = ({ list }: { list: Keeper[] }) => <>{list.filter((k) => k.asked).map((k, i) => (
+  <section key={k.link} className="asks-me" id={i ? undefined : "asks"}><h2>{k.name} می‌خواهد نوبت‌های شما را بگیرد</h2><p className="soft">فقط روز و ساعت نوبت‌ها را می‌بیند و جابه‌جا می‌کند. پرونده، درمان و پرداخت‌ها دیده نمی‌شود. هر وقت بخواهید پایانش می‌دهید.</p>
     <div className="acts"><Act action={familyAnswer} now="gone"><input type="hidden" name="id" value={k.link} /><input type="hidden" name="yes" value="1" /><button className="btn wide" type="submit">موافقم</button></Act><Act action={familyAnswer} now="gone"><input type="hidden" name="id" value={k.link} /><button className="btn ghost wide" type="submit">نه</button></Act></div></section>
 ))}</>;
 /** Those whose visits are in this person's hands: the next visit of each, and nothing more of them. */
