@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MemberRow } from "@/lib/club";
 import { rateGroups, type ClubRules } from "@/content/club";
+import { trouble } from "@/content/trouble";
 import { cardFind, clubFind, clubRulesSave } from "../actions";
 import { search, type Hit } from "../find";
 import { canGuide } from "./camera";
 import { Act, say, Toman } from "./client";
 import { reader } from "./scan";
 import { Time } from "./time";
+import { Was } from "./was";
 
 const fa = (n: number, digits = 0) => n.toLocaleString("fa-IR", { maximumFractionDigits: digits });
 const latin = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace("٫", ".");
@@ -60,7 +62,7 @@ export function CardBox({ name = "card" }: { name?: string }) {
 export function OpenCard() {
   const router = useRouter(), [busy, setBusy] = useState(false);
   return (
-    <form className="set" onSubmit={async (e) => { e.preventDefault(); const raw = String(new FormData(e.currentTarget).get("card") ?? ""); setBusy(true); const c = await cardFind(raw).catch(() => null); setBusy(false); if (c) router.push(`/clinic/card/${c.code}`); else say("کارتی با این شماره نیست."); }}>
+    <form className="set" onSubmit={async (e) => { e.preventDefault(); const raw = String(new FormData(e.currentTarget).get("card") ?? ""); setBusy(true); const c = await cardFind(raw).catch(() => undefined); setBusy(false); if (c) router.push(`/clinic/card/${c.code}`); else say(c === null ? "کارتی با این شماره نیست." : trouble[navigator.onLine ? "slow" : "offline"]); }}>
       <input name="card" data-card="" required inputMode="numeric" dir="ltr" placeholder="شماره‌ی روی کارت" aria-label="شماره‌ی کارت" autoComplete="off" /><button className="btn ghost" type="submit" disabled={busy}>باز کردن</button><ReadCard label="دوربین" />
     </form>
   );
@@ -120,11 +122,12 @@ function Percent({ name, value, onChange, max = 20 }: { name: string; value: num
   return <span className="percent"><button type="button" onClick={() => set(value - 0.5)} aria-label="کمتر">−</button><input name={name} value={text} inputMode="decimal" aria-label="درصد" onChange={(e) => { setText(e.target.value); const n = Number(latin(e.target.value)); if (Number.isFinite(n)) onChange(Math.min(max, n)); }} onBlur={() => set(value)} /><button type="button" onClick={() => set(value + 0.5)} aria-label="بیشتر">+</button></span>;
 }
 const Row = ({ name, children }: { name: string; children: ReactNode }) => <div className="rule"><span>{name}</span>{children}</div>;
-export function Rules({ rules, paid, all, days }: { rules: ClubRules; paid: Record<string, number>; all: number; days: Days }) {
+export function Rules({ rules, was, paid, all, days }: { rules: ClubRules; was: string; paid: Record<string, number>; all: number; days: Days }) {
   const [rates, setRates] = useState(rules.rates), [on, setOn] = useState(rules.on), [quiet, setQuiet] = useState(rules.quiet.plus);
   const cost = useMemo(() => Object.entries(paid).reduce((n, [g, x]) => n + (x * (rates[g] ?? 0)) / 100, 0), [rates, paid]);
   return (
     <Act action={clubRulesSave} className="rules" stay>
+      <Was of={was} hold />
       <section className="panel" data-guide="club-switch">
         <label className="switch-line"><span><b>{on ? "باشگاه باز است" : "باشگاه بسته است"}</b></span><input type="checkbox" name="on" value="1" checked={on} onChange={(e) => setOn(e.target.checked)} className="toggle" /></label>
         <dl className="strip bare"><div><dt>هزینه‌ی سه ماه گذشته با این درصدها</dt><dd>{all ? fa(Math.round(cost / 1000) * 1000) : "نامشخص"}</dd></div><div><dt>سهم از دریافتی</dt><dd>{all ? `${fa((cost / all) * 100, 1)}٪` : "نامشخص"}</dd></div></dl>

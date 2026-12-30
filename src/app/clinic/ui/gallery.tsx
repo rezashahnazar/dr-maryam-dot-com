@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { BadPicture, readPicture } from "@/client/picture";
+import { reach, Unreached, whyNot } from "@/client/reach";
+import { trouble } from "@/content/trouble";
 
 const W = 960, H = 1200;
 type Shot = { im: ImageBitmap; x: number; y: number; k: number };
@@ -11,7 +14,7 @@ function Frame({ name, shot, set, sources }: { name: string; shot: Shot | null; 
   const canvas = useRef<HTMLCanvasElement>(null), hold = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null), [error, setError] = useState("");
   useEffect(() => { if (shot && canvas.current) draw(canvas.current, shot); }, [shot]);
   const load = async (blob: Blob) => {
-    try { const im = await createImageBitmap(blob, { imageOrientation: "from-image" }); setError(""); set(fit({ im, x: 0.5, y: 0.5, k: 1 })); } catch { setError("این عکس خوانده نشد."); }
+    try { const im = await readPicture(blob); setError(""); set(fit({ im, x: 0.5, y: 0.5, k: 1 })); } catch (e) { setError(e instanceof BadPicture ? e.said : "این عکس خوانده نشد."); }
   };
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!hold.current || !shot) return;
@@ -30,7 +33,7 @@ function Frame({ name, shot, set, sources }: { name: string; shot: Shot | null; 
       ) : (
         <div className="drop">
           <label className="btn ghost small">انتخاب عکس<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); }} /></label>
-          {sources && sources.length > 0 && <select aria-label={`عکس ${name} از پرونده`} defaultValue="" onChange={async (e) => { const res = await fetch(`/clinic/photos/${e.target.value}`); if (res.ok) await load(await res.blob()); else setError("این عکس خوانده نشد."); }}><option value="" disabled>از پرونده</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
+          {sources && sources.length > 0 && <select aria-label={`عکس ${name} از پرونده`} defaultValue="" onChange={async (e) => { const box = e.target, res = await fetch(`/clinic/photos/${box.value}`, { signal: AbortSignal.timeout(40_000) }).then((r) => (r.ok ? r.blob() : null), () => null).catch(() => null); if (res) await load(res); else { box.value = ""; setError(trouble[navigator.onLine ? "slow" : "offline"]); } }}><option value="" disabled>از پرونده</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
         </div>
       )}
       {error && <small className="bad" role="alert">{error}</small>}
@@ -58,7 +61,7 @@ async function jpeg(s: Shot) {
 }
 
 export function PairMaker({ treatments, patient, photos }: { treatments: [string, string][]; patient?: string; photos?: { id: string; label: string }[] }) {
-  const [a, setA] = useState<Shot | null>(null), [b, setB] = useState<Shot | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(""), router = useRouter(), form = useRef<HTMLFormElement>(null);
+  const [a, setA] = useState<Shot | null>(null), [b, setB] = useState<Shot | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(""), router = useRouter(), form = useRef<HTMLFormElement>(null), id = useRef("");
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!a || !b) return setError("هر دو عکس را انتخاب کنید.");
@@ -67,11 +70,13 @@ export function PairMaker({ treatments, patient, photos }: { treatments: [string
       const body = new FormData(form.current!);
       body.set("before", await jpeg(a), "before.jpg"); body.set("after", await jpeg(b), "after.jpg");
       if (patient) body.set("patient", patient);
-      const res = await fetch("/clinic/gallery", { method: "POST", body });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { why?: string }).why || "منتشر نشد. دوباره امتحان کنید.");
+      // The same number until it is published, so pressing again after a lost answer does not publish it twice.
+      body.set("id", (id.current ||= crypto.randomUUID()));
+      await reach("/clinic/gallery", { method: "POST", body }, { wait: 90_000, again: true });
+      id.current = "";
       window.dispatchEvent(new CustomEvent("clinic:said", { detail: "در سایت منتشر شد." }));
       setA(null); setB(null); form.current?.reset(); router.refresh();
-    } catch (x) { setError(x instanceof Error && /[؀-ۿ]/.test(x.message) ? x.message : "منتشر نشد. دوباره امتحان کنید."); } finally { setBusy(false); }
+    } catch (x) { const why = whyNot(x); setError((x instanceof Unreached && x.said) || (why === "refused" ? "منتشر نشد. دوباره امتحان کنید." : trouble[why])); } finally { setBusy(false); }
   };
   return (
     <form ref={form} className="stack" onSubmit={send} data-busy={busy || undefined}>

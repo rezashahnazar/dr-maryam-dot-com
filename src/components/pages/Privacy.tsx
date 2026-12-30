@@ -20,7 +20,7 @@ export const privacyMeta = (lang: Lang): Metadata => pageMeta({ lang, path: "/pr
 const Persian = () => (
   <>
     <h2>چه چیزی ذخیره می‌شود</h2>
-    <p>وقتی درخواست نوبت می‌دهید، فقط نام، شماره‌ی موبایل، مطب، روز و ساعت انتخابی و زمان ثبت ذخیره می‌شود. ایمیل اختیاری است و برای تأیید، یادآوری، تغییر و لغو نوبت و پرسیدن نظر شما بعد از ویزیت به کار می‌رود. در این فرم اطلاعات پزشکی نمی‌پرسیم.</p>
+    <p>وقتی درخواست نوبت می‌دهید، فقط نام، شماره‌ی موبایل، مطب، روز و ساعت انتخابی، زبان فرم و زمان ثبت ذخیره می‌شود. ایمیل اختیاری است و برای تأیید، یادآوری، تغییر و لغو نوبت و پرسیدن نظر شما بعد از ویزیت به کار می‌رود. در این فرم اطلاعات پزشکی نمی‌پرسیم.</p>
     <h2>چه کسی می‌بیند</h2>
     <p>پزشک و دستیارهای همان مطب. این اطلاعات فقط برای تماس و تنظیم نوبت استفاده می‌شود و فروخته نمی‌شود. خبر و پیشنهاد فقط برای کسی فرستاده می‌شود که خودش خواسته باشد، و زیر هر ایمیل لینکی برای قطع آن هست.</p>
     <h2>اعلان روی گوشی</h2>
@@ -29,6 +29,8 @@ const Persian = () => (
     <p>در <a href="/me">صفحه‌ی خودتان</a> نوبت‌ها، برنامه‌ی درمان، پرداخت‌ها و اعتبار باشگاه را می‌بینید و همه را یک‌جا می‌گیرید. ورود با کدی است که به ایمیل ثبت‌شده در پرونده می‌رود. با کارت باشگاه فقط اعتبار دیده می‌شود، نه چیزی از درمان. روی کارت نامی نوشته نیست.</p>
     <h2>کجا نگهداری می‌شود</h2>
     <p>روی سرورهای خارج از ایران. برای جلوگیری از سوءاستفاده، نشانی اینترنتی (IP) شما به شکل رمزشده برای مدت کوتاه نگه داشته می‌شود تا تعداد تلاش‌ها شمرده شود. شرکت میزبان سایت هم گزارش‌های فنی خودش را دارد.</p>
+    <h2>وقتی در سایت سؤالی می‌نویسید</h2>
+    <p>بیشتر جواب‌ها را همان گوشی خودتان پیدا می‌کند و نوشته‌ی شما جایی فرستاده نمی‌شود. اگر لازم شود، بدون نام و شماره از یک مدل هوش مصنوعی کمک می‌گیریم که اجازه ندارد آن را نگه دارد یا از آن یاد بگیرد. اگر راهنما برایتان جوابی بنویسد، سؤال بدون نام و شماره می‌ماند تا پزشک جواب‌ها را بازبینی کند.</p>
     <h2>عکس‌های قبل و بعد</h2>
     <p>هر عکس با رضایت کتبی خود بیمار منتشر می‌شود. هر وقت بیمار بخواهد، عکس همان موقع از سایت پاک می‌شود.</p>
     <h2>کوکی و ردیاب</h2>
@@ -49,6 +51,8 @@ const English = () => (
     <p>On <a href="/me" hrefLang="fa">your own page</a> (in Persian) you can see your visits, treatment plan, payments and club credit, and take a copy of all of it. You enter with a code sent to the email address on your record. The club card shows only the credit and nothing about treatment. There is no name on the card.</p>
     <h2>Where it is kept</h2>
     <p>On servers outside Iran. To prevent misuse, an encrypted trace of your internet address is kept for a short time to count the number of attempts. The hosting provider also has its own technical logs.</p>
+    <h2>When you type a question on this website</h2>
+    <p>Most answers are found by your own phone, and what you typed goes nowhere. When that is not enough, we ask an AI model for help, without your name or number, and it may not keep the text or learn from it. If the guide writes you an answer, the question is kept without name or number so that the doctor can review the answers.</p>
     <h2>Before and after photos</h2>
     <p>Every photo is published with the patient’s own written consent. Whenever the patient asks, the photo is removed from the website at once.</p>
     <h2>Cookies and trackers</h2>

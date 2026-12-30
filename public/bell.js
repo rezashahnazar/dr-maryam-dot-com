@@ -1,7 +1,9 @@
 /*
  * What a notification does when it arrives and when it is touched. Both workers use it: the clinic's, and the one of the
- * patient's page. It keeps nothing but the address to come back to: no page, no name, no word of what was said.
+ * patient's page. It keeps nothing but the address to come back to: no page, no name, no word of what was said. All of it
+ * stands apart, so that it never meets a name of the worker that loads it.
  */
+(() => {
 const place = self.registration.scope.replace(self.location.origin, "");
 const store = (mode, work) => new Promise((ok) => {
   const r = indexedDB.open(`bell${place.replace(/\W/g, "-")}`, 1);
@@ -50,3 +52,4 @@ self.addEventListener("pushsubscriptionchange", (e) => e.waitUntil((async () => 
   await fetch("/api/push/renew", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ old, sub: sub.toJSON() }) });
   await store("readwrite", (s) => s.put(sub.endpoint, "endpoint"));
 })()));
+})();

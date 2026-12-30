@@ -12,14 +12,15 @@ import { addReturn, closeReturn, recordTreatment, voidTreatment, type Area, type
 import { addDays, fromPersian, latinDigits, shortDay, today } from "@/lib/days";
 import { askEmail, codesOn } from "@/lib/codes";
 import { pool } from "@/lib/db";
-import { cardBy, editMember, giveCredit, handCard, join, leave, loseCard, makeCards, membersList, saveRules, sellGift, useGift as spendGift } from "@/lib/club";
+import { cardBy, clubRules, editMember, giveCredit, handCard, join, leave, loseCard, makeCards, membersList, saveRules, sellGift, useGift as spendGift } from "@/lib/club";
 import { rateGroups } from "@/content/club";
 import { campaignOf, dropCampaign, factsFor, newCampaign, saveCampaign, startCampaign, stopCampaign, troubles } from "@/lib/campaigns";
 import { heard, readDays } from "@/lib/followups";
 import { noteShown, type Note } from "@/lib/guides";
 import { setNews } from "@/lib/news";
+import { note } from "@/lib/note";
 import { once } from "@/lib/once";
-import { newPiece, postPiece, publishPiece, savePiece } from "@/lib/pieces";
+import { newPiece, pieceOf, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
 import { dropKey } from "@/lib/passkeys";
 import { questionOf } from "@/content/start";
@@ -40,24 +41,26 @@ import { askGuide, mark, setStage } from "@/lib/guide";
 import { conflictSeen, endHub, isHub, makeHub } from "@/lib/hub";
 import { syncNow } from "@/lib/hub-run";
 import { connect, isDirect, saveChannels } from "@/lib/inbound";
-import { addClosure, endClosure, saveHours, setOnline } from "@/lib/schedule";
+import { addClosure, bookingRules, endClosure, hoursOf, saveHours, setOnline } from "@/lib/schedule";
 import { demo } from "@/lib/mode";
 import { addCharge, addExpense, addObligation, addPayment, closeDay, dropObligation, settle, voidLine } from "@/lib/money";
 import { endPass, makePass, markSeen } from "@/lib/passes";
 import { addNote, addPatient, editPatient, patientOf, readDetails, setConsent, voidNote } from "@/lib/patients";
 import { removePhoto } from "@/lib/photos";
-import { savePrices } from "@/lib/pricebook";
+import { listNow, savePrices } from "@/lib/pricebook";
 import { priceGroups } from "@/content/price-list";
 import { Refused } from "@/lib/refused";
+import { stillSame } from "@/lib/same";
 import { HOST } from "@/lib/site";
-import { allow, endInvite, invite, inviteAgain, knownBy, reinvite, roleName, setActive, setAlerts, setOffices, type Role, type Staff } from "@/lib/staff";
+import { allow, endInvite, giveBack, invite, inviteAgain, knownBy, reinvite, roleName, setActive, setAlerts, setOffices, type Role, type Staff } from "@/lib/staff";
 import { addProduct, adjust, receive } from "@/lib/stock";
 import { createRequest, isClock, joinPatient, move, reschedule, visitOf, type Status } from "@/lib/visits";
 import { answerAsk, endAgent, setRecordOpen } from "@/lib/agents";
+import { saidOf } from "@/lib/trouble";
 import { press } from "@/lib/turns";
-import { cookieOptions, DEMO_COOKIE, need, setStep } from "./session";
+import { cookieOptions, DEMO_COOKIE, me, need, setStep } from "./session";
 
-export type State = { ok?: string; error?: string; go?: string; link?: string; text?: string; id?: string; n?: number; data?: unknown };
+export type State = { ok?: string; error?: string; /** Signed out: where to sign in again. */ out?: string; /** No answer came, so it may have been done. */ lost?: true; go?: string; link?: string; text?: string; id?: string; n?: number; data?: unknown };
 
 const text = (f: FormData, k: string, max = 300) => { const v = f.get(k); return typeof v === "string" ? v.slice(0, max) : ""; };
 const nul = (s: string) => s || null;
@@ -69,17 +72,19 @@ const said = (ok: string, more: Omit<State, "ok" | "n"> = {}): State => ({ ok, n
 /** Runs an action for whoever is signed in. A refusal becomes a sentence next to the form. */
 function act(work: (s: Staff, f: FormData) => Promise<State>) {
   return async (_: State, f: FormData): Promise<State> => {
-    const s = await need();
     try {
+      // Whoever was signed out in the middle of writing stays on the page with their words, and is not sent away.
+      const s = await me();
+      if (!s) return { error: "از برنامه خارج شده‌اید. وارد شوید؛ نوشته‌هایتان برمی‌گردد.", out: "/clinic/login", n: ++turn };
       const out = await once(pool(), s.id, f.get("once"), () => work(s, f));
       revalidatePath("/clinic", "layout");
       // Letters this change made go out after the answer, so nobody waits for them.
-      after(() => deliverAll(pool()).then(() => {}, (e: Error) => console.error("Letters stayed behind", e.message)));
+      after(() => deliverAll(pool()).catch((e) => note("Letters stayed behind", e)));
       return out;
     } catch (e) {
       if (e instanceof Refused) return { error: e.message, n: ++turn };
-      console.error("Clinic action failed", e instanceof Error ? e.message : e);
-      return { error: "انجام نشد. دوباره امتحان کنید.", n: ++turn };
+      note("Clinic action failed", e);
+      return { error: saidOf(e), n: ++turn };
     }
   };
 }
@@ -133,7 +138,8 @@ export const patientNew = act(async (s, f) => {
   return said("پرونده باز شد.", { go: `/clinic/patients/${id}` });
 });
 export const patientEdit = act(async (s, f) => {
-  const id = text(f, "patient");
+  const id = text(f, "patient"), now = await patientOf(pool(), id);
+  stillSame(text(f, "was"), now?.name, now?.mobile, now?.birth_year, now?.email);
   await editPatient(pool(), s, id, readDetails(text(f, "name"), text(f, "mobile"), text(f, "year"), text(f, "email")));
   await setNews(pool(), id, Boolean(text(f, "news")));
   return said("ذخیره شد.");
@@ -232,7 +238,7 @@ export const stockFix = act(async (s, f) => {
 /* messages and links */
 export const messageNew = act(async (s, f) => {
   const id = await addMessage(pool(), s, { office: place(f), channel: text(f, "channel"), who: text(f, "who"), body: text(f, "body", 2000), need: text(f, "need") });
-  await sortMessage(pool(), id).catch((e: Error) => console.error("A message was not sorted", e.message));
+  await sortMessage(pool(), id).catch((e) => note("A message was not sorted", e));
   return said("ثبت شد.");
 });
 export const messageHand = act(async (s, f) => (await handMessage(pool(), s, text(f, "id"), text(f, "need") === "doctor" ? "doctor" : "assistant"), said("سپرده شد.")));
@@ -269,6 +275,7 @@ export const pieceNew = act(async (s, f) => {
 });
 export const pieceSave = act(async (s, f) => {
   const id = text(f, "id"), to = text(f, "to");
+  stillSame(text(f, "was"), (await pieceOf(pool(), id))?.updated_at);
   await savePiece(pool(), s, id, { title: text(f, "title"), caption: text(f, "caption", 2200), slides: f.getAll("slide").filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 200)), body: text(f, "body", 9000), ok: f.getAll("ok").map(Number), slug: text(f, "slug"), treatment: text(f, "treatment") });
   if (to) { await publishPiece(pool(), s, id, to === "on"); siteChanged(); }
   return said(to === "on" ? "در سایت منتشر شد." : to === "off" ? "از سایت برداشته شد." : "ذخیره شد.");
@@ -307,6 +314,7 @@ export const emailChange = act(async (s, f) => {
   if (!email) throw new Refused("نشانی ایمیل درست نیست.");
   if (email === s.email) throw new Refused("همین ایمیل ثبت است.");
   if (!(await allow(db, `login:${s.email}`, 10, 15)) || (await knownBy(db, s.email ?? null, text(f, "password")))?.id !== s.id) throw new Refused("رمز درست نیست.");
+  await giveBack(db, `login:${s.email}`);
   await setStep("email", await askEmail(db, s, email));
   return said("کد به نشانی تازه فرستاده شد.", { go: "/clinic/code" });
 });
@@ -324,6 +332,7 @@ export const pricesSave = act(async (s, f) => {
     if (pair.some((n) => n !== null)) next[id] = pair;
   }
   if (!Object.keys(next).length) throw new Refused("فهرست خالی است.");
+  stillSame(text(f, "was"), await listNow(pool()));
   const changed = await savePrices(pool(), s, next);
   refreshSite();
   return said(changed ? "قیمت‌ها ذخیره شد و در سایت هم عوض می‌شود." : "قیمت‌ها با تاریخ امروز تأیید شد.");
@@ -339,6 +348,7 @@ export const visitMinutes = act(async (s, f) => {
 const refreshSite = () => { if (!demo()) siteChanged(); };
 export const hoursSave = act(async (s, f) => {
   const next = officeIds.flatMap((office) => offices[office].days.map((weekday) => ({ office, weekday, opens: clockOf(f, `${office}.${weekday}.opens`), closes: clockOf(f, `${office}.${weekday}.closes`) })));
+  stillSame(text(f, "was"), await hoursOf(pool()), await bookingRules(pool()));
   await saveHours(pool(), s, next, { minutes: count(text(f, "minutes")) ?? 0, hoursBefore: Number(latinDigits(text(f, "hoursBefore")) || "0") });
   refreshSite();
   return said(next.some((h) => h.opens) ? "ساعت‌ها ذخیره شد. سایت همین وقت‌ها را نشان می‌دهد." : "ذخیره شد. سایت فقط روز را می‌پرسد.");
@@ -415,6 +425,8 @@ export const campaignNew = act(async (s, f) => said("", { go: `/clinic/campaigns
 export const campaignSave = act(async (s, f) => {
   const id = text(f, "id"), db = pool(), gift = text(f, "gives") ? readToman(text(f, "gift")) : null;
   if (text(f, "gives") && !gift) throw new Refused("مبلغ هدیه را وارد کنید.");
+  const c = await campaignOf(db, id);
+  if (c?.state === "draft") stillSame(text(f, "was"), c.subject, c.body, c.gift, c.gift_days, c.hold);
   await saveCampaign(db, s, id, { subject: text(f, "subject"), body: text(f, "body", 3000), gift, giftDays: count(text(f, "giftDays")), hold: Number(latinDigits(text(f, "hold")) || "10") });
   if (text(f, "draft")) await kept(db, s, text(f, "draft"), true).catch(() => {});
   if (text(f, "to") !== "on") return said("ذخیره شد.");
@@ -451,6 +463,7 @@ export const cardsMake = act(async (s, f) => (await makeCards(pool(), s, { kind:
 export const clubRulesSave = act(async (s, f) => {
   const pct = (k: string) => { const n = Number(latinDigits(text(f, k)).replace("٫", ".") || "0"); return Number.isFinite(n) ? n : NaN; }, toman = (k: string) => readToman(text(f, k)) ?? 0;
   const at = (k: string) => (typeof f.get(k) === "string" ? clockOf(f, k) : "");
+  stillSame(text(f, "was"), await clubRules(pool()));
   await saveRules(pool(), s, {
     on: Boolean(text(f, "on")), rates: Object.fromEntries(rateGroups.map((g) => [g.id, pct(`rate.${g.id}`)])),
     quiet: { plus: pct("quiet"), hours: f.getAll("calm").map(String).map((k) => { const [office = "", weekday = ""] = k.split("."); return { office, weekday, from: at("calm.from"), to: at("calm.to") }; }) },

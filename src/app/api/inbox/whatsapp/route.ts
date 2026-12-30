@@ -1,5 +1,6 @@
 import { hasDb, pool } from "@/lib/db";
 import { fromWhatsapp, isMeta, isVerify } from "@/lib/inbound";
+import { note } from "@/lib/note";
 
 /** Meta checks the address once, when it is typed into their settings. */
 export function GET(req: Request) {
@@ -10,7 +11,7 @@ export async function POST(req: Request) {
   const raw = await req.text();
   if (raw.length > 500_000 || !isMeta("whatsapp", raw, req.headers.get("x-hub-signature-256")) || !hasDb()) return new Response(null, { status: 403 });
   try { await fromWhatsapp(pool(), JSON.parse(raw)); } catch (e) {
-    console.error("A WhatsApp message was not saved", e instanceof Error ? e.message : e);
+    note("A WhatsApp message was not saved", e);
     // Meta sends it again after an error.
     return new Response(null, { status: 500 });
   }

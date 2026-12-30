@@ -139,7 +139,7 @@ form[data-busy]{cursor:progress}
 
 /* sheet */
 .sheet .body h3{margin-top:20px}
-.sheet .line{display:flex;justify-content:space-between;color:var(--soft)}
+.sheet .line,.panel p.line{display:flex;justify-content:space-between;color:var(--soft)}
 .sheet blockquote{padding:12px 14px;border-radius:var(--r2);background:var(--tint)}
 .said{position:fixed;inset-inline:0;bottom:24px;z-index:60;display:grid;place-items:center;pointer-events:none}
 .said p{display:flex;align-items:center;gap:10px;max-width:min(460px,calc(100vw - 32px));padding:12px 20px;border-radius:var(--r3);background:var(--ink);color:#fff;font-size:var(--t2);animation:pop .32s var(--out)}
@@ -1266,3 +1266,13 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
   .card footer{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){.dock,.turn *{animation:none!important}}
+
+/* sending the same recording again: a word beside the round button, not a second one */
+.mic button.again{width:auto;height:auto;min-height:32px;border-radius:0;background:none;color:var(--wine);white-space:nowrap}
+/* what went wrong with a recording is a full line under the box: in the button's own narrow column the box covers it */
+.say:has(>.mic .bad){flex-wrap:wrap}
+.say>.mic:has(.bad){display:contents}
+.say>.mic:has(.bad) small{order:1}
+.say>.mic:has(.bad) small:empty{display:none}
+.say>.mic:has(.bad) .bad{flex:1 1 100%;text-align:start}
+.say>.mic:has(.bad) .again{order:2}

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -13,6 +12,7 @@ import { blocks, sitePieces } from "@/lib/pieces";
 import { faDate } from "@/lib/prices";
 import { article, base, breadcrumbs, graph } from "@/lib/schema";
 import { publicHours } from "@/lib/site";
+import { nothingHere } from "@/lib/soon";
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = true;
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function Piece({ params }: Props) {
   const p = await find((await params).slug);
-  if (!p) notFound();
+  if (!p) nothingHere();
   const t = p.treatment ? bySlug(p.treatment) : undefined, day = today(p.published_at), trail = trailTo("fa", ["خواندنی‌ها", "/read"], [p.title, `/read/${p.slug}`]);
   return (
     <>

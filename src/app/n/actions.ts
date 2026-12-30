@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { hasDb, pool } from "@/lib/db";
+import { note } from "@/lib/note";
 import { choose } from "@/lib/notice-room";
 import { Refused } from "@/lib/refused";
 import { allow, visitorKey } from "@/lib/staff";
@@ -14,7 +15,7 @@ export async function setChoice(key: string, group: string, medium: string, on: 
     return {};
   } catch (e) {
     if (e instanceof Refused) return { error: e.message };
-    console.error("A choice was not kept", e instanceof Error ? e.name : e);
+    note("A choice was not kept", e);
     return { error: "ذخیره نشد. دوباره امتحان کنید." };
   }
 }

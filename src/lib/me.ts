@@ -11,7 +11,7 @@ import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { sendNow, tellMessage } from "./mail";
 import { doctor } from "@/content/practice";
 import { Refused } from "./refused";
-import { allow, secret, sha } from "./staff";
+import { allow, giveBack, secret, sha } from "./staff";
 
 export type Scope = "club" | "full";
 export type Mine = { id: string; name: string; mobile: string; email: string | null; office: OfficeId; news: boolean; scope: Scope };
@@ -78,6 +78,7 @@ export async function enterByCard(db: Db, raw: string, end: string) {
   // Four digits are few, so each card is tried only a handful of times, from wherever.
   if (!(await allow(db, `mycard:${card.id}`, 6, 60))) throw new Refused("تلاش‌های زیادی انجام شد. یک ساعت بعد دوباره امتحان کنید.");
   if (card.state !== "active" || !card.patient_id || last.length !== 4 || !card.mobile?.endsWith(last)) throw no;
+  await giveBack(db, `mycard:${card.id}`);
   return openFor(db, card.patient_id, "club", "card");
 }
 

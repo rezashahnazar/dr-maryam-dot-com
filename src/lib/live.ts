@@ -11,6 +11,7 @@
  */
 import { many, one, pool, type Q } from "./db";
 import { demo } from "./mode";
+import { note } from "./note";
 import { DUE, tick } from "./notify";
 
 const EVERY = 1_500, LASTS = 270_000, PRESENCE = 30_000, CHECK = 60_000, MOST = 400;
@@ -42,7 +43,7 @@ async function round() {
     if (now - h.present > PRESENCE) { h.present = now; if (h.lines.size) await present(db, [...h.lines].map((l) => l.ref)); }
   } catch (e) {
     // The database is away. Every screen goes back to asking by itself, which is also how it finds out that the line is down.
-    if (++h.misses >= 3) { console.error("Open lines were closed", e instanceof Error ? e.message.slice(0, 80) : ""); for (const l of [...h.lines]) l.end(); }
+    if (++h.misses >= 3) { note("Open lines were closed", e); for (const l of [...h.lines]) l.end(); }
   }
   for (const l of [...h.lines]) {
     if (now - l.from > LASTS) l.end();

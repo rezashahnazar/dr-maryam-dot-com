@@ -9,8 +9,10 @@ let db: Promise<IDBDatabase> | undefined;
 const opened = () => (db ??= new Promise((ok, no) => {
   const r = indexedDB.open("clinic", 1);
   r.onupgradeneeded = () => { r.result.createObjectStore("device"); r.result.createObjectStore("queue", { keyPath: "id" }); };
-  r.onsuccess = () => ok(r.result);
-  r.onerror = () => no(r.error);
+  // Closed by the browser to free room, or opened newer in another tab: opened again at the next need.
+  r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { r.result.close(); db = undefined; }; ok(r.result); };
+  r.onerror = () => { db = undefined; no(r.error); };
+  r.onblocked = () => { db = undefined; no(new Error("blocked")); };
 }));
 async function run<T>(store: "device" | "queue", mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const t = (await opened()).transaction(store, mode), req = work(t.objectStore(store));

@@ -9,6 +9,7 @@ import type { Lang } from "@/content/lang";
 import { isId, many, one, type Q } from "./db";
 import { call, LineDown, askedToWait } from "./line";
 import { demo } from "./mode";
+import { note } from "./note";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 
@@ -96,10 +97,10 @@ export async function ring(q: Q, who: Holder, bell: Bell, o: { until: Date | nul
       else if (res.status === 404 || res.status === 410) await end("gone");
       // The browser's service does not accept our key for this address. Only turning it on again helps.
       else if (res.status === 401 || res.status === 403) await end("key");
-      else { out.wait = Math.max(out.wait ?? 0, wait ?? 0); console.error("A push was not taken", res.status); }
+      else { out.wait = Math.max(out.wait ?? 0, wait ?? 0); note("A push was not taken", res.status); }
     } catch (e) {
       out.wait ??= 0;
-      if (!(e instanceof LineDown)) { console.error("A push could not be made", e instanceof Error ? e.name : e); await end("broken"); }
+      if (!(e instanceof LineDown)) { note("A push could not be made", e); await end("broken"); }
     }
   }));
   return out;

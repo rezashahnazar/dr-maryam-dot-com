@@ -691,7 +691,7 @@ export const SkinAtlas = (() => {
       const off = was ? x => lerp(was(x), now(x), m) : now;
       const Y = (x, y) => (y >= DZ ? y : y < YS ? y + off(x) : y + (off(x) * (DZ - y)) / (DZ - YS));
 
-      const s = Math.min(W / cam.w, H / cam.h), vw = W / s, vh = H / s;
+      const s = Math.max(Math.min(W / cam.w, H / cam.h), W / (X1 - X0)), vw = W / s, vh = H / s;
       const x0 = clamp(cam.x - vw / 2, X0, Math.max(X0, X1 - vw));
       const y0 = vh >= Y1 ? (Y1 - vh) / 2 : clamp(cam.y - vh / 2, 0, Y1 - vh);
       ctx.setTransform(1, 0, 0, 1, 0, 0);

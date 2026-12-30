@@ -17,6 +17,7 @@ import { need } from "../../session";
 import { CampaignEdit } from "../../ui/campaign";
 import { Act, Sheet } from "../../ui/client";
 import { Empty, Hidden, money, Panel, Top } from "../../ui/parts";
+import { markOf } from "@/lib/same";
 
 const n = (x: number) => faDigits(x);
 const state = (c: Campaign) => (c.state === "draft" ? "پیش‌نویس" : c.state === "on" ? "روشن" : c.state === "stopped" ? `بسته شد، ${near(today(c.ended_at!))}` : near(today(c.signed_at!)));
@@ -92,7 +93,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
           {why.length > 0 && <div title={why.join("، ")}><dt>بقیه</dt><dd className="why">{why[0]}</dd></div>}
         </dl>
         {wrong.length > 0 && <ul className="notice bad">{wrong.map((x) => <li key={x}>{x}</li>)}</ul>}
-        <CampaignEdit key={`${c.id}`} c={{ id: c.id, subject: c.subject, body: c.body, gift: c.gift, giftDays: c.gift_days, hold: c.hold, standing: c.standing }} fit={r.fit} held={r.held} doctor={s.role === "doctor"} ai={ai} club={rules.on} shell={{ before: `سلام ${r.names[0] ?? "سارا رستگار"}،`, button: goTo[c.kind], after: `مطب ${doctor.name}. زیر هر ایمیل لینکی برای قطع آن هست.` }} />
+        <CampaignEdit key={`${c.id}`} c={{ id: c.id, was: markOf(c.subject, c.body, c.gift, c.gift_days, c.hold), subject: c.subject, body: c.body, gift: c.gift, giftDays: c.gift_days, hold: c.hold, standing: c.standing }} fit={r.fit} held={r.held} doctor={s.role === "doctor"} ai={ai} club={rules.on} shell={{ before: `سلام ${r.names[0] ?? "سارا رستگار"}،`, button: goTo[c.kind], after: `مطب ${doctor.name}. زیر هر ایمیل لینکی برای قطع آن هست.` }} />
       </>
     );
   }

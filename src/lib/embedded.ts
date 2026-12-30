@@ -1,5 +1,5 @@
 /** Postgres inside this process, for tests and the demo. One connection, so whoever holds it has it alone. */
-import type { Client, Db } from "./db";
+import { clean, type Client, type Db } from "./db";
 
 export async function embeddedDb(): Promise<Db & { close(): Promise<void> }> {
   const { PGlite } = await import("@electric-sql/pglite");
@@ -12,7 +12,7 @@ export async function embeddedDb(): Promise<Db & { close(): Promise<void> }> {
     return before.then(() => free);
   };
   const run = async (text: string, values?: unknown[]) => {
-    const { rows } = values?.length ? await lite.query(text, values) : { rows: (await lite.exec(text)).at(-1)?.rows ?? [] };
+    const { rows } = values?.length ? await lite.query(text, clean(values)) : { rows: (await lite.exec(text)).at(-1)?.rows ?? [] };
     return { rows: rows as never[] };
   };
   return {

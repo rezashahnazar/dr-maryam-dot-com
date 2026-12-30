@@ -4,7 +4,7 @@ import { officeIds, type OfficeId } from "@/content/practice";
 import { pricesIn } from "@/content/said";
 import { chosen } from "@/lib/chosen";
 import type { Found, Site } from "@/lib/concierge";
-import { hasDb, pool } from "@/lib/db";
+import { hasDb, one, pool } from "@/lib/db";
 import { publicFacts, visitFee } from "@/lib/facts";
 import { askGuide, roomToday, stageOf } from "@/lib/guide";
 import { aiOn } from "@/lib/model";
@@ -23,6 +23,8 @@ export async function GET(req: Request) {
     prices: prices && { asOf: prices.asOf, rows: pricesIn(lang, priced(prices)).flatMap((g) => g.items.map((i) => ({ id: i.id, name: i.name, note: i.note, for: i.for, at: prices.figures[i.id]! }))) },
     faq: [...faq(open, text, lang, { unit: facts.unit, fee: visitFee(facts, lang) })], open, hours: text, fee: visitFee(facts, lang),
   };
+  // What was put together while the database was away knows no booking and no fee. It must not be handed out for the rest of the day.
+  if (hasDb() && !(await one(pool(), "select 1 as up").catch(() => null))) return Response.json(site, { headers: { "Cache-Control": "no-store" } });
   return Response.json(site, { headers: { "Cache-Control": "public, max-age=60, s-maxage=600, stale-while-revalidate=86400" } });
 }
 

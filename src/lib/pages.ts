@@ -17,6 +17,7 @@ import { sitePieces } from "./pieces";
 import { currentPrices } from "./pricebook";
 import { priced } from "./prices";
 import { shareImage } from "./share";
+import { note } from "./note";
 import { bookingOpen, publicHours } from "./site";
 
 export type PublicPage = { path: string; langs: readonly Lang[]; /** A day in Tehran, YYYY-MM-DD. */ changed: string; images: Record<Lang, string[]>; print: string };
@@ -30,7 +31,7 @@ const keptDays = cache(async () => {
     const kept = await one<{ facts: Date | null; hours: Date | null }>(pool(), "select (select at from clinic.settings where key = 'facts') as facts, (select max(at) from clinic.audit where action = 'hours.save') as hours");
     const pairs = await many<{ treatment: string; at: Date }>(pool(), "select treatment, max(coalesce(withdrawn_at, published_at)) as at from clinic.gallery group by treatment");
     return { facts: day(kept?.facts), hours: day(kept?.hours), pairs: Object.fromEntries(pairs.map((p) => [p.treatment, today(p.at)])) };
-  } catch (e) { console.error("The days of the pages could not be read", (e as Error).message); return none; }
+  } catch (e) { note("The days of the pages could not be read", e); return none; }
 });
 /** The latest of these days, and never one still to come. */
 const latest = (...days: (string | null | undefined)[]) => { const now = today(); return days.filter((d): d is string => Boolean(d) && d! <= now).sort().at(-1) ?? factsChecked; };

@@ -3,11 +3,12 @@ import { cache } from "react";
 import { bySlug } from "@/content/treatments";
 import { doctorOnly } from "./access";
 import type { Piece } from "./ai";
-import { channelsOf, connected, sendTo } from "./inbound";
+import { channelsOf, connected, refusedSaid, sendTo } from "./inbound";
 import { channels as channelNames } from "./inbox";
 import { ORIGIN } from "./origin";
 import { hasDb, isId, many, one, pool, type Db, type Q } from "./db";
 import { Refused } from "./refused";
+import { orElse } from "./soon";
 import { log, type Staff } from "./staff";
 
 export type Doubt = { text: string; ok: boolean };
@@ -55,12 +56,12 @@ export async function postPiece(db: Db, s: Staff, id: string, to: string) {
   if (!chat || !connected(to)) throw new Refused("اول کانال را در «تنظیمات، پیام‌های رسیده» وصل کنید.");
   if (p.posted[to]) throw new Refused("این نوشته قبلاً به کانال رفته است.");
   const why = await sendTo(db, to, chat, `${p.caption.trim() || p.title}\n\n${ORIGIN}/read/${p.slug}`);
-  if (why) throw new Refused(`به کانال ${channelNames[to]} نرسید: ${why.slice(0, 120)}. ربات باید در کانال مدیر باشد.`);
+  if (why) throw new Refused(`به کانال ${channelNames[to]} نرسید: ${refusedSaid(why)}. ربات باید در کانال مدیر باشد.`);
   await db.query("update clinic.pieces set posted = posted || jsonb_build_object($2::text, now()) where id = $1", [id, to]);
   await log(db, s.id, "piece.post", { detail: { slug: p.slug, to } });
 }
 export type Page = Pick<Saved, "title" | "body" | "treatment" | "updated_at"> & { slug: string; published_at: Date };
 /** What the site shows. Read once for each page built. */
-export const sitePieces = cache(async (): Promise<Page[]> => (hasDb() ? many<Page>(pool(), "select slug, title, body, treatment, published_at, updated_at from clinic.pieces where published_at is not null and slug is not null order by published_at desc limit 200").catch(() => []) : []));
+export const sitePieces = cache(async (): Promise<Page[]> => (hasDb() ? orElse("Could not read the articles", many<Page>(pool(), "select slug, title, body, treatment, published_at, updated_at from clinic.pieces where published_at is not null and slug is not null order by published_at desc limit 200"), []) : []));
 /** Headings and paragraphs. Nothing in it is ever read as HTML. */
 export const blocks = (body: string) => body.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => (x.startsWith("## ") ? { h: x.slice(3) } : { p: x }));

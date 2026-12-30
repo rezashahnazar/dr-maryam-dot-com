@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import type { State } from "@/app/clinic/actions";
 import { editMember, join, memberOf, useGift as takeGift } from "@/lib/club";
@@ -14,13 +14,15 @@ import { deliver } from "@/lib/notify";
 import { askErase, askMyCode, chooseMine, comingOf, enterByCard, passMyCode, signOutMine, type Mine } from "@/lib/me";
 import { clinicalOn, demo } from "@/lib/mode";
 import { setNews } from "@/lib/news";
+import { note } from "@/lib/note";
 import { anonymous, planOf } from "@/lib/ai";
 import { returnKind, returnsOf } from "@/lib/care";
 import { Refused } from "@/lib/refused";
 import { offers } from "@/lib/schedule";
 import { bookingOpen } from "@/lib/site";
-import { allow, secret, visitorKey } from "@/lib/staff";
+import { allow, giveBack, secret, visitorKey } from "@/lib/staff";
 import { createRequest } from "@/lib/visits";
+import { saidOf } from "@/lib/trouble";
 import { alarmIn, alarmText } from "@/lib/warning";
 import { isOfficeId, offices } from "@/content/practice";
 import { quietHere } from "@/app/quiet";
@@ -32,14 +34,17 @@ let turn = 0;
 async function tried(work: () => Promise<State | void>): Promise<State> {
   try { return (await work()) ?? {}; } catch (e) {
     if (e instanceof Refused) return { error: e.message, n: ++turn };
-    throw e;
+    unstable_rethrow(e);
+    note("A patient's own page could not do something", e);
+    return { error: saidOf(e), n: ++turn };
   }
 }
-const slow = async (what: string, max: number, minutes = 15) => { if (!(await allow(pool(), `${what}:${visitorKey(await headers())}`, max, minutes))) throw new Refused(MANY); };
+/** Counts a try from this address, and gives its key, to be handed back when the try was right. The address is shared by many; each number and each card has its own, tighter limit. */
+const slow = async (what: string, max: number, minutes = 15) => { const key = `${what}:${visitorKey(await headers())}`; if (!(await allow(pool(), key, max, minutes))) throw new Refused(MANY); return key; };
 /** Something only the person whose page it is can do. */
 const own = (work: (db: Db, m: Mine, f: FormData) => Promise<State | void>, max = 30) => async (_: State, f: FormData) => tried(async () => {
   const m = await mine(text(f, "token") || undefined);
-  if (!m) throw new Refused("دوباره وارد شوید.");
+  if (!m) return { error: "از صفحه‌تان خارج شده‌اید. دوباره وارد شوید.", out: "/me", n: ++turn };
   if (!(await allow(pool(), `me:${m.id}`, max, 60))) throw new Refused(MANY);
   return work(pool(), m, f);
 });
@@ -51,11 +56,11 @@ export async function askCode(_: State, f: FormData): Promise<State> {
     if (!mobile) throw new Refused("شماره‌ی موبایل را درست وارد کنید.");
     if (demo()) redirect("/me");
     if (!hasDb() || !mailOn()) throw new Refused("ورود هنوز باز نشده است. با مطب تماس بگیرید.");
-    await slow("mycode", 8);
+    await slow("mycode", 60);
     const token = secret();
     await setAsked(token);
     // Sent after the answer, so the answer takes the same time whether or not anyone was found.
-    after(() => askMyCode(pool(), mobile, token).catch((e) => console.error("A patient's code was not sent", e instanceof Error ? e.message : e)));
+    after(() => askMyCode(pool(), mobile, token).catch((e) => note("A patient's code was not sent", e)));
     redirect("/me/in");
   });
 }
@@ -63,8 +68,8 @@ export async function passCode(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     const token = await askedToken();
     if (!token) redirect("/me");
-    await slow("mypass", 20);
-    const got = await passMyCode(pool(), token, text(f, "code", 20));
+    const key = await slow("mypass", 20), got = await passMyCode(pool(), token, text(f, "code", 20));
+    await giveBack(pool(), key);
     if ("people" in got) redirect("/me/in?who=1");
     await openMine(got.session, "full");
     redirect("/me");
@@ -82,8 +87,9 @@ export async function byCard(_: State, f: FormData): Promise<State> {
   return tried(async () => {
     if (demo()) redirect("/me");
     if (!hasDb()) throw new Refused("ورود هنوز باز نشده است. با مطب تماس بگیرید.");
-    await slow("mycard", 12, 60);
-    await openMine(await enterByCard(pool(), text(f, "card"), text(f, "end", 10)), "club");
+    const key = await slow("mycard", 20, 60), session = await enterByCard(pool(), text(f, "card"), text(f, "end", 10));
+    await giveBack(pool(), key);
+    await openMine(session, "club");
     redirect("/me");
   });
 }
@@ -127,7 +133,7 @@ export async function askMine(question: string, link = ""): Promise<Answer | { e
     return await askGuide(db, "patients", q, m.scope === "full" && clinicalOn() ? await ownPages(db, m) : []);
   } catch (e) {
     if (e instanceof Refused) return { error: e.message };
-    console.error("The guide failed", e instanceof Error ? e.message : e);
+    note("The guide failed", e);
     return alarm ? { kind: "warning", text: alarmText(alarm) } : person;
   }
 }

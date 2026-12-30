@@ -1,5 +1,6 @@
 import { addDays, today } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
+import { note } from "@/lib/note";
 import { closuresFrom, offers } from "@/lib/schedule";
 import { turn } from "@/app/turn";
 
@@ -13,7 +14,7 @@ export async function GET() {
     // Short, because someone else may be booking. The time is checked once more when the request arrives.
     return Response.json({ offers: free, closed }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=30" } });
   } catch (e) {
-    console.error("Could not read the free times", e instanceof Error ? e.message : e);
+    note("Could not read the free times", e);
     return Response.json({ offers: null, closed: [] }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

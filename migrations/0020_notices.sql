@@ -131,7 +131,7 @@ create function clinic.mirror_letter() returns trigger language plpgsql as $$
 begin
   update clinic.notice_sends set
     state = case new.status when 'handed' then case when new.send_at > now() + interval '1 minute' then 'waiting' else 'sent' end when 'failed' then 'failed' when 'dropped' then 'dropped' else 'waiting' end,
-    why = case new.status when 'handed' then case when new.send_at > now() + interval '1 minute' then 'handed' end when 'failed' then 'refused' when 'dropped' then case when why is null or why in ('handed', 'again', 'quiet') then 'over' else why end else case when new.tries > 0 then 'again' end end,
+    why = case new.status when 'handed' then case when new.send_at > now() + interval '1 minute' then 'handed' end when 'failed' then case when new.problem in ('late', 'bounced') then new.problem else 'refused' end when 'dropped' then case when why is null or why in ('handed', 'again', 'quiet') then 'over' else why end else case when new.tries > 0 then 'again' end end,
     tries = new.tries, ref = new.provider_id, send_at = new.send_at, at = now()
     where id = new.id and state not in ('reached', 'opened');
   return null;

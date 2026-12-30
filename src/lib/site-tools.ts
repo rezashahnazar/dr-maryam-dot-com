@@ -19,7 +19,8 @@ import { Refused } from "./refused";
 import { hoursOf, offers } from "./schedule";
 import { wrongWith, type Shape } from "./schema-check";
 import { bookingOpen } from "./site";
-import { allow } from "./staff";
+import { note } from "./note";
+import { allow, giveBack } from "./staff";
 import { createRequest } from "./visits";
 import { dayIn } from "./tools";
 
@@ -35,7 +36,7 @@ export const siteTools: readonly McpTool[] = [
 export async function useSiteTool(db: Db, name: string, input: unknown, visitor: string, later: (work: () => Promise<unknown>) => void): Promise<Done> {
   const t = siteTools.find((x) => x.name === name)!, bad = wrongWith(t.input, input ?? {}), x = (input ?? {}) as Record<string, string | undefined>;
   if (bad) return { ok: false, why: bad };
-  if (!(await allow(db, `site-agent:${visitor}`, 60, 5))) return { ok: false, why: "Too many calls. Wait a few minutes." };
+  if (!(await allow(db, `site-agent:${visitor}`, 240, 5))) return { ok: false, why: "Too many calls. Wait a few minutes." };
   try {
     if (name === "clinic") { const h = await hoursOf(db), f = await factsOf(db); return { ok: true, value: { doctor: doctor.latin, name_fa: doctor.name, specialty: doctor.specialty, board: doctor.boardEn, board_fa: doctor.board, training: doctor.trainingEn, training_fa: doctor.training, medical_council_number: f.council, visit_fee_toman: f.visit, answers_in_english: f.english, offices: officeIds.map((o) => ({ office: o, name: offices[o].name, address: officeIn("fa", o, f.unit[o]).address, address_en: `${officeIn("en", o, f.unit[o]).address}, ${offices[o].nameEn}`, map: offices[o].map, days: offices[o].daysEn, days_fa: offices[o].daysText, hours: h[o], phone: offices[o].tel })), online_booking_open: await bookingOpen(), questions: faq(true).map((q) => ({ q: q.q, a: q.a })), questions_en: faq(true, {}, "en"), site: ORIGIN, site_en: `${ORIGIN}/en` } }; }
     if (name === "treatments") {
@@ -53,17 +54,20 @@ export async function useSiteTool(db: Db, name: string, input: unknown, visitor:
     const open = await bookingOpen(), call = `Online booking is closed. Phone the office: ${officeIds.map((o) => `${o} ${offices[o].tel}`).join(", ")}.`;
     if (name === "open_times") { if (!open) return { ok: true, value: { open: false, note: call } }; const all = await offers(db); return { ok: true, value: { open: true, offices: officeIds.filter((o) => !x.office || o === x.office).map((o) => ({ office: o, days: all[o].map((d) => ({ day: d.day, day_fa: longDay(d.day), times: d.times })) })) } }; }
     if (!open) return { ok: false, why: call };
-    if (!(await allow(db, `site-agent-book:${visitor}`, 6, 60))) return { ok: false, why: "Too many requests from here. Phone the office." };
+    // One company's assistants all call from a few addresses. Only what is saved counts here; each mobile has its own limit.
+    const key = `site-agent-book:${visitor}`;
+    if (!(await allow(db, key, 40, 60))) return { ok: false, why: "Too many requests from here. Phone the office." };
     const read = readRequest({ ...x, day: dayIn(x.day), clock: x.time, lang: x.language }, new Date(), await offers(db));
-    if (!read.ok) return { ok: false, why: { office: "The office is not right.", day: "That day is not on offer. See open_times.", clock: "That time is not on offer. See open_times.", name: "Give the full name, first and last.", mobile: "The mobile is not right; it looks like 09121234567.", email: "The email is not right." }[read.why] };
+    if (!read.ok) return giveBack(db, key).then(() => ({ ok: false as const, why: { office: "The office is not right.", day: "That day is not on offer. See open_times.", clock: "That time is not on offer. See open_times.", name: "Give the full name, first and last.", mobile: "The mobile is not right; it looks like 09121234567.", email: "The email is not right." }[read.why] }));
     const made = await createRequest(db, read.value, "web");
+    if (!made.ok || made.repeat) await giveBack(db, key);
     if (!made.ok) return { ok: false, why: made.why === "taken" ? "Someone has just taken that time. See open_times." : "This number already has three open requests. Phone the office." };
     if (!made.repeat) later(() => tellOffice(db, read.value.office, read.value.day, read.value.lang, made.id));
     const o = offices[read.value.office as OfficeId];
     return { ok: true, value: { status: "requested_not_confirmed", code: made.code, day: read.value.day, day_fa: longDay(read.value.day), time: read.value.clock ?? null, office: o.name, next: `The office will phone ${read.value.mobile} to confirm. Office phone: ${o.tel}.` } };
   } catch (e) {
     if (e instanceof Refused) return { ok: false, why: e.message };
-    console.error("A visitor's tool failed", name, e instanceof Error ? e.message : e);
+    note(`A visitor's tool failed: ${name}`, e);
     return { ok: false, why: `It did not work. The person can use ${ORIGIN}/book or phone the office.` };
   }
 }

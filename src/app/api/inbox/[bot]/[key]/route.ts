@@ -1,5 +1,6 @@
 import { hasDb, pool } from "@/lib/db";
 import { fromBot, isHook } from "@/lib/inbound";
+import { note } from "@/lib/note";
 
 export async function POST(req: Request, { params }: { params: Promise<{ bot: string; key: string }> }) {
   const { bot, key } = await params;
@@ -7,7 +8,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ bot: st
   const u = await req.json().catch(() => null);
   if (!u) return new Response(null, { status: 400 });
   try { await fromBot(pool(), bot, u); } catch (e) {
-    console.error("A bot message was not saved", e instanceof Error ? e.message : e);
+    note("A bot message was not saved", e);
     return new Response(null, { status: 500 });
   }
   return new Response("ok");

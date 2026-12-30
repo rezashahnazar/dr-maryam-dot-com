@@ -4,6 +4,7 @@ import type { OfficeId } from "@/content/practice";
 import { latinDigits } from "./days";
 import { hasDb, one, pool, type Db, type Q } from "./db";
 import { Refused } from "./refused";
+import { orElse } from "./soon";
 import { log, type Staff } from "./staff";
 
 export type Facts = { unit: Partial<Record<OfficeId, string>>; visit: number | null; council: string | null; english: boolean };
@@ -12,7 +13,7 @@ const none: Facts = { unit: {}, visit: null, council: null, english: false };
 export const visitFee = (f: Facts, lang: "fa" | "en") => (f.visit ? (lang === "fa" ? `${f.visit.toLocaleString("fa-IR")} تومان` : `${f.visit.toLocaleString("en-US")} tomans`) : null);
 export const factsOf = async (q: Q): Promise<Facts> => ({ ...none, ...(await one<{ value: Partial<Facts> }>(q, "select value from clinic.settings where key = 'facts'"))?.value });
 /** Read once for each page built, and never in the way of one. */
-export const publicFacts = cache(async (): Promise<Facts> => (hasDb() ? factsOf(pool()).catch(() => none) : none));
+export const publicFacts = cache(async (): Promise<Facts> => (hasDb() ? orElse("Could not read the facts", factsOf(pool()), none) : none));
 
 export async function saveFacts(db: Db, s: Staff, x: { karaj: string; tehran: string; visit: string; council: string; english: boolean }) {
   if (s.role === "assistant") throw new Refused("این کار با شما نیست.");

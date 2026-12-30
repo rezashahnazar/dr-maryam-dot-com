@@ -5,7 +5,9 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { one, type Q } from "./db";
+import { call } from "./line";
 import { html, mailOn, resend } from "./mail";
+import { note } from "./note";
 import { sha } from "./staff";
 
 /** The address in MAIL_FROM. Mail to any other name on the domain is left alone. */
@@ -32,7 +34,7 @@ export async function fetchLetter(id: string): Promise<Letter | undefined> {
 export async function fetchEnclosure(letter: string, id: string) {
   const res = await resend(`/emails/receiving/${encodeURIComponent(letter)}/attachments/${encodeURIComponent(id)}`, {});
   const a = res.ok ? ((await res.json()) as { download_url?: string; content_type?: string; filename?: string }) : undefined;
-  const file = a?.download_url ? await fetch(a.download_url, { signal: AbortSignal.timeout(20_000) }) : undefined;
+  const file = a?.download_url ? await call("mail files", a.download_url, {}, { wait: 20_000, stream: true }) : undefined;
   return file?.ok && file.body ? { body: file.body, type: a!.content_type ?? "" } : undefined;
 }
 /** The letters of the last days, for those Resend could not tell us about. */
@@ -115,17 +117,16 @@ export async function answerLetter(q: Q, to: string, text: string, auto = false)
     headers: { ...(l?.message_id ? { "In-Reply-To": l.message_id, References: [before, l.message_id].filter(Boolean).join(" ").slice(-900).replace(/^[^<]*/, "") } : {}), ...(auto ? { "Auto-Submitted": "auto-replied" } : {}) },
   }) }).catch((e: Error) => e);
   if (res instanceof Response && res.ok) return null;
-  const why = res instanceof Response ? `${res.status} ${((await res.json().catch(() => ({}))) as { message?: string }).message ?? ""}`.trim() : res.message;
-  console.error("An answer was not taken", why.slice(0, 120));
-  return why;
+  note("An answer was not taken", res instanceof Response ? res.status : res);
+  return res instanceof Response ? String(res.status) : "slow";
 }
 
 /* asking Resend to tell us */
 export type Hook = { url: string; id?: string; secret?: string; /** What Resend tells us of. Missing on one that was opened when only letters coming in were asked for. */ events?: string[] };
 export async function openMailbox(url: string, old?: Hook): Promise<Hook | string> {
-  const res = await resend("/webhooks", { method: "POST", body: JSON.stringify({ endpoint: url, events: ["email.received"] }) }).catch(() => null);
-  const out = ((await res?.json().catch(() => null)) ?? {}) as { id?: string; signing_secret?: string; message?: string };
-  if (!res?.ok || !out.id || !out.signing_secret) return out.message ?? `${res?.status ?? "no answer"}`;
+  const res = await resend("/webhooks", { method: "POST", body: JSON.stringify({ endpoint: url, events: ["email.received", "email.bounced", "email.complained"] }) }).catch(() => null);
+  const out = ((await res?.json().catch(() => null)) ?? {}) as { id?: string; signing_secret?: string };
+  if (!res?.ok || !out.id || !out.signing_secret) return res ? String(res.status) : "slow";
   if (old?.id) await resend(`/webhooks/${encodeURIComponent(old.id)}`, { method: "DELETE" }).catch(() => null);
   return { url, id: out.id, secret: out.signing_secret };
 }

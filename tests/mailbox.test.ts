@@ -5,6 +5,7 @@ import { many, one, type Db } from "@/lib/db";
 import { connect, fromResend, isMailbox, sweepLetters, takeLetter } from "@/lib/inbound";
 import { closeMessage, letterOf, messages } from "@/lib/inbox";
 import { byMachine, enclosures, forUs, nameIn, ownWords, plain, readable, type Letter } from "@/lib/mailbox";
+import { forgetLines } from "@/lib/line";
 import { followupLetter } from "@/lib/mail";
 import { addPatient } from "@/lib/patients";
 import { embeddedDb } from "@/lib/embedded";
@@ -26,7 +27,7 @@ const letter = (o: Partial<Letter> = {}): Letter => ({ id: "l1", from: "mina@mai
 type Sent = { url: string; method: string; body: Record<string, never>; headers: Record<string, string> };
 let sent: Sent[] = [], box: Record<string, Letter> = {}, down = false;
 beforeEach(() => {
-  sent = []; box = {}; down = false;
+  sent = []; box = {}; down = false; forgetLines();
   Object.assign(process.env, { RESEND_API_KEY: "k", MAIL_FROM: `مطب <${ME}>`, CLINICAL_RECORDS: "on" });
   vi.stubGlobal("fetch", async (u: string, init: RequestInit = {}) => {
     const url = String(u), s = { url, method: init.method ?? "GET", body: typeof init.body === "string" ? JSON.parse(init.body) : {}, headers: (init.headers ?? {}) as Record<string, string> };
@@ -97,7 +98,7 @@ describe("letters in the list", () => {
   it("believes only calls signed with the secret Resend gave", async () => {
     await refused(connect(db, desk, "email"));
     await connect(db, doctor, "email");
-    expect(sent.find((s) => s.url.endsWith("/webhooks"))!.body).toEqual({ endpoint: expect.stringMatching(/\/api\/inbox\/email$/), events: ["email.received"] });
+    expect(sent.find((s) => s.url.endsWith("/webhooks"))!.body).toEqual({ endpoint: expect.stringMatching(/\/api\/inbox\/email$/), events: ["email.received", "email.bounced", "email.complained"] });
     const at = String(Math.floor(Date.now() / 1000)), raw = "{}", sign = (t: string, body = raw, key = "top secret") => `v1,${createHmac("sha256", key).update(`msg.${t}.${body}`).digest("base64")}`;
     const h = (sig: string, t = at) => new Headers({ "svix-id": "msg", "svix-timestamp": t, "svix-signature": sig }), old = String(Number(at) - 900);
     expect(await Promise.all([isMailbox(db, raw, h(`v1,AAAA ${sign(at)}`)), isMailbox(db, `${raw} `, h(sign(at))), isMailbox(db, raw, h(sign(at, raw, "other"))), isMailbox(db, raw, h(sign(old), old)), isMailbox(db, raw, new Headers())])).toEqual([true, false, false, false, false]);

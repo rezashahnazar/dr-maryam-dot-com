@@ -7,16 +7,22 @@ import { many, pool } from "@/lib/db";
 import { receiptsOf } from "@/lib/me";
 import { clinicalOn } from "@/lib/mode";
 import { intakeOf, intakeQuestions } from "@/lib/passes";
+import { note } from "@/lib/note";
 import { allow } from "@/lib/staff";
 import { mine } from "../session";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), money = (n: number) => `${n.toLocaleString("fa-IR")} تومان`;
-/** Everything the clinic holds that is theirs to have, as one page that opens anywhere and prints. Sent as a form, so no key is ever in the address. */
+/** A page of its own, because this answer opens beside the one they came from. */
+const said = (words: string, status: number) => new Response(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>فایل من</title></head><body style="max-width:520px;margin:13vh auto;padding:0 20px;font:16px/2 Tahoma,sans-serif;color:#21161a"><p>${words}</p><p><a href="/me" style="color:#651d32">بازگشت به صفحه‌ی من</a></p></body></html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 export async function POST(req: Request) {
+  try { return await fileOf(req); } catch (e) { note("A patient's file was not made", e); return said("فایل آماده نشد. مشکل از طرف ماست. چند دقیقه بعد دوباره امتحان کنید.", 500); }
+}
+/** Everything the clinic holds that is theirs to have, as one page that opens anywhere and prints. Sent as a form, so no key is ever in the address. */
+async function fileOf(req: Request) {
   if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return new Response(null, { status: 403 });
   const link = (await req.formData().catch(() => null))?.get("token"), m = await mine(typeof link === "string" && link ? link : undefined), db = pool();
   if (!m || m.scope !== "full") return new Response(null, { status: 303, headers: { Location: "/me" } });
-  if (!(await allow(db, `mefile:${m.id}`, 10, 60))) return new Response("Too many requests", { status: 429 });
+  if (!(await allow(db, `mefile:${m.id}`, 10, 60))) return said("این فایل را چند بار پشت سر هم گرفته‌اید. یک ساعت بعد دوباره امتحان کنید.", 429);
   const health = clinicalOn();
   const [visits, paid, club, all, plan, before] = await Promise.all([
     many<{ day: string; clock: string | null; office: "karaj" | "tehran"; status: string }>(db, "select day, clock, office, status from clinic.visits where patient_id = $1 order by day desc", [m.id]), receiptsOf(db, m.id), memberOf(db, m.id),

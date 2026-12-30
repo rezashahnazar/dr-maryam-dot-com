@@ -13,6 +13,7 @@ import { Face } from "../../ui/cardface";
 import { Act, Sheet } from "../../ui/client";
 import { Members, OpenCard, Rules } from "../../ui/club";
 import { Empty, money, Panel, Tabs, Top } from "../../ui/parts";
+import { markOf } from "@/lib/same";
 
 const share = ([came, of]: [number, number]) => (of < 5 ? null : Math.round((came / of) * 100));
 export default async function Club({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -22,7 +23,7 @@ export default async function Club({ searchParams }: { searchParams: Promise<Rec
     <>
       <Top title="باشگاه">{view === "cards" && boss && (
         <Sheet label="سفارش کارت" title="سفارش کارت" className="btn">
-          <Act action={cardsMake} className="stack">
+          <Act action={cardsMake} className="stack" wait={110_000}>
             <div className="faces">{designs.map((d, i) => <label key={d.id}><input type="radio" name="design" value={d.id} defaultChecked={!i} /><Face shapes={front(d.id)} label={d.name} /><span>{d.name}</span></label>)}</div>
             <div className="seg">{([["member", "عضویت"], ["gift", "هدیه"]] as const).map(([k, name], i) => <label key={k}><input type="radio" name="kind" value={k} defaultChecked={!i} /><span>{name}</span></label>)}</div>
             <div className="cols"><label className="f"><span>تعداد</span><input name="n" inputMode="numeric" required defaultValue={faDigits(100)} /></label><label className="f"><span>یادداشت</span><input name="note" maxLength={120} autoComplete="off" /></label></div>
@@ -76,6 +77,6 @@ export default async function Club({ searchParams }: { searchParams: Promise<Rec
       join (select visit_id, sum(toman) as n from clinic.charges where void_at is null group by 1) b on b.visit_id = m.visit_id join clinic.charges c on c.visit_id = m.visit_id and c.void_at is null left join clinic.treatments t on t.id = c.treatment_id group by 1`, [today()]);
     const by: Record<string, number> = {};
     for (const x of paid) { const g = (x.item && groupOf(x.item)) || OTHER; by[g] = (by[g] ?? 0) + x.n; }
-    return <Rules rules={rules} paid={by} all={(await whatIf(db, rules)).paid} days={(["karaj", "tehran"] as const).flatMap((o) => offices[o].days.map((d) => ({ key: `${o}.${d}`, name: week.find((w) => w.day === d)!.full })))} />;
+    return <Rules rules={rules} was={markOf(rules)} paid={by} all={(await whatIf(db, rules)).paid} days={(["karaj", "tehran"] as const).flatMap((o) => offices[o].days.map((d) => ({ key: `${o}.${d}`, name: week.find((w) => w.day === d)!.full })))} />;
   }
 }

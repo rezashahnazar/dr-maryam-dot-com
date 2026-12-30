@@ -3,12 +3,11 @@
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { reach, Unreached } from "@/client/reach";
+import { trouble } from "@/content/trouble";
 
-const call = async <T,>(body: object) => {
-  const r = await fetch("/clinic/passkey", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), out = (await r.json().catch(() => ({}))) as T & { why?: string };
-  if (!r.ok) throw new Error(out.why || "انجام نشد. دوباره امتحان کنید.");
-  return out;
-};
+const call = <T,>(body: object) => reach<T>("/clinic/passkey", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { wait: 20_000 })
+  .catch((e: Unreached) => { throw new Error(e.said || (e.why === "refused" || e.why === "out" ? "انجام نشد. دوباره امتحان کنید." : trouble[e.why])); });
 const can = () => window.isSecureContext && browserSupportsWebAuthn();
 /** Closing the phone's own question is a choice, not a fault. */
 const said = (e: unknown) => (e instanceof Error ? (e.name === "NotAllowedError" || e.name === "AbortError" ? "" : e.name === "InvalidStateError" ? "این دستگاه قبلاً ثبت شده است." : /[\u0600-\u06ff]/.test(e.message) ? e.message : "روی این دستگاه نشد.") : "");

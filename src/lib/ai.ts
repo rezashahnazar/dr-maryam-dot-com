@@ -15,6 +15,7 @@ import { isId, many, one, type Db, type Q } from "./db";
 import { tellPlan } from "./mail";
 import { clinicalOn, demo } from "./mode";
 import { aiOn, complete, list, mayTellPatient, modelName, numbersIn, objectIn, onlyNumbersFrom, str } from "./model";
+import { note } from "./note";
 import { careFor, checkinsOf, intakeOf, intakeQuestions, isFiller, signs } from "./passes";
 import { notesOf, patientOf } from "./patients";
 import { isItem, itemName } from "./pricebook";
@@ -237,7 +238,7 @@ export async function readAhead(db: Db, limit = 40) {
     try {
       if (!off.includes("open")) out.open += await findOpen(db, id);
       if (!off.includes("brief") && (await prepareBrief(db, id))) out.briefs++;
-    } catch (e) { console.error("A record was not read ahead", e instanceof Error ? e.message : e); }
+    } catch (e) { note("A record was not read ahead", e); }
   }));
   return out;
 }

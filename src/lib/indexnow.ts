@@ -6,6 +6,7 @@
 import { at } from "@/content/lang";
 import { one, type Q } from "./db";
 import { demo } from "./mode";
+import { note } from "./note";
 import { ORIGIN } from "./origin";
 import { publicPages } from "./pages";
 
@@ -34,4 +35,4 @@ export async function announce(q: Q, send: typeof fetch = fetch): Promise<number
   return changed.length;
 }
 /** The same, for places where nothing may wait for it or fail because of it. */
-export const announceQuietly = (q: Q) => announce(q).then(() => {}, (e: Error) => console.error("Search engines were not told", e.message));
+export const announceQuietly = (q: Q) => announce(q).then(() => {}, (e) => note("Search engines were not told", e));

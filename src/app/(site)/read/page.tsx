@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -13,12 +12,13 @@ import { today } from "@/lib/days";
 import { changedOn } from "@/lib/pages";
 import { base, breadcrumbs, graph, pageList, webPage } from "@/lib/schema";
 import { publicHours } from "@/lib/site";
+import { nothingHere } from "@/lib/soon";
 
 const about = { title: "خواندنی‌ها درباره‌ی پوست، مو و زیبایی", description: `نوشته‌های ${doctor.name}، متخصص پوست و مو در کرج و تهران، درباره‌ی پوست، مو و زیبایی، به زبان ساده.` };
 export const metadata: Metadata = pageMeta({ ...about, path: "/read" });
 export default async function Read() {
   const all = await sitePieces();
-  if (!all.length) notFound();
+  if (!all.length) nothingHere();
   const trail = trailTo("fa", ["خواندنی‌ها", "/read"]);
   return (
     <>

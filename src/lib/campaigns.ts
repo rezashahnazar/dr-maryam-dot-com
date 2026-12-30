@@ -148,20 +148,20 @@ const key = () => Array.from(randomBytes(10), (b) => "abcdefghjkmnpqrstuvwxyz234
 async function enroll(db: Db, c: Campaign, now = new Date()) {
   const day = today(now), list = (await people(db, c, day)).filter((p) => fits(p, Boolean(c.gift))), at = polite(now), rules = c.gift ? await clubRules(db) : null;
   let sent = 0;
-  for (const p of list) await transaction(db, async (q) => {
+  for (const p of list) sent += await transaction(db, async (q) => {
     const k = key(), off = held(c, p.id);
     // At the ceiling for news in all media together, they are neither written to nor counted among those held back.
-    if (!(await newsLeft(q, p.id))) return;
-    if (!(await one(q, "select 1 from clinic.patients where id = $1 and news and not exists (select 1 from clinic.outbox where campaign_id = $2 and email = $3 and created_at > now() - interval '21 days') for share", [p.id, c.id, p.email]))) return;
-    if (!(await one(q, `insert into clinic.campaign_people (campaign_id, patient_id, arm, key, at) values ($1, $2, $3, $4, $5) on conflict (campaign_id, patient_id) do update set arm = excluded.arm, key = excluded.key, at = excluded.at, opened_at = null where clinic.campaign_people.at < $5::timestamptz - interval '180 days' returning 1`, [c.id, p.id, off ? "held" : "sent", k, now]))) return;
-    if (off) return;
+    if (!(await newsLeft(q, p.id))) return 0;
+    if (!(await one(q, "select 1 from clinic.patients where id = $1 and news and not exists (select 1 from clinic.outbox where campaign_id = $2 and email = $3 and created_at > now() - interval '21 days') for share", [p.id, c.id, p.email]))) return 0;
+    if (!(await one(q, `insert into clinic.campaign_people (campaign_id, patient_id, arm, key, at) values ($1, $2, $3, $4, $5) on conflict (campaign_id, patient_id) do update set arm = excluded.arm, key = excluded.key, at = excluded.at, opened_at = null where clinic.campaign_people.at < $5::timestamptz - interval '180 days' returning 1`, [c.id, p.id, off ? "held" : "sent", k, now]))) return 0;
+    if (off) return 0;
     if (c.gift && rules?.on) await giveFor(q, rules, { patient: p.id, toman: c.gift, tag: `campaign:${c.id}:${day}`, why: c.name, ends: addDays(day, c.gift_days ?? 30) }, day);
     const link = c.kind === "friends" && p.invite ? `${ORIGIN}/f/${p.invite}` : `${ORIGIN}/g/${k}`;
     const told = await notify(q, "news.letter", { to: { patient: p.id }, about: `campaign:${c.id}`, key: `${c.id} ${k}`, at, campaign: c.id, href: new URL(link).pathname, words: { title: c.subject, letter: { subject: c.subject, body: letterOf(c, { name: p.name, link, stop: stopLink(p.news_key) }, day) } } }, now);
     // The gift and their place among the counted belong to the letter. Without it, nothing of this happened.
     if (!told.went) throw new Unreached();
-    sent++;
-  }).catch((e) => { if (!(e instanceof Unreached)) throw e; });
+    return 1;
+  }).catch((e) => { if (!(e instanceof Unreached)) throw e; return 0; });
   return sent;
 }
 class Unreached extends Error {}

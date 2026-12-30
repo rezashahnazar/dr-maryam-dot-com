@@ -9,6 +9,7 @@ import { isIP } from "node:net";
 import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { clinicalOn } from "./mode";
 import { notify } from "./notify";
+import { note } from "./note";
 import { ORIGIN } from "./origin";
 import { Refused } from "./refused";
 import { wrongWith } from "./schema-check";
@@ -197,7 +198,7 @@ export async function useTool(db: Db, a: Agent, name: string, input: unknown): P
     return { ok: true, value: t.kind === "write" ? await doAs(db, a.s, t, input ?? {}, a.name) : await through.run({ agent: a.name }, () => runTool(db, a.s, t, input ?? {})) };
   } catch (e) {
     if (e instanceof Refused) return { ok: false, why: e.message };
-    console.error("A tool failed", name, e instanceof Error ? e.message : e);
+    note(`A tool failed: ${t.name}`, e);
     return { ok: false, why: "It did not work. Try again, or do it in the app." };
   }
 }

@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { guideAsk, guideMark } from "../actions";
+import { ask as askClinic, THINKING } from "./client";
 import { AiMark } from "./mark";
 
 /** Asks the guide as a patient would, and says whether it answered well. */
 export function Trial() {
   const [busy, go] = useTransition(), [q, setQ] = useState(""), [out, setOut] = useState<{ text?: string; error?: string; id?: string; go?: string }>({}), [done, setDone] = useState(false);
-  const ask = (e: React.FormEvent) => { e.preventDefault(); go(async () => { const f = new FormData(); f.set("question", q); setDone(false); setOut(await guideAsk({}, f)); }); };
-  const mark = (good: boolean) => go(async () => { const f = new FormData(); f.set("id", out.id ?? ""); f.set("good", good ? "yes" : "no"); await guideMark({}, f); setDone(true); });
+  const ask = (e: React.FormEvent) => { e.preventDefault(); go(async () => { const f = new FormData(); f.set("question", q); setDone(false); setOut(await askClinic(guideAsk, {}, f, THINKING)); }); };
+  const mark = (good: boolean) => go(async () => { const f = new FormData(); f.set("id", out.id ?? ""); f.set("good", good ? "yes" : "no"); const s = await askClinic(guideMark, {}, f); if (s.error) setOut((x) => ({ ...x, error: s.error })); else setDone(true); });
   return (
     <div className="stack">
       <form className="set" onSubmit={ask}><input value={q} onChange={(e) => setQ(e.target.value)} maxLength={400} required aria-label="سؤال آزمایشی" placeholder="سؤالی که بیمار ممکن است بپرسد" /><button className="btn ai" type="submit" disabled={busy}><AiMark busy={busy} quiet />بپرسید</button></form>

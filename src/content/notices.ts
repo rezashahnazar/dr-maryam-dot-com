@@ -154,11 +154,11 @@ const all = {
     fa: { title: "یک بیمار علامت هشدار ثبت کرد", line: "به او گفته شده که همین حالا تماس بگیرد.", letter: { subject: "یک بیمار علامت هشدار ثبت کرد", body: "برنامه‌ی مطب را باز کنید. به بیمار گفته شده که همین حالا تماس بگیرد." } },
   },
   "warning.unopened": {
-    name: "هشداری که پزشک باز نکرده", to: "office", kind: "now", wakes: true, via: ["app", "push", "email"], href: "/clinic", hours: 48, outbox: "doctor", bell: "یک بیمار منتظر است و پزشک هنوز ندیده",
+    name: "هشداری که پزشک باز نکرده", to: "office", kind: "now", wakes: true, via: ["app", "push", "email"], href: "/clinic", hours: 48, outbox: "climb", bell: "یک بیمار منتظر است و پزشک هنوز ندیده",
     fa: { title: "پزشک هنوز هشدار یک بیمار را ندیده است", line: "به پزشک زنگ بزنید، یا خودتان با بیمار تماس بگیرید.", letter: { subject: "پزشک هنوز هشدار یک بیمار را ندیده است", body: "{دقیقه} دقیقه پیش یک بیمار علامت هشدار ثبت کرد و پزشک هنوز آن را باز نکرده است. به پزشک زنگ بزنید، یا برنامه را باز کنید و خودتان با بیمار تماس بگیرید." } },
   },
   "warning.waits": {
-    name: "هشداری که هیچ‌کس باز نکرده", to: "admin", kind: "now", wakes: true, via: ["app", "push", "email"], href: "/clinic", hours: 48, outbox: "doctor", bell: "هشداری در مطب باز نشده مانده",
+    name: "هشداری که هیچ‌کس باز نکرده", to: "admin", kind: "now", wakes: true, via: ["app", "push", "email"], href: "/clinic", hours: 48, outbox: "climb", bell: "هشداری در مطب باز نشده مانده",
     fa: { title: "هشدار یک بیمار هنوز باز نشده است", line: "به پزشک یا مطب زنگ بزنید.", letter: { subject: "هشدار یک بیمار هنوز باز نشده است", body: "{دقیقه} دقیقه پیش یک بیمار علامت هشدار ثبت کرد و هنوز کسی آن را باز نکرده است. به پزشک یا مطب زنگ بزنید." } },
   },
   summary: { name: "خلاصه‌ی هر صبح", to: "one", kind: "know", via: ["email"], given: true, href: "/clinic", hours: 14, outbox: "digest", bell: "خلاصه‌ی امروز مطب", fa: { title: "خلاصه‌ی امروز", line: "" } },

@@ -113,6 +113,8 @@ const rank: Record<string, number> = { done: 4, arrived: 3, confirmed: 2, new: 1
 export async function apply(db: Db, rows: readonly Row[], side: Side): Promise<Applied> {
   const out: Applied = { done: 0, later: [], touched: [], conflicts: 0, visits: [] }, touched = new Set<string>(), came: { t: string; k: string }[] = [];
   await transaction(db, async (c) => {
+    // From the beginning, if it has to run again.
+    Object.assign(out, { done: 0, later: [], conflicts: 0, visits: [] }); touched.clear();
     await c.query("select set_config('clinic.sync', 'on', true), set_config('clinic.sync_from', $1, true)", [side.from]);
     const order = [...rows].sort((a, b) => synced.findIndex((t) => t.name === a.t) - synced.findIndex((t) => t.name === b.t));
     for (const row of order) {

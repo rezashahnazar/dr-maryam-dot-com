@@ -21,6 +21,7 @@ import { isId, many, one, transaction, type Db, type Q } from "./db";
 import { flush, moment } from "./mail";
 import { media, type Parcel, type Person, type Prefs } from "./media";
 import { decide, nextTry, type Span, type Verdict } from "./notice-rules";
+import { note } from "./note";
 import { ORIGIN } from "./origin";
 import { alive, theirs } from "./push";
 import { closedOn, closuresFrom, hoursOf } from "./schedule";
@@ -48,11 +49,13 @@ export type Telling<E extends EventId> = Common
   & (Events[E] extends { given: true } ? { words: Words; facts?: Facts } : { facts?: Facts });
 type Loose = Common & { to?: To; staff?: string; office?: OfficeId | null; words?: Words; facts?: Facts };
 /** How many people it goes to, how many had been told already, and whether it broke. */
+/** The call itself was wrong. Its words are ours, about an event and never about a person, so the log may carry them. */
+class Misuse extends TypeError { constructor(readonly what: string) { super(what); } }
 export type Told = { went: number; again: number; people: number; failed?: true };
 
 export async function notify<E extends EventId>(q: Q, event: E, x: Telling<E>, now = new Date()): Promise<Told> {
   const work = (c: Q) => tell(c, event, x as Loose, now);
-  const broke = (e: unknown): Told => { console.error("Nobody was told", event, e instanceof Error ? e.message.slice(0, 160) : ""); return { went: 0, again: 0, people: 0, failed: true }; };
+  const broke = (e: unknown): Told => { note(`Nobody was told: ${e instanceof Misuse ? e.what : event}`, e); return { went: 0, again: 0, people: 0, failed: true }; };
   // What it is told about must stand, whatever happens here. One line of a pool can be given back; the pool itself cannot.
   if (!("release" in q)) return transaction(q as Db, work).catch(broke);
   await q.query("savepoint told");
@@ -154,13 +157,13 @@ function letterFor(id: EventId, l: Letter, f: Facts, p: Person): Letter {
 
 async function tell(q: Q, id: EventId, x: Loose, now: Date): Promise<Told> {
   const e = events[id] as Event | undefined;
-  if (!e || !isEvent(id)) throw new TypeError(`no such event: ${id}`);
-  if (e.to === "patient" ? !x.to : e.to === "one" ? !isId(x.staff) : false) throw new TypeError(`${id}: nobody named`);
-  if (Boolean(e.given) !== Boolean(x.words)) throw new TypeError(e.given ? `${id}: words are missing` : `${id}: its words are in the catalogue`);
+  if (!e || !isEvent(id)) throw new Misuse(`no such event: ${id}`);
+  if (e.to === "patient" ? !x.to : e.to === "one" ? !isId(x.staff) : false) throw new Misuse(`${id}: nobody named`);
+  if (Boolean(e.given) !== Boolean(x.words)) throw new Misuse(e.given ? `${id}: words are missing` : `${id}: its words are in the catalogue`);
   const base = wordsOf(id, x.to?.lang ?? "fa"), missing = e.given ? [] : [...new Set(asksFor([base.title, base.line, base.letter?.subject, base.letter?.body].join(" ")))].filter((t) => !LOOSE.includes(t as Token) && x.facts?.[t as Token] === undefined);
-  if (x.about && !/^[a-z]{2,12}:[\w:-]{1,80}$/.test(x.about)) throw new TypeError(`${id}: about is not like "visit:<id>"`);
-  if (missing.length) throw new TypeError(`${id}: not told ${missing.join(", ")}`);
-  if (x.href && !/^\/(?![/\\])/.test(x.href)) throw new TypeError(`${id}: a link leads out`);
+  if (x.about && !/^[a-z]{2,12}:[\w:-]{1,80}$/.test(x.about)) throw new Misuse(`${id}: about is not like "visit:<id>"`);
+  if (missing.length) throw new Misuse(`${id}: not told ${missing.join(", ")}`);
+  if (x.href && !/^\/(?![/\\])/.test(x.href)) throw new Misuse(`${id}: a link leads out`);
 
   const r = await practiceOf(q), office = x.office ?? null, at = x.at ?? now, until = x.until === undefined ? new Date(at.getTime() + e.hours * 36e5) : x.until;
   const people = (e.to === "patient" ? [await patientFor(q, x.to!, r.news.days)].filter((p) => p !== null) : await staffFor(q, e, x)).filter((p) => p.staff?.id !== x.not || !p.staff);
@@ -260,7 +263,7 @@ export async function deliver(db: Db, now = new Date()): Promise<{ sent: number;
         if (e.kind !== "news" && got.why !== "gone" && got.why !== "no-device") lost++;
         await end("failed", got.why);
       } catch (err) {
-        console.error("A notice was not handed over", s.medium, err instanceof Error ? err.message.slice(0, 120) : "");
+        note(`A notice was not handed over: ${s.medium}`, err);
         await end("waiting", "again", { at: new Date(now.getTime() + nextTry(s.tries)) }).catch(() => {});
       }
     } }));
@@ -299,7 +302,7 @@ const shared = globalThis as unknown as { clinicTick?: Promise<unknown>; clinicT
 export function tick(db: Db, every = 15_000): Promise<unknown> {
   if (shared.clinicTick || Date.now() - (shared.clinicTicked ?? 0) < every) return shared.clinicTick ?? Promise.resolve();
   shared.clinicTicked = Date.now();
-  return (shared.clinicTick = isDue(db).then((due) => (due ? deliver(db) : null)).catch((e: Error) => console.error("What was due stayed behind", e.message)).finally(() => { shared.clinicTick = undefined; }));
+  return (shared.clinicTick = isDue(db).then((due) => (due ? deliver(db) : null)).catch((e) => note("What was due stayed behind", e)).finally(() => { shared.clinicTick = undefined; }));
 }
 
 /* what became of it */

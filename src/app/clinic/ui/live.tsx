@@ -2,9 +2,12 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { loadAgain } from "@/client/again";
 import { fastLinks, fetchWhole } from "@/client/fast";
 import { listen, type Heard } from "@/client/line";
 import { useTop } from "@/client/top";
+import { typed } from "@/client/typed";
+import { NextStep } from "./client";
 
 /**
  * What makes the clinic feel like an app on the device and not like pages on the internet: a link opens its screen without
@@ -18,8 +21,8 @@ const QUICK = 9_000, SLOW = 40_000, IDLE = 120_000;
 const SURE = 60_000, AWAY = 30 * 60_000;
 
 export function Live() {
-  const top = useTop(), router = useRouter(), path = usePathname(), query = useSearchParams().toString(), [going, go] = useTransition(), [off, setOff] = useState(false);
-  const warm = useRef(new Map<string, string>()), pressed = useRef<HTMLAnchorElement | null>(null), seen = useRef<{ n: string; v: string } | null>(null), asked = useRef<string | null>(null), due = useRef(false), check = useRef<() => void>(() => {});
+  const top = useTop(), router = useRouter(), path = usePathname(), query = useSearchParams().toString(), [going, go] = useTransition(), [off, setOff] = useState<"line" | "clinic" | "out" | null>(null);
+  const warm = useRef(new Map<string, string>()), pressed = useRef<HTMLAnchorElement | null>(null), seen = useRef<{ n: string; v: string } | null>(null), asked = useRef<string | null>(null), due = useRef(false), first = useRef<string | null>(null), check = useRef<() => void>(() => {});
 
   // Links.
   useEffect(() => {
@@ -82,20 +85,22 @@ export function Live() {
   // Changes made by others, the connection, and a new version of the app.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>, misses = 0, gone = false, touched = Date.now(), last = 0;
-    const typing = () => Boolean(document.querySelector("dialog[open]") || (document.activeElement as HTMLElement | null)?.matches("input,textarea,select"));
+    const typing = () => Boolean(typed() || document.querySelector("dialog[open]") || (document.activeElement as HTMLElement | null)?.matches("input,textarea,select"));
     const again = () => { if (typing()) { due.current = true; return; } due.current = false; router.refresh(); };
-    const hear = (x: Heard) => {
+    const hear = async (x: Heard) => {
       const was = seen.current, now = { n: x.n ?? was?.n ?? "", v: x.v ?? was?.v ?? "" };
       if (misses >= 2) again();
-      misses = 0; setOff(false);
+      misses = 0; setOff(null);
       seen.current = now;
       if (x.t) dispatchEvent(new CustomEvent("clinic:told", { detail: x.t }));
       // A new version is taken when nobody is in the middle of something.
-      if (was?.v && was.v !== now.v && !typing()) { location.reload(); return; }
+      first.current ??= now.v;
+      if (first.current !== now.v && !typing() && (await loadAgain())) return;
       // The change is announced a moment before it can be read.
       if (was?.n && was.n !== now.n) setTimeout(again, 600); else if (due.current) again();
     };
-    const line = listen("/clinic/live", hear, () => location.reload());
+    const out = () => { line.close(); clearTimeout(timer); if (typing()) { setOff("out"); timer = setTimeout(beat, SLOW); } else location.reload(); };
+    const line = listen("/clinic/live", (x) => void hear(x), out);
     const beat = async () => {
       clearTimeout(timer);
       if (gone) return;
@@ -104,17 +109,18 @@ export function Live() {
         if (last - touched > AWAY) line.close(); else line.open();
         try {
           const r = await fetch("/clinic/pulse", { cache: "no-store", signal: AbortSignal.timeout(8_000) });
-          if (r.status === 401) { location.reload(); return; }
-          if (!r.ok) throw new Error();
-          hear((await r.json()) as Heard);
-        } catch { if (++misses >= 2 || !navigator.onLine) setOff(true); }
+          // Signed out. Someone in the middle of writing hears it, and goes to the door when they choose to.
+          if (r.status === 401) { out(); return; }
+          if (!r.ok) { if (++misses >= 2) setOff("clinic"); throw null; }
+          await hear((await r.json()) as Heard);
+        } catch (e) { if (e !== null && (++misses >= 2 || !navigator.onLine)) setOff("line"); }
       } else line.close();
       if (!gone) timer = setTimeout(beat, misses ? 5_000 : !line.polls ? SURE : Date.now() - touched > IDLE ? SLOW : QUICK);
     };
     check.current = () => { if (Date.now() - last > 2_500) void beat(); };
     const hand = () => { const slept = Date.now() - touched > IDLE; touched = Date.now(); if (slept) void beat(); };
     const wake = () => { if (!document.hidden) touched = Date.now(); void beat(); };
-    const cut = () => { line.close(); setOff(true); };
+    const cut = () => { line.close(); setOff("line"); };
     void beat();
     document.addEventListener("visibilitychange", wake); addEventListener("online", wake); addEventListener("offline", cut); addEventListener("pagehide", line.close);
     document.addEventListener("pointerdown", hand, { passive: true }); document.addEventListener("keydown", hand);
@@ -124,7 +130,7 @@ export function Live() {
   return (
     <>
       <div className="going" data-on={going || undefined} aria-hidden="true" />
-      <div className="line-off" role="status">{off && <p>اینترنت قطع است. چیزی که می‌نویسید می‌ماند. <a href="/clinic/offline">کار بدون اینترنت</a></p>}</div>
+      <div className="line-off" role="status">{off && <p>{off === "out" ? <>از برنامه خارج شده‌اید. چیزی که نوشته‌اید می‌ماند. <NextStep to="/clinic/login" /></> : <>{off === "line" ? "اینترنت قطع است." : "برنامه چند لحظه جواب نمی‌دهد."} چیزی که می‌نویسید می‌ماند. <a href="/clinic/offline">کار بدون اینترنت</a></>}</p>}</div>
     </>
   );
 }
