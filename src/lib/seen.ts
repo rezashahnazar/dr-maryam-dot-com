@@ -14,7 +14,7 @@ const BOT = /bot\b|bot[/ ;]|crawl|spider|slurp|scrap|preview|externalhit|faceboo
 export const isBot = (agent: string | null) => !agent || agent.length < 20 || BOT.test(agent);
 
 export type Hit = { page: string; source: Source; step: Step };
-const PLAIN = new Set(["/", "/book", "/prices", "/before-after", "/privacy", "/treatments", "/read"]);
+const PLAIN = new Set(["/", "/book", "/prices", "/before-after", "/privacy", "/treatments", "/read", "/ask", "/gift"]);
 /** One page, whichever language it was read in. Anything that is not a page of this site is nobody's business and is dropped. */
 export function pageOf(path: unknown): string | null {
   if (typeof path !== "string" || path.length > 90) return null;
@@ -24,7 +24,7 @@ export function pageOf(path: unknown): string | null {
   if (part === "treatments") return bySlug(slug) ? p : null;
   if (part === "offices") return isOfficeId(slug) ? p : null;
   // Whether there is such an article is looked at when the sums are written.
-  return part === "read" && /^[a-z0-9][a-z0-9-]{2,60}$/.test(slug) ? p : null;
+  return (part === "read" || part === "ask") && /^[a-z0-9][a-z0-9-]{2,60}$/.test(slug) ? p : null;
 }
 /** Only what is known is read, whatever a browser sends, and no more than a page could ever send at once. */
 export function readHits(raw: unknown): Hit[] {
@@ -45,7 +45,7 @@ export async function flushSeen(q: Q, day = today()) {
   waiting.clear();
   if (!rows.length) return;
   await q.query(`insert into clinic.site_days (day, page, source, step, n) select $2, r.page, r.source, r.step, r.n from jsonb_to_recordset($1::jsonb) as r(page text, source text, step text, n int)
-    where r.page not like '/read/%' or exists (select 1 from clinic.pieces p where p.published_at is not null and '/read/' || p.slug = r.page) order by 2, 3, 4
+    where r.page !~ '^/(read|ask)/' or exists (select 1 from clinic.pieces p where p.published_at is not null and '/read/' || p.slug = r.page) or exists (select 1 from clinic.questions p where p.published_at is not null and '/ask/' || p.slug = r.page) order by 2, 3, 4
     on conflict (day, page, source, step) do update set n = clinic.site_days.n + excluded.n`, [JSON.stringify(rows), day]);
 }
 /* Someone who wants to spoil the numbers is slowed down by a count in memory that is never written anywhere. */

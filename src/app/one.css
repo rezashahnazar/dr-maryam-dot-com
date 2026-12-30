@@ -1,0 +1,33 @@
+/* pages that one person sends to another: an invitation, a time beside theirs, a gift, a subject to follow */
+.sent-page{max-width:460px;margin:3vh auto 0;display:grid;gap:12px}
+.me .sent-page>section{padding:24px 20px}
+.sent-page h1{font-size:var(--t7);line-height:1.6;text-wrap:balance}
+.sent-page .lead{margin-top:6px;color:var(--soft)}
+.sent-page .kick{font-size:var(--t2);font-weight:500;color:var(--wine)}
+.sent-page dl{display:grid;gap:2px;margin-top:16px;padding:8px 16px;border-radius:var(--r2);background:var(--fill)}
+.sent-page dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:7px 0}
+.sent-page dt{flex:none;font-size:var(--t2);color:var(--soft)}
+.sent-page dd{font-weight:500;text-align:end}
+.sent-page form{margin-top:16px}
+.sent-page section>form:first-child{margin-top:0}
+.sent-page .acts{gap:8px;margin-top:16px}
+.sent-page .acts .btn{flex:1}
+.sent-page .check{display:flex;align-items:flex-start;gap:10px;font-size:var(--t3);line-height:1.8;cursor:pointer}
+.sent-page .check input{flex:none;width:18px;height:18px;margin-top:5px;accent-color:var(--wine)}
+.sent-page .check small{display:block}
+.sent-page .quietly{font-size:var(--t2);line-height:1.9;color:var(--soft)}
+.sent-page .no{display:flex;justify-content:center;margin-top:4px}
+.sent-page .no form{margin:0}
+.me .sent-page .gift-open{padding:16px;background:var(--hero)}
+.gift-open .turn>span{border-radius:4.2% / 6.6%}
+.gift-open .to{margin-top:20px;padding-inline:4px;font-size:var(--t6);font-weight:600;color:var(--wine)}
+.gift-open .say{margin-top:2px;padding-inline:4px;font-size:var(--t4);line-height:2;white-space:pre-line;overflow-wrap:anywhere}
+.gift-open .by{margin-top:4px;padding-inline:4px;color:var(--soft);font-size:var(--t3)}
+.gift-open .sum{display:flex;align-items:baseline;gap:6px;margin-top:16px;padding-inline:4px}
+.gift-open .sum b{font-size:var(--t8);line-height:1.3;color:var(--ink)}
+.gift-open .sum span{font-size:var(--t2);color:var(--soft)}
+.sent-page .topics-on{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sent-page .topics-on li{padding:5px 12px;border-radius:var(--r1);background:var(--fill);font-size:var(--t2)}
+.pass-on .btn{min-height:44px}
+.me .pass-on .two-acts .btn{background:var(--fill)}
+.sent-page p{text-wrap:pretty}

@@ -34,12 +34,14 @@ const ENDS = ["هایشان", "هایش", "هایم", "هایی", "های", "ه�
 const exact = (w: string) => COMMON.has(w) || /^\d/.test(w) || !/\p{Script=Arabic}/u.test(w);
 /** An ordinary word with an ending on it: "نوبتش", "فیلرها". */
 const bent = (w: string) => ENDS.some((e) => w.length - e.length >= 3 && w.endsWith(e) && COMMON.has(w.slice(0, -e.length))) || (/^(?:نمی|می|ن|ب)/.test(w) && COMMON.has(w.replace(/^(?:نمی|می|ن|ب)/, "")));
+/** For whoever takes names out of words that a stranger typed: a first name, a word that names whoever comes after it, and a word that names nobody. */
+export const isGiven = (w: string) => GIVEN.has(w), isTitle = (w: string) => TITLES.has(w), isPlain = (w: string) => !GIVEN.has(w) && (exact(w) || bent(w));
 
 /* numbers that point to one person, wherever they stand */
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, EMAIL = /[^\s@<>،,()]+@[^\s@<>،,()]*[^\s@<>،,().]/g, LONG = /[+۰-۹٠-٩0-9][۰-۹٠-٩0-9 \u200c-]{6,}[۰-۹٠-٩0-9]/g, DAY = /^(?:20|13|14)\d\d-\d\d-\d\d/;
 const mobileIn = (raw: string) => { const d = latinDigits(raw).replace(/\D/g, "").replace(/^(?:0098|98)(?=9\d{9}$)/, "0"); return /^0?9\d{9}$/.test(d) ? (d.length === 10 ? `0${d}` : d) : null; };
 /** The letter of the mark for each kind of record number. */
-const LETTER: Record<string, string> = { patient_id: "P", visit_id: "V", return_id: "R", message_id: "T", checkin_id: "H", line_id: "L", batch_id: "B", product_id: "G", campaign_id: "K", article_id: "A", wait_id: "Q" };
+const LETTER: Record<string, string> = { patient_id: "P", visit_id: "V", return_id: "R", message_id: "T", checkin_id: "H", line_id: "L", batch_id: "B", product_id: "G", campaign_id: "K", article_id: "A", wait_id: "Q", question_id: "S", gift_id: "F" };
 const TAG = /\[[A-Z]\d+\]/g;
 type Known = { id: string | null; name: string; words: string[]; mine: boolean };
 

@@ -68,10 +68,12 @@ const config: NextConfig = {
     { source: "/clinic/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/clinic" }] },
     { source: "/me/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/me" }] },
     {
-      source: "/:private(clinic|me|my|c|g|n|how|visit|sooner|paper)/:path*",
+      source: "/:private(clinic|me|my|c|g|n|f|with|follow|how|visit|sooner|paper)/:path*",
       headers: secret,
     },
     { source: "/en/:private(visit|sooner)/:path*", headers: secret },
+    // Asking for a gift is a page for everyone; a gift itself is one person's.
+    { source: "/gift/:key([a-z0-9]+)", headers: secret },
     // Doors for programs and for the staff's own agents. They keep their own rules for how long an answer may be held.
     { source: "/:door(oauth|api|mcp)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     // Pictures for shared links and the site's signs keep their address when they are made again, so a day is long enough.
@@ -83,7 +85,7 @@ const config: NextConfig = {
   // Addresses from the earlier sites.
   redirects: async () => [
     // An office computer serves the clinic app only.
-    ...(process.env.CLINIC_HUB === "1" ? ["/", "/book", "/prices", "/treatments/:path*", "/offices/:path*", "/en/:path*"].map((source) => ({ source, destination: "/clinic", permanent: false })) : []),
+    ...(process.env.CLINIC_HUB === "1" ? ["/", "/book", "/prices", "/treatments/:path*", "/offices/:path*", "/en/:path*", "/ask/:path*", "/gift/:path*", "/with/:path*", "/f/:path*", "/follow/:path*"].map((source) => ({ source, destination: "/clinic", permanent: false })) : []),
     { source: "/desk/:path*", destination: "/clinic", permanent: false },
     { source: "/gallery", destination: "/treatments", permanent: true },
     { source: "/auth/:path*", destination: "/book", permanent: false },

@@ -8,6 +8,7 @@ import { officeIds, officeOn, type OfficeId } from "@/content/practice";
 import { careIn, doctorIn, officeIn, treatmentIn } from "@/content/said";
 import { bySlug } from "@/content/treatments";
 import { words } from "@/content/words";
+import { closeness } from "@/lib/alike";
 import { cardsFor, firstFree, understand, type Card, type Found, type Site } from "@/lib/concierge";
 import { addDays, dayIn, digitsIn, today, weekdayOf } from "@/lib/days";
 import { dateIn, toman } from "@/lib/prices";
@@ -104,7 +105,7 @@ function Inside({ lang, c, site, live }: { lang: Lang; c: Card; site: Site; live
     case "written": return <><h3>{c.q}</h3><p>{c.a}</p></>;
     case "mine": return <><h3>{w.mine}</h3><p>{w.mineText}</p><div className="acts"><a className="btn" href="/me">{w.enter}</a></div></>;
     case "doctor": { const d = doctorIn(lang); return <><h3>{d.name}</h3><p>{d.title}. {d.training}.</p></>; }
-    case "person": return <><h3>{w.person}</h3><Phones lang={lang} /></>;
+    case "person": return <><h3>{w.person}</h3><Phones lang={lang} />{lang === "fa" && site.ask && <a className="link" href="/ask">یا از خود دکتر بپرسید</a>}</>;
   }
 }
 
@@ -114,11 +115,14 @@ const BARE: Site = { prices: null, faq: [], open: false, hours: { karaj: null, t
 /** `site` is undefined while it is on its way and null when it could not be read. The same card keeps its place while someone types on, so only what is new moves in. */
 export function Answers({ lang, shown, site, live }: { lang: Lang; shown: Shown; site: Site | null | undefined; live: Live | null }) {
   const w = words[lang].ask, f = shown.found, waits = site === undefined && f && ["price", "pay", "result", "time"].includes(f.need), cards = !f && shown.text ? [] : cardsFor(f, site ?? BARE);
+  // Someone may have asked her the very same.
+  const near = lang === "fa" ? (site?.asked ?? []).map((x) => ({ x, n: closeness(shown.q, x.q) })).filter((x) => x.n >= 0.42).sort((a, b) => b.n - a.n).slice(0, 2).map((x) => x.x) : [];
   if (shown.warning) return <div className="card warn" role="alert"><p>{shown.warning}</p><Phones lang={lang} /></div>;
   return (
     <>
       {shown.helped && !shown.text && <p className="helped"><AiMark quiet />{w.helped}</p>}
       {shown.text && <div className="card made"><p className="helped"><AiMark />{w.from}</p><p>{shown.text.text}</p>{shown.text.page && <a className="link" href={shown.text.page.href}>{shown.text.page.title}</a>}</div>}
+      {near.length > 0 && <div className="card asked"><h3>دکتر به این پاسخ داده</h3><ul className="links">{near.map((x) => <li key={x.href}><a href={x.href}><b>{x.q}</b><span>{x.a}</span></a></li>)}</ul></div>}
       {waits && <p className="helped wait" role="status">{w.reading}</p>}
       {cards.filter((c) => !waits || c.kind === "treatments").map((c, i) => <div className={`card ${c.kind}`} key={JSON.stringify(c)} style={{ ["--i" as string]: i }}><Inside lang={lang} c={c} site={site ?? BARE} live={live} /></div>)}
     </>

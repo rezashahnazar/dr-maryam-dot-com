@@ -251,3 +251,20 @@
 .course .over{color:var(--soft)}
 .course .over small{color:var(--green)}
 .course .done-tick{color:var(--green)}
+/* invitations, a family's visits, subjects to follow */
+.me .asks-me{background:var(--hero)}
+.me .asks-me .acts{gap:8px;margin-top:14px}
+.me .asks-me .acts>*{flex:1}
+.me .asks-me .btn.ghost{background:#fff}
+.me .wards ul{display:grid;gap:4px;margin-top:8px}
+.me .wards li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:var(--r2);background:var(--fill)}
+.me .wards li>div{min-width:0}
+.me .wards :is(b,a,small){display:block}
+.me .wards a{font-size:var(--t3)}
+.me .btn.small{flex:none;min-height:40px;padding:0 14px;font-size:var(--t2)}
+.me .ties li{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:var(--t3)}
+.me .topic-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.me .topic-picks button{min-height:38px;padding:0 14px;border-radius:var(--r1);background:var(--fill);font-size:var(--t3);transition:background-color var(--fast) ease,color var(--fast) ease}
+.me .topic-picks button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.me .pass-on .btn.wide{min-height:46px}
+.me :is(li,.asks-me):has(form[data-now=gone]){display:none}

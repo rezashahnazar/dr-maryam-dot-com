@@ -16,7 +16,7 @@ const FIRST = ["آوا", "یاسمن", "کیمیا", "نیلوفر", "شقایق
 const roll = (seed: number) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 export async function growthDemo(db: Db, { doctor }: { doctor: Staff }, now = today()) {
-  const q = db.query, links = await many<{ id: string }>(db, "select id from clinic.links order by slug");
+  const q = db.query, links = await many<{ id: string }>(db, "select id from clinic.links where about is null order by slug");
   // Eighty-odd people whose first visit lies somewhere in the last fourteen months, a few more in each season.
   type P = { n: number; name: string; mobile: string; office: OfficeId; found: Source | null; link: string | null; email: boolean; news: boolean; asked: boolean; first: number; friend: string | null };
   const people: P[] = [], visits: { id: string; n: number; day: string; clock: string; office: OfficeId; status: string; link: string | null; friend: string | null; found: Source | null }[] = [], from: (Source | "link")[] = ["link", "link", "instagram", "friend", "google", "google", "friend", "instagram", "doctor", "map", "link", "passer"];

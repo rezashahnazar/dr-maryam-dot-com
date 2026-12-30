@@ -149,4 +149,16 @@ export const article = (p: { slug: string; title: string; published_at: Date; up
   datePublished: p.published_at.toISOString(), dateModified: p.updated_at.toISOString(), author: { "@id": personId }, publisher: { "@id": practiceId }, ...(about && { about: { "@type": about.condition ? "MedicalTherapy" : "MedicalProcedure", "@id": treatmentId(about.slug), name: doneName("fa", about), url: url("fa", `/treatments/${about.slug}`) } }),
 });
 
+/**
+ * One question and her answer. Not a QAPage: that is for pages where visitors answer one another, and here only she does.
+ * It is a medical page with one question on it, answered, signed and dated by her. Nothing says who asked.
+ */
+export const answerPage = (a: { slug: string; title: string; answer: string; published_at: Date; updated_at: Date }, description: string, about?: Treatment) => ({
+  ...webPage({ path: `/ask/${a.slug}`, name: a.title, description, changed: a.updated_at.toISOString() }), "@type": ["MedicalWebPage", "FAQPage"], specialty: DERMATOLOGY, audience: { "@type": "MedicalAudience", audienceType: "Patient" },
+  author: { "@id": personId }, datePublished: a.published_at.toISOString(),
+  ...(about && { about: { "@type": about.condition ? "MedicalTherapy" : "MedicalProcedure", "@id": treatmentId(about.slug), name: doneName("fa", about), url: url("fa", `/treatments/${about.slug}`) } }),
+  mainEntity: [{ "@type": "Question", "@id": `${ORIGIN}/ask/${a.slug}#question`, name: a.title, acceptedAnswer: { "@type": "Answer", text: a.answer, url: `${ORIGIN}/ask/${a.slug}`, inLanguage: "fa-IR", datePublished: a.published_at.toISOString(), dateModified: a.updated_at.toISOString(), author: { "@id": personId } } }],
+  speakable: { "@type": "SpeakableSpecification", cssSelector: ["h1", ".reply-of"] },
+});
+
 export const graph = (...nodes: object[]) => ({ "@context": "https://schema.org", "@graph": nodes });

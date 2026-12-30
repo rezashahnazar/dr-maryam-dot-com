@@ -14,6 +14,7 @@ import { embeddedDb } from "./embedded";
 import { financeDemo } from "./finance-demo";
 import { growthDemo } from "./growth-demo";
 import { personText } from "./guide";
+import { demoCommunity } from "./demo-community";
 import { demoNotices } from "./demo-notices";
 import { applyMigrations } from "./migrate";
 import { addPhoto } from "./photos";
@@ -219,6 +220,8 @@ export async function demoDb(): Promise<Db> {
     const input = { batch_id: shelf.id, kind: "count", quantity: shelf.left - 1, note: "شمارش آخر هفته" };
     await q("insert into clinic.agent_asks (agent_id, staff_id, tool, input, lines, at) values ($1, $2, 'adjust_stock', $3, $4, now() - interval '25 minutes')", [agent.id, doctor.id, JSON.stringify(input), JSON.stringify(await count.say!({ db, s: doctor }, input as never))]);
   }
+  // What people do together on the site and around it
+  await demoCommunity(db, demoStaff, (n) => id(3, n));
   // The books of the last year, last, because they are counted from everything above
   await financeDemo(db, demoStaff);
   await growthDemo(db, demoStaff);

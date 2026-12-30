@@ -12,16 +12,19 @@ import { cardsMake } from "../../actions";
 import { Face } from "../../ui/cardface";
 import { Act, Sheet } from "../../ui/client";
 import { Members, OpenCard, Rules } from "../../ui/club";
+import { GiftNew, Gifts } from "../../ui/community/desk";
+import { isOpen } from "@/lib/community";
+import { giftsWaiting } from "@/lib/gifts";
 import { Empty, money, Panel, Tabs, Top } from "../../ui/parts";
 import { markOf } from "@/lib/same";
 
 const share = ([came, of]: [number, number]) => (of < 5 ? null : Math.round((came / of) * 100));
 export default async function Club({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await need(), q = await searchParams, db = pool(), boss = s.role !== "assistant", rules = await clubRules(db);
-  const view = q.view === "cards" || (boss && q.view === "rules") ? q.view : boss && !rules.on && !q.view ? "rules" : "members";
+  const gifts = await isOpen(db, "gifts"), wait = gifts ? await giftsWaiting(db) : 0, view = q.view === "cards" || q.view === "gifts" || (boss && q.view === "rules") ? q.view : boss && !rules.on && !q.view ? "rules" : "members";
   return (
     <>
-      <Top title="باشگاه">{view === "cards" && boss && (
+      <Top title="باشگاه">{view === "gifts" && gifts && rules.on && <GiftNew s={s} />}{view === "cards" && boss && (
         <Sheet label="سفارش کارت" title="سفارش کارت" className="btn">
           <Act action={cardsMake} className="stack" wait={110_000}>
             <div className="faces">{designs.map((d, i) => <label key={d.id}><input type="radio" name="design" value={d.id} defaultChecked={!i} /><Face shapes={front(d.id)} label={d.name} /><span>{d.name}</span></label>)}</div>
@@ -31,9 +34,10 @@ export default async function Club({ searchParams }: { searchParams: Promise<Rec
           </Act>
         </Sheet>
       )}</Top>
-      <Tabs guide="club-tabs" base="/clinic/club" now={view} items={[["members", "اعضا"], ["cards", "کارت‌ها"], ...(boss ? [["rules", "قانون‌ها"]] as [string, string][] : [])]} />
+      <Tabs guide="club-tabs" base="/clinic/club" now={view} items={[["members", "اعضا"], ["cards", "کارت‌ها"], ["gifts", <>هدیه‌ها{wait > 0 && <b className="n">{faDigits(wait)}</b>}</>], ...(boss ? [["rules", "قانون‌ها"]] as [string, string][] : [])] as [string, React.ReactNode][]} />
       {view === "members" && <MembersView />}
       {view === "cards" && <Cards />}
+      {view === "gifts" && <Gifts s={s} />}
       {view === "rules" && <RulesView />}
     </>
   );

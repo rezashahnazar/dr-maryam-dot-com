@@ -9,6 +9,7 @@ import { reviewRules } from "@/lib/reviews";
 import type { Staff } from "@/lib/staff";
 import { newsCap } from "../../actions";
 import { Act } from "../client";
+import { SiteParts } from "../community/desk";
 import { Panel } from "../parts";
 import { Time } from "../time";
 import { Flip } from "./client";
@@ -18,7 +19,7 @@ const n = (x: number) => faDigits(x);
 export async function Control({ s }: { s: Staff }) {
   const db = pool(), [js, r, club, reviews, desk] = await Promise.all([journeys(db), practiceOf(db), clubRules(db), reviewRules(db), deskMay(db)]), on = !r.news.off;
   const Line = ({ name, side, href, state }: { name: string; side: string; href: string; state: boolean }) => <li className={state && on ? "on" : ""}><a href={href}><i aria-hidden="true" /><span><b>{name}</b>{side && <small>{side}</small>}</span><span /><em>{!state ? "خاموش" : on ? "روشن" : "متوقف"}</em></a></li>;
-  return (
+  return (<>
     <div className="two even">
       <div className="col">
         <section className="panel" data-guide="growth-stop"><div className="switch-line"><span><b>{on ? "ایمیل‌های خبر و پیشنهاد می‌روند" : "همه‌ی ایمیل‌های خبر و پیشنهاد متوقف است"}</b><small>با یک کلید، همه همان لحظه می‌ایستد و هر چه در راه است برمی‌گردد. تأیید نوبت، یادآوری و احوال‌پرسی به کار خودش ادامه می‌دهد.</small></span><Flip action="stop" on={on} label="ایمیل‌های خبر و پیشنهاد" /></div></section>
@@ -48,5 +49,6 @@ export async function Control({ s }: { s: Staff }) {
         </Panel>
       </div>
     </div>
-  );
+    <SiteParts stopped={!on} />
+  </>);
 }

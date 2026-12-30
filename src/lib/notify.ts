@@ -28,7 +28,7 @@ import { closedOn, closuresFrom, hoursOf } from "./schedule";
 import { sha, type Alert, type Role } from "./staff";
 
 /* what a caller says */
-type To = { patient?: string | null; visit?: string | null; /** Where the record has no address, or another one. */ email?: string | null; name?: string; lang?: Lang | null };
+type To = { patient?: string | null; visit?: string | null; /** Where the record has no address, or another one. */ email?: string | null; name?: string; lang?: Lang | null; /** Someone who left an address to hear about one subject. Their own yes, confirmed from that address, stands for the yes to news. */ follow?: string };
 type Words = { title?: string; line?: string; letter?: Letter };
 type Common = {
   /** What it is about, such as `visit:<id>`. When that matter ends the notice goes. */
@@ -103,7 +103,15 @@ const hears = (to: Audience, ticked: boolean) => to === "office" ? `(s.role = 'a
 const staffFor = (q: Q, e: Pick<Event, "to" | "ticked" | "also">, x: Pick<Loose, "office" | "staff">) => e.to === "one"
   ? staffWho(q, "s.id = $1", [x.staff])
   : staffWho(q, `($1::text is null or true) and (${[e.to, ...(e.also ?? [])].map((a) => hears(a, Boolean(e.ticked))).join(" or ")})`, [x.office ?? null]);
+/** Whoever follows a subject, as long as they still do. What they were told as a patient at the same address counts too. */
+async function followerFor(q: Q, to: To, days: number): Promise<Person | null> {
+  const f = isId(to.follow) ? await one<{ id: string; email: string }>(q, "select id, email from clinic.followers where id = $1 and confirmed_at is not null and left_at is null", [to.follow]) : undefined;
+  if (!f) return null;
+  const ref = `mail:${sha(f.email).slice(0, 24)}`, r = (await one<{ told: number; bounced: boolean }>(q, `select (select count(*)::int from clinic.notices n where n.kind = 'news' and (n.person = $1 or n.patient_id in (select id from clinic.patients where email = $2)) and n.made_at > now() - make_interval(days => $3) and exists (select 1 from clinic.notice_sends s where s.notice_id = n.id and s.state in ('waiting', 'sending', 'sent', 'reached', 'opened'))) as told, ${bad("$2::text")} as bounced`, [ref, f.email, days]))!;
+  return { ref, staff: null, patient: null, visit: null, name: "", lang: "fa", email: f.email, mobile: null, news: true, newsKey: f.id, told: r.told, page: false, bounced: r.bounced, devices: 0, prefs: {}, here: false, stop: `/follow/${f.id}` };
+}
 async function patientFor(q: Q, to: To, days: number): Promise<Person | null> {
+  if (to.follow) return followerFor(q, to, days);
   const p = to.patient ? await one<{ id: string; name: string; email: string | null; mobile: string; news: boolean; news_key: string; lang: Lang | null; told: number; page: boolean }>(q, `select p.id, p.name, p.email, p.mobile, p.news, p.news_key, (select v.lang from clinic.visits v where v.patient_id = p.id order by v.created_at desc limit 1) as lang,
       (select count(*)::int from clinic.notices n where n.patient_id = p.id and n.kind = 'news' and n.made_at > now() - make_interval(days => $2) and exists (select 1 from clinic.notice_sends s where s.notice_id = n.id and s.state in ('waiting', 'sending', 'sent', 'reached', 'opened'))) as told,
       p.email is not null or exists (select 1 from clinic.passes x where x.patient_id = p.id and x.revoked_at is null and x.until > now()) or exists (select 1 from clinic.patient_sessions x where x.patient_id = p.id and x.until > now()) as page
@@ -133,16 +141,19 @@ export async function pauseNews(q: Q, off: boolean) {
   const r = await practiceOf(q);
   await q.query("insert into clinic.settings (key, value) values ('notices', $1) on conflict (key) do update set value = excluded.value, at = now()", [JSON.stringify({ ...r, news: { ...r.news, off } })]);
   if (!off) return 0;
-  const back = await many<{ about: string | null }>(q, `with gone as (update clinic.notice_sends s set state = 'dropped', why = 'paused', words = null, at = now() from clinic.notices n
-        where n.id = s.notice_id and n.kind = 'news' and s.state in ('waiting', 'held') and not exists (select 1 from clinic.outbox o where o.id = s.id and o.status = 'handed' and o.send_at <= now()) returning s.id, n.id as notice, n.about),
+  const back = await many<{ about: string | null; event: string; person: string }>(q, `with gone as (update clinic.notice_sends s set state = 'dropped', why = 'paused', words = null, at = now() from clinic.notices n
+        where n.id = s.notice_id and n.kind = 'news' and s.state in ('waiting', 'held') and not exists (select 1 from clinic.outbox o where o.id = s.id and o.status = 'handed' and o.send_at <= now()) returning s.id, n.id as notice, n.about, n.event, n.person),
       out as (update clinic.outbox o set status = 'dropped' from gone where o.id = gone.id and (o.status = 'waiting' or (o.status = 'handed' and o.send_at > now())))
-    select distinct g.about from gone g where not exists (select 1 from clinic.notice_sends x where x.notice_id = g.notice and x.medium <> 'app' and x.state in ('sending', 'sent', 'reached', 'opened'))`);
+    select distinct g.about, g.event, g.person from gone g where not exists (select 1 from clinic.notice_sends x where x.notice_id = g.notice and x.medium <> 'app' and x.state in ('sending', 'sent', 'reached', 'opened'))`);
   const keys = back.flatMap((x) => (x.about?.startsWith("letter:") ? [x.about.slice(7)] : []));
   if (keys.length) {
     await q.query("update clinic.campaign_people set step = step - 1, next_at = (now() at time zone 'Asia/Tehran')::date where key = any($1) and step > 1 and over_at is null", [keys]);
     // A gift that was given stays given, and its letter stays counted, so that nobody gets two.
     await q.query("delete from clinic.campaign_people x using clinic.campaigns c where c.id = x.campaign_id and x.key = any($1) and x.step = 1 and c.gift is null", [keys]);
   }
+  // Whoever follows a subject is written down with each letter, so that nobody gets it twice. This one never came.
+  const topics = back.filter((x) => x.event === "topic.letter" && x.about);
+  if (topics.length) await q.query("delete from clinic.topic_letters l using clinic.followers f, jsonb_to_recordset($1::jsonb) as g(about text, person text) where f.id = l.follower_id and l.item = g.about and g.person = 'mail:' || left(encode(sha256(convert_to(f.email, 'UTF8')), 'hex'), 24)", [JSON.stringify(topics)]);
   return back.length;
 }
 
@@ -175,7 +186,7 @@ function letterFor(id: EventId, l: Letter, f: Facts, p: Person): Letter {
   const subject = fill(l.subject, f), body = fill(l.body, f), stop = p.newsKey ?? p.visit;
   if (p.staff) return { subject, body: `${body}\n\n${ORIGIN}/clinic` };
   if (!stop || body.includes(`/n/${stop}`)) return { subject, body };
-  const link = `${ORIGIN}/n/${stop}`;
+  const link = `${ORIGIN}${p.stop ?? `/n/${stop}`}`;
   return events[id].kind === "news" ? { subject, body: `${body}\n\n${stopWords}: ${link}` } : { subject, body, choices: link };
 }
 
@@ -235,7 +246,7 @@ async function tell(q: Q, id: EventId, x: Loose, now: Date): Promise<Told> {
 
 /* handing over */
 /** What has come due since the last look. One small question, so it can be asked often. */
-export const DUE = `exists (select 1 from clinic.notice_sends s where s.state in ('waiting', 'sending') and s.send_at <= now() and (s.medium <> 'email' or s.why = 'handed'))`;
+export const DUE = `(exists (select 1 from clinic.notice_sends s where s.state in ('waiting', 'sending') and s.send_at <= now() and (s.medium <> 'email' or s.why = 'handed')) or exists (select 1 from clinic.posts p where p.state = 'waiting' and p.at <= now()))`;
 export const isDue = async (q: Q) => (await one<{ due: boolean }>(q, `select ${DUE} as due`))!.due;
 
 /** Lines that stand still move on: letters whose hour has passed, notices whose hour has come, and what nobody needs any more. */
@@ -329,7 +340,8 @@ const shared = globalThis as unknown as { clinicTick?: Promise<unknown>; clinicT
 export function tick(db: Db, every = 15_000): Promise<unknown> {
   if (shared.clinicTick || Date.now() - (shared.clinicTicked ?? 0) < every) return shared.clinicTick ?? Promise.resolve();
   shared.clinicTicked = Date.now();
-  return (shared.clinicTick = isDue(db).then((due) => (due ? deliver(db) : null)).catch((e) => note("What was due stayed behind", e)).finally(() => { shared.clinicTick = undefined; }));
+  // What goes to her own channels at an hour of its own has no other clock either.
+  return (shared.clinicTick = isDue(db).then(async (due) => { if (due) { await deliver(db); await (await import("./posts")).sendPosts(db); } }).catch((e) => note("What was due stayed behind", e)).finally(() => { shared.clinicTick = undefined; }));
 }
 
 /* what became of it */
@@ -361,7 +373,7 @@ export async function mailEvent(q: Q, e: MailEvent) {
     const lost = await one(q, "update clinic.notice_sends set state = 'failed', why = $2, at = now() where id = $1 and (state <> 'opened') and why is distinct from $2 returning 1", [l.id, why]);
     if (lost && why !== "spam") await tellLost(q);
     // Someone who calls it spam has said no to news as clearly as one can.
-    if (why === "spam") await q.query("update clinic.patients set news = false, news_at = now(), updated_at = now() where email = $1 and news", [l.email]);
+    if (why === "spam") { await q.query("update clinic.patients set news = false, news_at = now(), updated_at = now() where email = $1 and news", [l.email]); await q.query("update clinic.followers set left_at = now() where email = $1 and left_at is null", [l.email]); }
   }
 }
 /** Someone touched it, or opened the thing itself. */

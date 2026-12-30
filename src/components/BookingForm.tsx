@@ -9,16 +9,26 @@ import { officeIds, type OfficeId } from "@/content/practice";
 import { problem } from "@/content/messages";
 import { officeIn } from "@/content/said";
 import { words } from "@/content/words";
+import { beside, stepOf } from "@/lib/beside";
+import { withWords } from "@/content/community";
 import { dayIn, digitsIn } from "@/lib/days";
 import { Ring } from "./Ring";
 import { normalMobile, readEmail, tidyName, validName, type OnOffer } from "@/lib/input";
 
 /** What can be asked for at each office. A day without times is asked for as a day, and the office phones. */
 export type Offered = Record<OfficeId, OnOffer>;
-export type Done = { code: string; office: OfficeId; day: string; clock?: string; /** Known only to whoever has just made it. */ visit?: string };
+export type Done = { code: string; office: OfficeId; day: string; clock?: string; /** Known only to whoever has just made it. */ visit?: string; /** The key of the invitation for whoever comes along. */ with?: string };
 
 /** What was typed stays with the page, so closing the sheet by mistake costs nothing. It goes once the request is saved. */
 let typed: { name?: string; mobile?: string; email?: string } = {};
+
+/** The link for the one who comes along, ready to be sent by whatever they use to talk to each other. */
+export function Along({ lang, link }: { lang: Lang; link: string }) {
+  const w = words[lang].form, [said, setSaid] = useState(""), say = lang === "fa" ? withWords : "I am holding a time for you beside mine. Tell me here whether you are coming.";
+  const url = `${typeof location === "undefined" ? "" : location.origin}/with/${link}`;
+  const send = () => { if (typeof navigator.share === "function") void navigator.share({ text: say, url }).catch(() => {}); else void navigator.clipboard.writeText(`${say}\n${url}`).then(() => setSaid(w.withCopied), () => setSaid(url)); };
+  return <div className="along"><h4>{w.withTitle}</h4><p>{w.withText}</p><button type="button" className="btn wide" onClick={send}>{w.withSend}</button><p className="note" role="status">{said}</p></div>;
+}
 
 /** Both offices and their phones. Shown when online booking is not open. */
 export function CallOffices({ lang }: { lang: Lang }) {
@@ -47,17 +57,18 @@ export function Received({ lang, done, onClose }: { lang: Lang; done: Done; onCl
         <div><dt>{w.code}</dt><dd><bdi dir="ltr">{done.code}</bdi></dd></div>
         <div><dt>{w.phone}</dt><dd><a href={`tel:${office.tel}`}><bdi dir="ltr">{office.phone}</bdi></a></dd></div>
       </dl>
+      {done.with && <Along lang={lang} link={done.with} />}
       {done.visit && <Ring who={{ as: "visit", visit: done.visit }} at="booked" lang={lang} />}
       {onClose ? (
-        <button type="button" className="btn wide" onClick={onClose}>{w.ok}</button>
+        <button type="button" className={done.with ? "btn quiet wide" : "btn wide"} onClick={onClose}>{w.ok}</button>
       ) : (
-        <a className="btn wide" href={at(lang, "/")}>{w.back}</a>
+        <a className={done.with ? "btn quiet wide" : "btn wide"} href={at(lang, "/")}>{w.back}</a>
       )}
     </div>
   );
 }
 
-export function BookingForm({ lang, offers: first, office: start = "karaj", day: on, clock: from, error = "", onDone }: { lang: Lang; offers: Offered; office?: OfficeId; /** A time already chosen elsewhere on the page, kept while it is still free. */ day?: string; clock?: string; error?: string; onDone: (done: Done) => void }) {
+export function BookingForm({ lang, offers: first, office: start = "karaj", day: on, clock: from, error = "", pair = false, onDone }: { lang: Lang; /** Two may come together. */ pair?: boolean; offers: Offered; office?: OfficeId; /** A time already chosen elsewhere on the page, kept while it is still free. */ day?: string; clock?: string; error?: string; onDone: (done: Done) => void }) {
   const id = useId(), w = words[lang].form;
   const [offers, setOffers] = useState(first);
   const [office, setOffice] = useState<OfficeId>(start);
@@ -68,7 +79,8 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
   const [ready, setReady] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => { setReady(true); count("open"); if (clock) count("time"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const own = officeIn(lang, office), times = offers[office].find((o) => o.day === day)?.times ?? null;
+  const [two, setTwo] = useState(false), step = stepOf(officeIds.flatMap((o) => offers[o].map((d) => d.times)));
+  const own = officeIn(lang, office), all = offers[office].find((o) => o.day === day)?.times ?? null, times = two && all ? all.filter((t) => beside(all, t, step)) : all, next = two && clock ? beside(all, clock, step) : null;
 
   const switchTo = (next: OfficeId) => {
     setOffice(next);
@@ -93,14 +105,14 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
     setMessage("");
     try {
       // The same person, office and day is one request, so asking again after a lost answer is safe.
-      const body = await reach<{ code: string; clock?: string; visit?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, via: cameBy() }) }, { wait: 25_000, again: true });
+      const body = await reach<{ code: string; clock?: string; visit?: string; with?: string }>("/api/visits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, via: cameBy() }) }, { wait: 25_000, again: true });
       typed = {};
       count("sent");
-      return onDone({ code: body.code, office, day: data.day, clock: body.clock, visit: body.visit });
+      return onDone({ code: body.code, office, day: data.day, clock: body.clock, visit: body.visit, with: body.with });
     } catch (e) {
       const why = whyNot(e), said = (e as Unreached).said;
       fail(why === "offline" || why === "slow" ? why : said || "server");
-      if (["taken", "day", "clock"].includes(said)) {
+      if (["taken", "day", "clock", "alone"].includes(said)) {
         const fresh = await reach<{ offers: Offered | null }>(`/api/times?at=${Date.now()}`, {}, { wait: 10_000 }).catch(() => null);
         if (fresh?.offers) {
           setOffers(fresh.offers); setClock("");
@@ -153,6 +165,12 @@ export function BookingForm({ lang, offers: first, office: start = "karaj", day:
             ))}
           </div>
         </fieldset>
+      )}
+      {ready && pair && all && (
+        <div className="for-two">
+          <label className="tick"><input type="checkbox" name="together" value="1" checked={two} onChange={(e) => { setTwo(e.target.checked); if (e.target.checked && clock && !beside(all, clock, step)) setClock(""); }} /><span>{w.together}</span></label>
+          {two && <>{next && <p className="note">{w.beside(digitsIn(lang, next))}</p>}<label className="field" htmlFor={`${id}-as`}>{w.as}</label><input className="text" id={`${id}-as`} name="as" maxLength={40} autoComplete="off" /></>}
+        </div>
       )}
       <label className="field" htmlFor={`${id}-name`}>{w.name}</label>
       <input className="text" id={`${id}-name`} name="name" defaultValue={typed.name} autoComplete="name" required minLength={3} maxLength={80} />

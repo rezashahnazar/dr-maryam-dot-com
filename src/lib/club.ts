@@ -90,12 +90,13 @@ export async function join(db: Db, s: Staff | null, patient: string, x: Joining,
   if (!r.on) throw new Refused("باشگاه هنوز باز نشده است.");
   const born = readBorn(x.born ?? "");
   return transaction(db, async (c) => {
-    const friend = x.friend?.trim() ? await friendBy(c, x.friend) : (await one<{ friend: string | null }>(c, "select friend from clinic.visits where patient_id = $1 and friend is not null order by created_at limit 1", [patient]))?.friend ?? null;
+    // Whoever came by an invitation has their own thanks either way. Who invited them is written down only if they said that this one may know.
+    const came = x.friend?.trim() ? undefined : await one<{ friend: string; ok: boolean }>(c, "select friend, friend_ok is distinct from false as ok from clinic.visits where patient_id = $1 and friend is not null order by created_at limit 1", [patient]), friend = x.friend?.trim() ? await friendBy(c, x.friend) : came?.friend ?? null;
     // Only the desk is told that a number is not known here: for anyone else that would answer who is a patient.
     if (s && x.friend?.trim() && !friend) throw new Refused("معرف پیدا نشد. شماره‌ی کارت یا موبایل او را بنویسید.");
     if (friend === patient) throw new Refused("کسی نمی‌تواند خودش را معرفی کند.");
     const fresh = await one(c, `insert into clinic.members (patient_id, invite, friend_of, born_month, born_day, joined_by) values ($1, $2, $3, $4, $5, $6)
-      on conflict (patient_id) do update set left_at = null, born_month = coalesce(excluded.born_month, clinic.members.born_month), born_day = coalesce(excluded.born_day, clinic.members.born_day), updated_at = now() where clinic.members.left_at is not null returning 1`, [patient, letters(6), friend, born?.[0] ?? null, born?.[1] ?? null, s?.id ?? null]);
+      on conflict (patient_id) do update set left_at = null, born_month = coalesce(excluded.born_month, clinic.members.born_month), born_day = coalesce(excluded.born_day, clinic.members.born_day), updated_at = now() where clinic.members.left_at is not null returning 1`, [patient, letters(6), came && !came.ok ? null : friend, born?.[0] ?? null, born?.[1] ?? null, s?.id ?? null]);
     if (!fresh) throw new Refused("از قبل عضو است.");
     if (x.news) await setNews(c, patient, true);
     if (!(await one(c, "select 1 from clinic.cards where patient_id = $1 and kind = 'digital' and state = 'active'", [patient]))) await c.query("insert into clinic.cards (kind, code, number, state, patient_id, given_at, given_by) values ('digital', $1, $2, 'active', $3, now(), $4)", [letters(12), await newNumber(c), patient, s?.id ?? null]);
@@ -227,15 +228,19 @@ export async function undo(c: Q, payment: string, staff: string, why: string) {
 }
 
 /** A visit is over: thanks for coming back near the day, and to whoever sent a new patient. */
-export async function afterVisit(c: Q, v: { id: string; patient: string; day: string; friend: string | null }, staff: string | null) {
+export async function afterVisit(c: Q, v: { id: string; patient: string; day: string; friend: string | null; /** What the friend said about telling whoever invited them. Nothing at all, from before anyone was asked, is no yes. */ allowed?: boolean | null }, staff: string | null) {
   const r = await clubRules(c);
   if (!r.on) return;
   if (r.back && (await isMember(c, v.patient))) {
     const due = await one<{ id: string }>(c, "select id from clinic.returns where patient_id = $1 and kind in ('review', 'repeat') and status <> 'dropped' and created_at::date < $2::date and due between $2::date - 14 and $2::date + 14 order by abs(due - $2::date) limit 1", [v.patient, v.day]);
     if (due) await give(c, r, { patient: v.patient, kind: "return", toman: r.back, tag: `return:${due.id}`, staff }, v.day);
   }
+  // Credit from a friend tells that the friend came. Without their yes there is neither the credit nor a word.
+  if (v.friend && v.allowed === false) return;
   const sent = v.friend ?? (await one<{ f: string | null }>(c, "select friend_of as f from clinic.members where patient_id = $1", [v.patient]))?.f ?? null;
-  if (sent && sent !== v.patient && r.friend.giver && (await isMember(c, sent)) && !(await one(c, "select 1 from clinic.visits where patient_id = $1 and status = 'done' and id <> $2", [v.patient, v.id]))) await give(c, r, { patient: sent, kind: "friend", toman: r.friend.giver, tag: `friend:${v.patient}`, staff }, v.day);
+  if (!sent || sent === v.patient || !(await isMember(c, sent)) || (await one(c, "select 1 from clinic.visits where patient_id = $1 and status = 'done' and id <> $2", [v.patient, v.id]))) return;
+  const got = r.friend.giver ? await give(c, r, { patient: sent, kind: "friend", toman: r.friend.giver, tag: `friend:${v.patient}`, staff }, v.day) : 0;
+  if (v.friend && v.allowed) await notify(c, "friend.came", { to: { patient: sent }, key: `friend ${v.id}`, facts: { note: got ? `${got.toLocaleString("fa-IR")} تومان به اعتبارتان اضافه شد.` : "" } });
 }
 
 /* cards */
@@ -284,18 +289,46 @@ export async function loseCard(db: Db, s: Staff, id: string) {
   await db.query("delete from clinic.patient_sessions where patient_id = $1 and scope = 'club'", [card.patient_id]);
   await log(db, s.id, "club.lost", { patient: card.patient_id });
 }
+/** A gift card without plastic: it exists from the moment it is paid for. Inside that transaction. */
+export async function newGiftCard(c: Q, staff: string, design: string, toman: number) {
+  const number = await newNumber(c);
+  return (await one<{ id: string; code: string; number: string }>(c, "insert into clinic.cards (kind, code, number, design, state, toman, given_at, given_by) values ('gift', $1, $2, $3, 'active', $4, now(), $5) returning id, code, number", [letters(12), number, designs.some((d) => d.id === design) ? design : designs[0].id, toman, staff]))!;
+}
+/** What a gift card costs stands on the buyer's bill and among the day's payments, whatever it is made of. */
+export async function billGift(c: Q, s: Staff, x: { buyer: string; office: string; method: string; toman: number; card: string }) {
+  await c.query("insert into clinic.charges (patient_id, office, day, label, toman, staff_id) values ($1, $2, $3, 'کارت هدیه', $4, $5)", [x.buyer, x.office, today(), x.toman, s.id]);
+  await c.query("insert into clinic.payments (patient_id, office, day, method, toman, staff_id, note) values ($1, $2, $3, $4, $5, $6, $7)", [x.buyer, x.office, today(), x.method, x.toman, s.id, `card:${x.card}`]);
+}
+/** The name its owner wants on their invitation, or none. */
+export async function nameInvite(db: Db, patient: string, as: string) {
+  const name = as.replace(/[<>\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (name && !/^[\p{L}\p{M}\u200c .'-]+$/u.test(name)) throw new Refused("فقط نام بنویسید، بدون شماره و علامت.");
+  if (!(await one(db, "update clinic.members set invite_as = $2, updated_at = now() where patient_id = $1 and left_at is null returning 1", [patient, name || null]))) throw new Refused("اول باید عضو باشگاه باشید.");
+}
+/** The old address leads nowhere from now on. */
+export async function newInvite(db: Db, patient: string) {
+  if (!(await one(db, "update clinic.members set invite = $2, updated_at = now() where patient_id = $1 and left_at is null returning 1", [patient, letters(6)]))) throw new Refused("اول باید عضو باشگاه باشید.");
+}
+/** What a friend sees on an invitation: only the name its owner put there, and what the club's rules say of guests. */
+export async function invitation(q: Q, invite: string): Promise<{ as: string | null; guest: number } | null> {
+  const row = /^[a-z0-9]{6}$/.test(invite) ? await one<{ as: string | null }>(q, "select invite_as as as from clinic.members where invite = $1 and left_at is null", [invite]) : undefined;
+  if (!row) return null;
+  const r = await clubRules(q);
+  return { as: row.as, guest: r.on ? r.friend.guest : 0 };
+}
+export const inviteAs = async (q: Q, patient: string) => (await one<{ as: string | null }>(q, "select invite_as as as from clinic.members where patient_id = $1 and left_at is null", [patient]))?.as ?? null;
 /** A gift card is sold: it is billed and paid by whoever buys it, and carries that amount until someone uses it. */
 export async function sellGift(db: Db, s: Staff, x: { raw: string; buyer: string; toman: number | null; method: string; office: string }) {
   await mayOpen(db, s, x.buyer);
   mayWorkAt(s, x.office);
   if (!x.toman || x.toman < 100_000 || x.toman > 200_000_000) throw new Refused("مبلغ کارت هدیه را وارد کنید.");
   if (!["pos", "card", "cash"].includes(x.method)) throw new Refused("روش پرداخت را انتخاب کنید.");
+  const toman = x.toman;
   await transaction(db, async (c) => {
     if (s.role === "assistant" && (await one(c, "select 1 from clinic.closes where office = $1 and day = $2", [x.office, today()]))) throw new Refused("حساب امروز بسته شده است.");
     const card = await cardBy(c, x.raw);
     if (!card || card.kind !== "gift" || card.state !== "blank") throw new Refused("این کارت هدیه‌ی تازه نیست.");
-    await c.query("insert into clinic.charges (patient_id, office, day, label, toman, staff_id) values ($1, $2, $3, 'کارت هدیه', $4, $5)", [x.buyer, x.office, today(), x.toman, s.id]);
-    await c.query("insert into clinic.payments (patient_id, office, day, method, toman, staff_id, note) values ($1, $2, $3, $4, $5, $6, $7)", [x.buyer, x.office, today(), x.method, x.toman, s.id, `card:${card.id}`]);
+    await billGift(c, s, { buyer: x.buyer, office: x.office, method: x.method, toman, card: card.id });
     if (!(await one(c, "update clinic.cards set state = 'active', toman = $2, given_at = now(), given_by = $3, updated_at = now() where id = $1 and state = 'blank' returning 1", [card.id, x.toman, s.id]))) throw new Refused("این کارت همین حالا فروخته شد.");
     await log(c, s.id, "club.giftcard", { patient: x.buyer, detail: { toman: x.toman, number: card.number } });
   });

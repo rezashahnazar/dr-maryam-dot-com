@@ -6,7 +6,9 @@ import { doctorIn, officeIn } from "@/content/said";
 import { words } from "@/content/words";
 import { publicFacts } from "@/lib/facts";
 import { sitePairs } from "@/lib/gallery";
+import { siteParts } from "@/lib/community";
 import { sitePieces } from "@/lib/pieces";
+import { askPage } from "@/lib/questions";
 import { faDigits } from "@/lib/days";
 import { currentPrices } from "@/lib/pricebook";
 import { Other } from "./Other";
@@ -41,6 +43,8 @@ export async function Footer({ lang = "fa", path }: { lang?: Lang; path: string 
           {(await currentPrices()) && <a href={at(lang, "/prices")}>{w.prices}</a>}
           {fa && (await sitePairs()).length > 0 && <a href="/before-after">قبل و بعد</a>}
           {fa && (await sitePieces()).length > 0 && <a href="/read">خواندنی‌ها</a>}
+          {fa && (await askPage()).shown && <a href="/ask">پرسش و پاسخ</a>}
+          {fa && (await siteParts()).gifts && <a href="/gift">کارت هدیه</a>}
           <a href={at(lang, "/book")}>{w.book}</a>
           {fa && <a href="/me">صفحه‌ی من</a>}
           <a href={doctor.instagram} target="_blank" rel="noopener">{w.instagram}</a>

@@ -12,13 +12,14 @@ export const settings: readonly { group: string; items: readonly Section[] }[] =
 ];
 export const screens: readonly (Section & { href: string })[] = [
   { id: "today", name: "امروز", href: "/clinic" }, { id: "calendar", name: "تقویم", also: "نوبت درخواست منتظر تماس", href: "/clinic/calendar" }, { id: "patients", name: "بیماران", also: "پرونده", href: "/clinic/patients" },
-  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل", href: "/clinic/messages" }, { id: "returns", name: "پیگیری‌ها", also: "برگشت", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت", href: "/clinic/club" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز قسط بدهی رسید بانک گزارش سود", href: "/clinic/money" },
+  { id: "messages", name: "پیام‌ها", also: "ایمیل پاسخ لینک ریل نظر گوگل نشان", href: "/clinic/messages" }, { id: "returns", name: "پیگیری‌ها", also: "برگشت", href: "/clinic/returns" }, { id: "club", name: "باشگاه", also: "وفاداری اعتبار کارت هدیه عضویت هدیه‌ها", href: "/clinic/club" }, { id: "money", name: "حساب", also: "پرداخت هزینه ماه سررسید بستن روز قسط بدهی رسید بانک گزارش سود", href: "/clinic/money" },
   { id: "stock", name: "انبار", also: "بسته کالا موجودی", href: "/clinic/stock" }, { id: "growth", name: "رشد", also: "بازاریابی این هفته بیمار تازه", roles: boss, href: "/clinic/growth" }, { id: "settings", name: "تنظیمات", href: "/clinic/settings" }, { id: "start", name: "شروع کار", also: "تصمیم پرسش اولین قدم", roles: boss, href: "/clinic/start" },
 ];
 /** Parts of the room for growth, for the box that finds things. */
 export const growth: readonly Section[] = [
   { id: "groups", name: "گروه‌های بیماران", also: "وقتش رسیده دیر کرده منظم معرف دسته" }, { id: "letters", name: "کمپین و ایمیل خودکار", also: "کمپین‌ها بازاریابی پیشنهاد خبر خوش‌آمد" }, { id: "fill", name: "پر کردن وقت خالی", also: "روز خلوت لغو" },
-  { id: "sources", name: "منبع بیماران", also: "لینک ریل گوگل اینستاگرام بازدید سایت" }, { id: "plan", name: "تقویم محتوا", also: "ریل کپشن مقاله نوشته استوری" }, { id: "control", name: "کنترل خبر و پیشنهاد", also: "توقف سقف ایمیل" },
+  { id: "sources", name: "منبع بیماران", also: "لینک ریل گوگل اینستاگرام بازدید سایت" }, { id: "plan", name: "تقویم محتوا", also: "ریل کپشن مقاله نوشته استوری" }, { id: "questions", name: "پرسش‌های سایت", also: "از دکتر بپرسید پاسخ امضا دنبال کننده" }, { id: "posts", name: "کانال‌های خودتان", also: "تلگرام بله پست ساعت" }, { id: "reviews", name: "پاسخ به نظرها", also: "گوگل نشان بلد نظر" },
+  { id: "control", name: "کنترل خبر و بخش‌های سایت", also: "پیشنهاد پرسش دعوت هدیه دنبال کردن موضوع با هم بیاییم خانواده هم‌رسانی روشن خاموش توقف سقف ایمیل" },
 ];
 export const may = (x: Section, role: Role) => !x.roles || x.roles.includes(role);
 /** What the finder offers someone in this role. */

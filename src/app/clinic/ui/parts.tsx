@@ -78,6 +78,8 @@ export function BookForm({ offices: mine, who, office, day, back, walkin }: { of
   );
 }
 
+/** Two who come together stand beside each other in the day. */
+const Along = ({ v }: { v: Pick<Visit, "pair"> }) => (v.pair ? <span>{v.pair.open ? "برای همراهش هم وقت نگه داشته شده" : "همراه دارد"}{v.pair.clock && `، ${faDigits(v.pair.clock)}`}</span> : null);
 /** One visit in a day's list, with its next step in reach and the rest behind a menu. */
 export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visit; mine: readonly OfficeId[]; clash?: boolean; record: boolean; known?: { id: string; name: string }[] }) {
   const closed = await shut();
@@ -96,6 +98,7 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
           {v.before === 0 && v.status === "confirmed" && <span>بار اول</span>}
           {v.owed > 0 && <span className="owes">{money(v.owed)} مانده</span>}
           {clash && <span className="bad">هم‌زمان با نوبت دیگر</span>}
+          <Along v={v} />
         </small>
       </div>
       <div className="do">
@@ -147,7 +150,7 @@ export async function VisitRow({ v, mine, clash, record, known = [] }: { v: Visi
 export function RequestRow({ v }: { v: Visit }) {
   return (
     <Row kind="ask" status="new" id={`v-${v.id}`}>
-      <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span></small></div>
+      <div className="who"><b>{v.name}</b><Phone mobile={v.mobile} /><small><span>{longDay(v.day)}</span><span>{offices[v.office].name}</span><Along v={v} /></small></div>
       <Act action={step} className="set" now="gone"><Hidden id={v.id} to="confirmed" /><Time name="clock" required value={v.clock ?? ""} label={`ساعت نوبت ${v.name}`} /><button className="btn small" type="submit">قطعی شد</button></Act>
       <Act action={step} now="gone"><Hidden id={v.id} to="cancelled" /><button className="text" type="submit">لغو</button></Act>
     </Row>

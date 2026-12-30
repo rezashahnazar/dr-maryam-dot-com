@@ -14,3 +14,18 @@ it.each([[["src/app/clinic/clinic.css", "src/app/clinic/growth.css"]], [["src/ap
   }
   expect(again).toEqual([]);
 });
+
+/** Files that one page loads together. A bare name in one of them must not already mean something in another. */
+const TOGETHER = { site: ["src/app/(site)/site.css", "src/app/(site)/together.css", "src/components/share.css"], clinic: ["src/app/clinic/clinic.css", "src/app/clinic/growth.css", "src/app/clinic/ui/community/community.css", "src/components/share.css"], me: ["src/app/me/me.css", "src/app/one.css", "src/components/share.css"] };
+it.each(Object.entries(TOGETHER))("the styles of %s do not share a bare name between files", (_, files) => {
+  const first = new Map<string, string>(), twice: string[] = [];
+  for (const file of files) {
+    let depth = 0;
+    for (const l of readFileSync(file, "utf8").split("\n")) { const name = depth === 0 ? /^\.([a-z][a-z-]*)\{/.exec(l)?.[1] : undefined; if (name) { if (first.has(name) && first.get(name) !== file && !TWICE.includes(name)) twice.push(`.${name} in ${first.get(name)} and ${file}`); first.set(name, file); } depth += (l.match(/\{/g) ?? []).length - (l.match(/\}/g) ?? []).length; }
+  }
+  expect(twice).toEqual([]);
+});
+/** Only the open typeface decides whether figures are set apart (src/app/base.css). */
+it("sets figures through the one variable", () => {
+  for (const file of [...new Set(Object.values(TOGETHER).flat())]) expect(readFileSync(file, "utf8"), file).not.toMatch(/tabular-nums/);
+});

@@ -10,6 +10,6 @@ export function proxy(req: NextRequest) {
   url.pathname = plain;
   return NextResponse.redirect(url, 308);
 }
-const PUBLIC = /^\/(?:en|(?:en\/)?(?:treatments|offices)(?:\/[a-z0-9-]+)?|(?:en\/)?(?:prices|book|privacy)|before-after|read(?:\/[a-z0-9-]+)?|clinic|me)$/;
+const PUBLIC = /^\/(?:en|(?:en\/)?(?:treatments|offices)(?:\/[a-z0-9-]+)?|(?:en\/)?(?:prices|book|privacy)|before-after|read(?:\/[a-z0-9-]+)?|ask(?:\/[a-z0-9-]+)?|gift|clinic|me)$/;
 
-export const config = { matcher: ["/((?!_next/|api/|my/|how/|visit/|sooner/|c/|g/|n/|r/|f/|mcp|oauth|\\.well-known)[^.]*[A-Z][^.]*)"] };
+export const config = { matcher: ["/((?!_next/|api/|my/|how/|visit/|sooner/|c/|g/|n/|r/|f/|with/|follow/|gift/|mcp|oauth|\\.well-known)[^.]*[A-Z][^.]*)"] };

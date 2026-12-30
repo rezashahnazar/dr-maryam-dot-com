@@ -17,7 +17,7 @@ export function shareName(path: string): string | null {
   const [, first, second] = path.split("/");
   if (first === "treatments") return second ? (bySlug(second) ? second : null) : "treatments";
   if (first === "offices") return isOfficeId(second) ? second : null;
-  return first && ["prices", "book", "read", "before-after"].includes(first) ? first : null;
+  return first && ["prices", "book", "read", "before-after", "ask", "gift", "with", "invite"].includes(first) ? first : null;
 }
 
 /** What is in the picture, for someone who cannot see it. */
@@ -30,11 +30,15 @@ function shareAlt(lang: Lang, name: string | null): string {
   if (name === "book") return fa ? `روزهای مطب کرج و تهران ${who.name}` : `The days of the Karaj and Tehran offices of ${who.name}`;
   if (name === "before-after") return `${w.atlas.label("فیلر")}، نیمی پیش از درمان و نیمی پس از آن، کنار نام ${who.name}`;
   if (name === "read") return `نشان و نام ${who.name}`;
+  if (name === "ask") return `موضوع‌هایی که از ${who.name} می‌پرسند، کنار نام او`;
+  if (name === "gift") return `یک هدیه، کنار نشان و نام ${who.name}`;
+  if (name === "invite" || name === "with") return `یک دعوت، کنار نشان و نام ${who.name}`;
   return fa ? `${who.name}، ${who.specialty} ${areas.fa}` : `${who.name}, ${small(who.specialty)} ${areas.en}`;
 }
 
-/** Before-and-after and the articles exist in Persian only, and so do their pictures. */
+/** Pictures of pages that exist in Persian only. */
+const PERSIAN = ["read", "before-after", "ask", "gift", "with", "invite"];
 export function shareImage(lang: Lang, path: string) {
-  const found = shareName(path), name = lang === "en" && (found === "read" || found === "before-after") ? null : found;
+  const found = shareName(path), name = lang === "en" && found && PERSIAN.includes(found) ? null : found;
   return { url: name ? `/og/${lang}/${name}.jpg` : lang === "fa" ? "/og.jpg" : "/og-en.jpg", ...SHARE, alt: shareAlt(lang, name) };
 }

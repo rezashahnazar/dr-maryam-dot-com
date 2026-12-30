@@ -107,12 +107,12 @@ describe("pages in two languages", () => {
   const files = (dir: string) => execFileSync("git", ["ls-files", "-co", "--exclude-standard", dir], { encoding: "utf8" }).split("\n").filter((f) => f.endsWith("page.tsx")).map((f) => f.slice(dir.length).replace(/^\/|\/?page\.tsx$/g, "")).sort();
   it("leaves only her own writing and pictures without a pair", () => {
     const fa = files("src/app/(site)"), en = files("src/app/en");
-    expect(fa.filter((f) => !en.includes(f))).toEqual(["before-after", "read", "read/[slug]"]);
+    expect(fa.filter((f) => !en.includes(f))).toEqual(["ask", "ask/[slug]", "before-after", "gift", "read", "read/[slug]"]);
     expect(en.filter((f) => !fa.includes(f))).toEqual(["[...lost]"]);
   });
   it("knows where each switch leads", () => {
     for (const [path] of PAGES) { expect(paired(path), path).toBe(true); expect(twin("fa", path)).toBe(at("en", path)); expect(twin("en", path)).toBe(path); }
-    for (const path of ["/read", "/read/first", "/before-after", "/404"]) expect(twin("fa", path)).toBe("/en");
+    for (const path of ["/read", "/read/first", "/before-after", "/ask", "/ask/first", "/gift", "/404"]) expect(twin("fa", path)).toBe("/en");
     expect(at("en", "/#offices")).toBe("/en#offices");
     expect(twin("en", "/book?office=tehran")).toBe("/book?office=tehran");
   });
@@ -134,7 +134,7 @@ describe("pages in two languages", () => {
     const list = await sitemap(), of = (url: string) => list.find((x) => x.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
     for (const [path] of PAGES) for (const lang of langs) expect(of(`${ORIGIN}${at(lang, path)}`)?.alternates?.languages, path).toEqual({ fa: `${ORIGIN}${path}`, en: `${ORIGIN}${at("en", path)}`, "x-default": `${ORIGIN}${at("en", path)}` });
     expect(new Set(list.map((x) => x.url)).size).toBe(list.length);
-    expect(list.some((x) => /\/(?:visit|sooner|me)\b|\/en\/read|\/en\/before/.test(x.url))).toBe(false);
+    expect(list.some((x) => /\/(?:visit|sooner|me)\b|\/en\/(?:read|before|ask|gift)/.test(x.url))).toBe(false);
   });
   it("tells assistants about both", async () => {
     const text = await (await llms()).text();

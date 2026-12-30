@@ -2,6 +2,7 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { agendaAdd, agendaDone, agendaDrop, agendaMove, campaignDraft, foundSet, groupDrop, groupSave, journeySave, newsAnswer, newsStop, offersDesk, offerSend } from "../../actions";
+import { partFlip } from "../../community-actions";
 import { still } from "../ai-text";
 import { Act, ask as askClinic, LONG, say, Sheet, THINKING, Toman, type Action } from "../client";
 import { AiMark } from "../mark";
@@ -11,8 +12,8 @@ const fa = (n: number) => n.toLocaleString("fa-IR", { useGrouping: false });
 const lost = "اینترنت جواب نداد. دوباره امتحان کنید.";
 
 /** A switch that holds at once, and goes back with a sentence if the clinic refuses. */
-export function Flip({ action, on, label, fields = {}, disabled }: { action: "stop" | "desk"; on: boolean; label: string; fields?: Record<string, string>; disabled?: boolean }) {
-  const [now, set] = useOptimistic(on), [, go] = useTransition(), run: Action = action === "stop" ? newsStop : offersDesk;
+export function Flip({ action, on, label, fields = {}, disabled }: { action: "stop" | "desk" | "part"; on: boolean; label: string; fields?: Record<string, string>; disabled?: boolean }) {
+  const [now, set] = useOptimistic(on), [, go] = useTransition(), run: Action = { stop: newsStop, desk: offersDesk, part: partFlip }[action];
   const flip = (to: boolean) => go(async () => { set(to); const f = new FormData(); for (const [k, v] of Object.entries(fields)) f.set(k, v); f.set("on", to ? "1" : ""); const r = await run({}, f).catch(() => ({ error: lost, ok: undefined })); say(r.error ?? r.ok ?? ""); });
   return <input type="checkbox" className="toggle" checked={now} disabled={disabled} onChange={(e) => flip(e.target.checked)} aria-label={label} />;
 }

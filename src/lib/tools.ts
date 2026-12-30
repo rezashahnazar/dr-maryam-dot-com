@@ -21,6 +21,7 @@ import { addReturn, areas, closeReturn, recordTreatment, returnKind, returnsDue,
 import { cardBy, clubNumbers, clubRules, giveCredit, handCard, join, memberOf, membersList, saveRules, spendable } from "./club";
 import { addDays, daysBetween, faDigits, fromPersian, latinDigits, longDay, near, shortDay, today, weekdayOf } from "./days";
 import { isId, many, one, type Db } from "./db";
+import { communityTools } from "./community-tools";
 import { financeTools } from "./finance-tools";
 import { growthTools } from "./growth-tools";
 import { incomeBetween, owing, pricesLike, spanOf, suppliesFor, treatedPatients, treatmentCounts, visitCounts, type Recall } from "./figures";
@@ -255,6 +256,7 @@ export const tools: readonly Tool[] = [
   /* the books */
   ...financeTools,
   ...growthTools,
+  ...communityTools,
 
   /* what people are told (notify.ts) */
   tool({ name: "my_notices", title: "خبرهای من", area: "any", kind: "read", about: "What the app has told the person you work for: requests, messages, warnings and results, newest first, each with the page it leads to. Unread ones are marked.", input: shape({}), run: async ({ db, s }) => { const t = await toldStaff(db, s); return { unread: t.unread, notices: t.items.map((x) => ({ notice_id: x.id, title: x.title, detail: x.line, at: x.at, unread: x.fresh, how_many: x.n, page: `${ORIGIN}${x.href}` })) }; } }),

@@ -135,6 +135,44 @@ const all = {
   },
   "news.letter": { name: "کمپین و خبر", to: "patient", kind: "news", via: ["app", "push", "email"], given: true, href: "/me", hours: 24 * 14, outbox: "campaign", fa: { title: "خبری از مطب", line: "" }, en: { title: "News from the office", line: "" } },
 
+  // What people ask and follow on the site, and what one does for another. Whoever hears it asked for it, or did it themselves.
+  "question.answered": {
+    name: "پاسخ پزشک به پرسش سایت", note: "به ایمیلی که خود پرسنده گذاشته، یک بار", to: "patient", kind: "now", via: ["email"], href: "/ask", hours: 24 * 14, outbox: "answer",
+    fa: { title: "پرسش شما پاسخ گرفت", line: "", letter: { subject: `پاسخ ${pf} به پرسش شما`, body: "سلام،\n\nبه پرسشی که در سایت نوشته بودید پاسخ داده شد.\n\nخواندن پاسخ:\n{لینک}\n\nنشانی ایمیل شما بعد از این نامه از فهرست پرسش‌ها پاک شد." } },
+  },
+  "topic.confirm": {
+    name: "تأیید ایمیل برای دنبال کردن موضوع", to: "patient", kind: "now", quiet: true, via: ["email"], href: "/ask", hours: 24 * 3, outbox: "topic",
+    fa: { title: "ایمیلتان را تأیید کنید", line: "", letter: { subject: `تأیید ایمیل، سایت ${pf}`, body: "سلام،\n\nاز این نشانی خواسته شده که وقتی نوشته‌ی تازه‌ای درباره‌ی «{شرح}» منتشر شد، خبر بدهیم. ماهی بیشتر از دو نامه نمی‌آید.\n\nبله، خبرم کنید:\n{لینک}\n\nاگر شما نبودید، کاری لازم نیست. بدون این تأیید چیزی فرستاده نمی‌شود." } },
+  },
+  "topic.letter": {
+    name: "نوشته‌ی تازه در موضوع دنبال‌شده", note: "ماهی دو نامه، برای هر نشانی", to: "patient", kind: "news", via: ["email"], href: "/read", hours: 24 * 7, outbox: "topic",
+    fa: { title: "نوشته‌ی تازه", line: "", letter: { subject: `نوشته‌ی تازه‌ای از ${pf}`, body: "سلام،\n\nدر موضوعی که دنبال می‌کنید نوشته‌ی تازه‌ای هست:\n{شرح}\n\nخواندن در سایت:\n{لینک}" } },
+  },
+  "pair.answered": {
+    name: "جواب همراه", note: "برای کسی که دو نفره نوبت خواسته", to: "patient", kind: "know", via: ["app", "push"], href: "/me", hours: 24 * 14,
+    fa: { title: "همراهتان جواب داد", line: "{شرح}" }, en: { title: "Your companion has answered", line: "{what}" },
+  },
+  "friend.came": {
+    name: "دوست دعوت‌شده آمد", note: "فقط اگر خود دوست اجازه داده باشد، بدون نام", to: "patient", kind: "know", via: ["app"], may: ["push", "email"], href: "/me", hours: 24 * 30, outbox: "notice",
+    fa: { title: "دوستی که دعوت کرده بودید آمد", line: "{یادآوری}", letter: { subject: `خبری از مطب ${pf}`, body: "سلام {نام}،\n\nدوستی که دعوت کرده بودید به مطب آمد. {یادآوری}" } },
+  },
+  "gift.ready": {
+    name: "هدیه‌ای که خریده شد آماده است", to: "patient", kind: "know", via: ["app", "email"], may: ["push"], href: "/me", hours: 24 * 30, outbox: "gift",
+    fa: { title: "هدیه‌ی شما آماده است", line: "روز {روز} باز می‌شود.", letter: { subject: "هدیه‌ی شما آماده است", body: "سلام {نام}،\n\nهدیه‌ای که خریدید آماده است و روز {روز} باز می‌شود. لینک و تصویرش را از اینجا بردارید:\n{لینک}" } },
+  },
+  "gift.arrived": {
+    name: "رسیدن هدیه", note: "در روزی که خریدار خواسته", to: "patient", kind: "now", via: ["email"], href: "/gift", hours: 24 * 30, outbox: "gift",
+    fa: { title: "یک هدیه برای شما", line: "از {از}", letter: { subject: "یک هدیه برای شما", body: "سلام {نام}،\n\n{از} برایتان هدیه‌ای فرستاده است.\n\nباز کردن هدیه:\n{لینک}" } },
+  },
+  "family.ask": {
+    name: "درخواست گرفتن نوبت‌های یک نفر", to: "patient", kind: "now", via: ["app", "push", "email"], href: "/me#asks", hours: 24 * 14, outbox: "notice",
+    fa: { title: "{از} می‌خواهد نوبت‌های شما را بگیرد", line: "تا موافقت نکنید، چیزی نمی‌بیند.", letter: { subject: `درخواستی از صفحه‌ی مطب ${pf}`, body: "سلام {نام}،\n\n{از} خواسته است نوبت‌های شما را بگیرد و جابه‌جا کند. فقط روز و ساعت نوبت‌ها را می‌بیند، نه پرونده و نه پرداخت‌ها. تا موافقت نکنید، چیزی به او نشان داده نمی‌شود.\n\nجواب دادن در صفحه‌ی خودتان:\n{لینک}" } },
+  },
+  "family.agreed": {
+    name: "موافقت با گرفتن نوبت‌ها", to: "patient", kind: "know", via: ["app", "push"], href: "/me#family", hours: 24 * 14,
+    fa: { title: "حالا نوبت‌هایش با شماست", line: "{از} موافقت کرد." },
+  },
+
   /* to the people who work here */
   "visit.asked": {
     name: "درخواست نوبت تازه", to: "office", kind: "now", via: ["app", "push", "email"], href: "/clinic/calendar?view=waiting", hours: 24 * 7, join: 20, summary: true, ticked: true, outbox: "office", bell: "درخواست نوبت تازه، مطب {مطب}",
@@ -187,6 +225,18 @@ const all = {
   "money.answered": {
     name: "پاسخ پزشک به درخواست مالی", to: "one", kind: "now", via: ["app", "push"], may: ["email"], href: "/clinic/money", hours: 24 * 7, join: 30, outbox: "notice", bell: "پزشک به درخواست شما جواب داد",
     fa: { title: "پزشک به درخواست شما جواب داد", many: "پزشک به {شمار} درخواست شما جواب داد", line: "{شرح}", letter: { subject: "پزشک به درخواست شما جواب داد", body: "{شرح}." } },
+  },
+  "question.new": {
+    name: "پرسش تازه در سایت", to: "doctor", kind: "know", via: ["app"], may: ["push", "email"], href: "/clinic/growth?view=questions", hours: 24 * 14, join: 60 * 24, summary: true, outbox: "notice", bell: "پرسش تازه در سایت",
+    fa: { title: "پرسش تازه در سایت", many: "{شمار} پرسش تازه در سایت", line: "درباره‌ی {شرح}", letter: { subject: "پرسش تازه در سایت", body: "پرسشی درباره‌ی {شرح} رسیده و منتظر پاسخ شماست." } },
+  },
+  "gift.asked": {
+    name: "درخواست هدیه از سایت", to: "office", kind: "now", via: ["app", "push"], may: ["email"], href: "/clinic/club?view=gifts", hours: 24 * 14, join: 60, outbox: "notice", bell: "درخواست هدیه، منتظر پرداخت",
+    fa: { title: "درخواست هدیه از سایت", many: "{شمار} درخواست هدیه از سایت", line: "{مبلغ}، منتظر پرداخت", letter: { subject: "درخواست هدیه از سایت", body: "درخواست هدیه‌ای به مبلغ {مبلغ} رسیده و منتظر پرداخت در مطب است." } },
+  },
+  "post.failed": {
+    name: "نوشته‌ای که به کانال نرسید", to: "doctor", kind: "now", via: ["app", "push"], may: ["email"], href: "/clinic/growth?view=posts", hours: 48, join: 60, outbox: "notice", bell: "یک نوشته به کانال نرسید",
+    fa: { title: "یک نوشته به کانال نرسید", many: "{شمار} نوشته به کانال نرسید", line: "{شرح}", letter: { subject: "یک نوشته به کانال نرسید", body: "{شرح}. می‌توانید دوباره بفرستید." } },
   },
   "work.ready": {
     name: "کاری که خواسته بودید آماده شد", to: "one", kind: "know", via: ["app", "push"], may: ["email"], href: "/clinic", hours: 24 * 3, outbox: "notice", bell: "کاری که خواسته بودید آماده است",

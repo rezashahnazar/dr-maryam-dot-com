@@ -36,6 +36,7 @@ const fa = {
     after: { time: "مطب برای قطعی کردن نوبت با شما تماس می‌گیرد.", day: "ساعت را مطب تلفنی با شما هماهنگ می‌کند." }, noReason: "درباره‌ی دلیل مراجعه چیزی نمی‌پرسیم.",
     send: "ثبت درخواست", sending: "در حال ثبت…",
     done: "درخواست شما ثبت شد", held: (office: string) => `این ساعت برای شما نگه داشته شد. ${office} برای قطعی کردن آن با شما تماس می‌گیرد.`, asked: (office: string) => `نوبت هنوز قطعی نیست. ${office} برای تعیین ساعت با شما تماس می‌گیرد.`,
+    together: "با یک نفر دیگر می‌آیم", as: "نامی که در دعوت ببیند (اختیاری)", beside: (t: string) => `ساعت ${t} هم برای همراهتان نگه داشته می‌شود. لینکش را بعد از ثبت می‌گیرید.`, withTitle: "حالا همراهتان را دعوت کنید", withText: "وقت کنار شما تا یک روز نگه داشته می‌شود. با این لینک خودش می‌گوید می‌آید یا نه، و نام و شماره‌ی خودش را می‌نویسد.", withSend: "فرستادن دعوت", withCopied: "دعوت کپی شد.",
     code: "کد پیگیری", phone: "تلفن مطب", ok: "باشه", back: "بازگشت به صفحه‌ی اصلی",
   },
 };
@@ -73,6 +74,7 @@ const en: typeof fa = {
     after: { time: "The office will phone you to confirm the visit.", day: "The office will phone you to arrange the time." }, noReason: "We do not ask why you are coming.",
     send: "Send request", sending: "Sending…",
     done: "Your request has been received", held: (office) => `This time is being held for you. The ${office} will phone you to confirm it.`, asked: (office) => `The visit is not confirmed yet. The ${office} will phone you to arrange the time.`,
+    together: "I am coming with someone", as: "The name they will see in the invitation (optional)", beside: (t) => `${t} will be held for your companion too. You get their link after sending.`, withTitle: "Now invite your companion", withText: "The time beside yours is held for up to a day. With this link they say whether they are coming, and write their own name and number.", withSend: "Send the invitation", withCopied: "The invitation is copied.",
     code: "Request code", phone: "Office phone", ok: "Close", back: "Back to the home page",
   },
 };

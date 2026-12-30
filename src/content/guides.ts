@@ -4,6 +4,7 @@
  * `{patient}` in a path becomes a real record when there is one, `{card}` a card that nobody has yet, and `{campaign}` one still being written.
  */
 import type { Role } from "@/lib/staff";
+import { communityGuides } from "./communityguides";
 import { growthGuides } from "./growthguides";
 import { moneyGuides } from "./moneyguides";
 
@@ -165,5 +166,6 @@ export const guides: readonly Guide[] = [
     { path: set("device"), at: "offline", title: "بدون اینترنت", text: "نوبت‌های یک هفته، رمزشده روی همین دستگاه می‌ماند. هرچه ثبت کنید، بعد از وصل شدن فرستاده می‌شود." },
   ] },
   ...growthGuides, ...moneyGuides,
+  ...communityGuides,
 ];
 export const guideOf = (id: string) => guides.find((g) => g.id === id);

@@ -64,7 +64,7 @@ export async function sendNow(to: string, subject: string, body: string) {
 }
 
 /** Mail programs show their own button for this, and it works with one press. */
-const stopHeaders = (l: Letter) => { const url = l.kind === "campaign" || l.kind === "club" ? /https:\/\/\S+\/n\/[0-9a-f-]{36}/.exec(l.body)?.[0] : undefined; return url ? { headers: { "List-Unsubscribe": `<${url.replace("/n/", "/api/news/")}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}; };
+const stopHeaders = (l: Letter) => { const url = l.kind === "campaign" || l.kind === "club" || l.kind === "topic" ? /https:\/\/\S+\/(?:n|follow)\/[0-9a-f-]{36}/.exec(l.body)?.[0] : undefined; return url ? { headers: { "List-Unsubscribe": `<${url.replace(/\/(?:n|follow)\//, "/api/news/")}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}; };
 
 /**
  * After this a letter says nothing useful any more, or something wrong: a reminder says "tomorrow". It is then counted

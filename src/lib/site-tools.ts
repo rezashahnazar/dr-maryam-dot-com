@@ -16,6 +16,7 @@ import { ORIGIN } from "./origin";
 import { priced } from "./prices";
 import { savedPrices } from "./pricebook";
 import { Refused } from "./refused";
+import { closeness, siteAnswers } from "./questions";
 import { hoursOf, offers } from "./schedule";
 import { wrongWith, type Shape } from "./schema-check";
 import { bookingOpen } from "./site";
@@ -29,6 +30,7 @@ const shape = (properties: Shape["properties"], required: readonly string[] = []
 export const siteTools: readonly McpTool[] = [
   { name: "clinic", title: "مطب", kind: "read", about: "Who the doctor is, both offices with address, map, working days and hours, phones, and common questions.", input: shape({}) },
   { name: "treatments", title: "درمان‌ها", kind: "read", about: "What the clinic does, in general words, and what to tell the doctor beforehand. Not medical advice: an examination decides.", input: shape({ slug: s("One treatment in full", 60) }) },
+  { name: "answers", title: "پرسش و پاسخ", kind: "read", about: "Questions people asked on the site and the answers Dr. Hajibabaei wrote and signed, in Persian. General information, not advice for one person. Quote her with the page and the date.", input: shape({ words: s("Only answers near to these words, in Persian") }) },
   { name: "prices", title: "قیمت‌ها", kind: "read", about: "Today's prices at each office, in tomans, with the date they were set.", input: shape({ words: s("Only items with these words, in Persian or English") }) },
   { name: "open_times", title: "وقت‌های خالی", kind: "read", about: "Days and start times that can be asked for now.", input: shape({ office: { type: "string", enum: officeIds, description: "Which office" } }) },
   { name: "request_visit", title: "درخواست نوبت", kind: "write", about: "Asks for a visit for a person who has agreed to it. It is a request: the office phones to confirm. Ask the person for their full name, in Persian if they write it, and their own Iranian mobile; never make them up, and never ask about their illness.", input: shape({ office: { type: "string", enum: officeIds, description: "Which office" }, day: s("From open_times, 2026-12-29 or 1405/10/08", 20), time: s("From open_times, such as 16:30", 5), name: s("Full name, in Persian if they write it", 80), mobile: s("Their Iranian mobile", 20), email: s("Optional, for confirmation and reminder"), language: { type: "string", enum: langs, description: "What the letters about the visit are written in: fa (Persian, unless said otherwise) or en" } }, ["office", "day", "name", "mobile"]) },
@@ -44,6 +46,10 @@ export async function useSiteTool(db: Db, name: string, input: unknown, visitor:
       const y = treatments.find((z) => z.slug === x.slug);
       if (!y) return { ok: false, why: `Unknown treatment. One of: ${treatments.map((z) => z.slug).join(", ")}` };
       return { ok: true, value: { name: y.name, line: y.line, steps: y.steps, tell_the_doctor_first: care[y.care].before, should_not_wait: [care[y.care].urgent, ...(y.slug === "filler" ? [fillerWarning] : [])], page: `${ORIGIN}/treatments/${y.slug}`, english: { name: treatmentIn("en", y).name, line: treatmentIn("en", y).line, steps: treatmentIn("en", y).steps, tell_the_doctor_first: careIn("en", y.care).before, should_not_wait: [careIn("en", y.care).urgent, ...(y.slug === "filler" ? [fillerWarningIn("en")] : [])], page: `${ORIGIN}/en/treatments/${y.slug}` }, note: "General information, not advice for one person." } };
+    }
+    if (name === "answers") {
+      const all = await siteAnswers(), w = (x.words ?? "").trim(), near = w ? all.map((a) => ({ a, n: closeness(w, `${a.title} ${a.answer.slice(0, 200)}`) + (a.title.includes(w) ? 1 : 0) })).filter((y) => y.n > 0.08).sort((p, q) => q.n - p.n).map((y) => y.a) : all;
+      return { ok: true, value: { answered_by: doctor.name, answers: near.slice(0, w ? 8 : 40).map((a) => ({ question: a.title, ...(w ? { answer: a.answer } : {}), answered_on_fa: longDay(a.published_at.toISOString().slice(0, 10)), page: `${ORIGIN}/ask/${a.slug}` })), ...(!w && { note: "Send words to read the answers themselves." }) } };
     }
     if (name === "prices") {
       const p = await savedPrices(db);

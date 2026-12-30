@@ -1,10 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { siteChanged } from "@/lib/changed";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { isOfficeId, officeIds, offices, type OfficeId } from "@/content/practice";
 import { giveReason } from "@/lib/access";
 import { brief, closeLoose, draftCampaign, draftPiece, draftPlan, draftReply, endPlan, fillVisit, kept, may, setSwitches, signPlan, sortMessage } from "@/lib/ai";
@@ -25,7 +23,6 @@ import { heard, readDays } from "@/lib/followups";
 import { noteShown, type Note } from "@/lib/guides";
 import { answerNews, setNews } from "@/lib/news";
 import { note } from "@/lib/note";
-import { once } from "@/lib/once";
 import { newPiece, pieceOf, postPiece, publishPiece, savePiece } from "@/lib/pieces";
 import { examine } from "@/lib/exam";
 import { dropKey } from "@/lib/passkeys";
@@ -38,7 +35,7 @@ import { addWait, endWait } from "@/lib/sooner";
 import { addLink, addMessage, closeMessage, handMessage, setLink } from "@/lib/inbox";
 import { normalMobile, readAmount, readEmail, readToman, tidyName, validName } from "@/lib/input";
 import { mailOn, sendNow } from "@/lib/mail";
-import { deliver, deliverAll, notify, practiceOf, whyText } from "@/lib/notify";
+import { deliver, notify, practiceOf, whyText } from "@/lib/notify";
 import { mediumName } from "@/lib/media";
 import { answerPage, myChoices, saveLimits, saveMedia, saveMine, saveWords, sendAgain, testMine } from "@/lib/notice-room";
 import { dropDevice } from "@/lib/push";
@@ -62,39 +59,16 @@ import { allow, endInvite, giveBack, invite, inviteAgain, knownBy, reinvite, rol
 import { addProduct, adjust, receive } from "@/lib/stock";
 import { createRequest, isClock, joinPatient, move, reschedule, visitOf, type Status } from "@/lib/visits";
 import { answerAsk, endAgent, setRecordOpen } from "@/lib/agents";
-import { saidOf } from "@/lib/trouble";
 import { press } from "@/lib/turns";
-import { cookieOptions, DEMO_COOKIE, me, need, setStep } from "./session";
+import { act, again, said, type State as Told } from "./act";
+import { cookieOptions, DEMO_COOKIE, need, setStep } from "./session";
 
-export type State = { ok?: string; error?: string; /** Signed out: where to sign in again. */ out?: string; /** No answer came, so it may have been done. */ lost?: true; go?: string; link?: string; text?: string; id?: string; n?: number; data?: unknown };
+export type State = Told;
 
 const text = (f: FormData, k: string, max = 300) => { const v = f.get(k); return typeof v === "string" ? v.slice(0, max) : ""; };
 const nul = (s: string) => s || null;
 const clockOf = (f: FormData, k = "clock") => latinDigits(text(f, k)).slice(0, 5);
 const count = (s: string) => { const n = Number(latinDigits(s)); return s.trim() && Number.isInteger(n) && n > 0 ? n : null; };
-let turn = 0;
-const said = (ok: string, more: Omit<State, "ok" | "n"> = {}): State => ({ ok, n: ++turn, ...more });
-
-/** Runs an action for whoever is signed in. A refusal becomes a sentence next to the form. */
-function act(work: (s: Staff, f: FormData) => Promise<State>) {
-  return async (_: State, f: FormData): Promise<State> => {
-    try {
-      // Whoever was signed out in the middle of writing stays on the page with their words, and is not sent away.
-      const s = await me();
-      if (!s) return { error: "از برنامه خارج شده‌اید. وارد شوید؛ نوشته‌هایتان برمی‌گردد.", out: "/clinic/login", n: ++turn };
-      const out = await once(pool(), s.id, f.get("once"), () => work(s, f));
-      revalidatePath("/clinic", "layout");
-      // Letters this change made go out after the answer, so nobody waits for them.
-      after(() => deliverAll(pool()).catch((e) => note("Letters stayed behind", e)));
-      return out;
-    } catch (e) {
-      if (e instanceof Refused) return { error: e.message, n: ++turn };
-      note("Clinic action failed", e);
-      return { error: saidOf(e), n: ++turn };
-    }
-  };
-}
-
 /* the demo */
 export async function pretend(f: FormData) {
   if (demo()) (await cookies()).set(DEMO_COOKIE, text(f, "as"), { ...cookieOptions, maxAge: 86400 });
@@ -457,7 +431,7 @@ export const agentAnswer = act(async (s, f) => {
 export const agentEnd = act(async (s, f) => (await endAgent(pool(), s, text(f, "id")), said("قطع شد.")));
 export const agentRecord = act(async (s, f) => (await setRecordOpen(pool(), s, Boolean(text(f, "on"))), said("ذخیره شد.")));
 /** The one place where something the assistant prepared is done: a person's press. */
-export const cardPress = act(async (s, f) => { const r = await press(pool(), s, text(f, "id")); if (r.refresh) refreshSite(); return { n: ++turn, data: { said: r.said, href: r.href } }; });
+export const cardPress = act(async (s, f) => { const r = await press(pool(), s, text(f, "id")); if (r.refresh) refreshSite(); return { n: again(), data: { said: r.said, href: r.href } }; });
 
 /* campaigns */
 export const campaignNew = act(async (s, f) => said("", { go: `/clinic/campaigns?id=${await newCampaign(pool(), s, text(f, "kind"), { office: (nul(text(f, "office")) ?? undefined) as OfficeId | undefined, day: nul(text(f, "day")) ?? undefined, slug: nul(text(f, "slug")) ?? undefined, season: nul(text(f, "season")) ?? undefined, group: nul(text(f, "group")) ?? undefined })}` }));
@@ -586,7 +560,7 @@ export const payTake = act(async (s, f) => {
     return said(`${fa(ways.reduce((n, w) => n + w.toman, 0))} تومان ثبت شد.${r.owed > 0 ? ` ${fa(r.owed)} مانده.` : ""}${r.earned ? ` ${fa(r.earned)} اعتبار گرفت.` : ""}`, { id: r.receipt ?? undefined, go: left ? "left" : undefined });
   } catch (e) {
     // Not a refusal but a question: was it really given twice?
-    if (e instanceof Twice) return { error: e.message, id: "twice", n: ++turn };
+    if (e instanceof Twice) return { error: e.message, id: "twice", n: again() };
     throw e;
   }
 });

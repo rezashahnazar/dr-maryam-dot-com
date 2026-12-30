@@ -24,6 +24,12 @@ import { bookingOpen } from "@/lib/site";
 import { Before } from "../my/[token]/Before";
 import { Tell } from "../my/[token]/Tell";
 import { eraseMine, giftMine, goOut, joinMine, saveMine } from "./actions";
+import { isTopic, topicIds, topics } from "@/content/community";
+import { inviteAs } from "@/lib/club";
+import { openParts } from "@/lib/community";
+import { keepersOf, wardsOf } from "@/lib/families";
+import { followsOf } from "@/lib/follow";
+import { Asks, Family, Invite, Topics, Wards } from "./together";
 import { Born } from "./enter";
 import { Course } from "./course";
 import { AskMine, Book, Phones, Share, Turn } from "./ui";
@@ -42,8 +48,9 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
   const [rules, club, open, stage] = await Promise.all([clubRules(db), memberOf(db, m.id), bookingOpen(), stageOf(db)]);
   const [next, due, plan, all, ask, paid] = await Promise.all([full ? comingOf(db, m.id) : [], health ? returnsOf(db, m.id) : [], health ? planOf(db, m.id) : undefined, health ? treatmentsOf(db, m.id) : [], health && wantsIntake(db, m.id), full ? receiptsOf(db, m.id) : []]);
   const told = await toldPatient(db, m), choices = full ? await choicesBy(db, (await one<{ news_key: string }>(db, "select news_key from clinic.patients where id = $1", [m.id]))!.news_key) : null, who = { as: "me", token } as const;
+  const parts = await openParts(db), self = full && !token, [keepers, wards, follows, as] = await Promise.all([self && parts.family ? keepersOf(db, m.id) : [], self && parts.family ? wardsOf(db, m.id) : [], self && parts.topics ? followsOf(db, m.email) : [], self && parts.invite && club ? inviteAs(db, m.id) : null]);
   const slips = full && !token ? (await receiptsFor(db, m.id, officeIds, 12)).filter((r) => !r.void) : [];
-  const done = all.filter((t) => !t.void_at), first = next[0], back1 = due.find((r) => !r.booked && r.kind !== "call"), times = open && !(first && next.length > 2) ? await offers(db) : null;
+  const done = all.filter((t) => !t.void_at), first = next[0], back1 = due.find((r) => !r.booked && r.kind !== "call"), times = open && (!(first && next.length > 2) || wards.length) ? await offers(db) : null;
   const fresh = done.filter((t) => daysBetween(t.day, today()) <= 14), kinds = [...new Set(fresh.map((t) => careFor(t.item)).filter((x) => x !== null))], card = club?.cards[0];
   const hidden = <input type="hidden" name="token" value={token ?? ""} />, phones = officeIds.map((o) => ({ name: offices[o].name, tel: offices[o].tel, phone: offices[o].phone }));
   const level = club?.level, step = level?.next ? Math.min(1, (club!.visits - level.visits) / (level.next.visits - level.visits)) : 1;
@@ -52,6 +59,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
       <h1>{m.name}</h1>
       <div className="me-grid">
         <div>
+          <Asks list={keepers} />
           <section className="now" id="next">
             {first ? (
               <>
@@ -66,7 +74,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
                 <small>{back1 ? (back1.kind === "review" ? "وقت بررسی" : "وقت تکرار") : "نوبت"}</small>
                 <p className="big">{back1 ? `حدود ${longDay(back1.due)}` : "نوبتی ندارید"}</p>
                 {back1 && <p className="soft">{near(back1.due)}</p>}
-                <div className="acts"><Book offers={times} office={back1?.office ?? m.office} token={token} /></div>
+                <div className="acts"><Book offers={times} office={back1?.office ?? m.office} token={token} pair={parts.pair} /></div>
               </>
             )}
           </section>
@@ -77,6 +85,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
               {stage === "patients" && <li><Sheet className="row" title="بپرسید" label={<><b>بپرسید</b><span>{plan ? "پاسخ از برنامه‌ی شما و سایت" : "پاسخ از نوشته‌های سایت"}</span></>}><AskMine token={token} examples={[...(plan ? ["تا کی ورزش نکنم؟"] : []), ...(first ? ["نوبت بعدی من کی است؟"] : []), "مطب تهران چه روزهایی باز است؟"]} /></Sheet></li>}
             </ul>
           )}
+          {wards.length > 0 && <Wards list={wards} offers={times} />}
           {plan && (
             <section className="plan" id="plan">
               <h2>برنامه‌ی شما</h2>
@@ -109,7 +118,7 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
 
         <div>
           <section className="more-of">
-            {first && <Book offers={times} office={m.office} token={token} label={<Row name="نوبت دیگر" />} className="row" />}
+            {first && <Book offers={times} office={m.office} token={token} pair={parts.pair} label={<Row name="نوبت دیگر" />} className="row" />}
             {next.length > 1 && <details><summary><Row name="نوبت‌های دیگر" side={faDigits(next.length - 1)} /></summary><dl>{next.slice(1).map((v) => <Line key={v.id} name={longDay(v.day)} value={<a href={`/visit/${v.id}`}>{v.clock ? faDigits(v.clock) : "منتظر تماس"}، {offices[v.office].name}</a>} />)}</dl></details>}
             {done.length > 0 && (
               <details><summary><Row name="درمان‌های من" side={faDigits(done.length)} /></summary>
@@ -121,9 +130,12 @@ export async function Panel({ m, token }: { m: Mine; token?: string }) {
               </details>
             )}
             {paid.length > 0 && <details><summary><Row name="پرداخت‌ها" /></summary><dl>{paid.map((r) => <Line key={`${r.day}${r.office}`} name={dayDate(r.day)} value={<>{money(r.paid)}{r.credit > 0 && <small>{money(r.credit)} با اعتبار</small>}{r.billed > r.paid + r.credit && <small className="owes">{money(r.billed - r.paid - r.credit)} مانده</small>}</>} />)}</dl>{slips.length > 0 && <ul className="slips">{slips.map((r) => <li key={r.id}><a href={`/me/receipt/${r.id}`} target="_blank" rel="noopener">رسید {r.no}</a><a href={`/me/receipt/${r.id}?names=1`} target="_blank" rel="noopener">با نام خدمات</a></li>)}</ul>}</details>}
-            {club && <details><summary><Row name="دعوت دوستان" /></summary><div className="stack"><p className="soft">{rules.friend.giver ? `اولین ویزیت هر دوست، ${money(rules.friend.giver)} تومان اعتبار برای شما.` : "با این لینک، مطب می‌داند چه کسی معرف بوده است."}</p><Share url={`${ORIGIN}/f/${club.invite}`} words="مطب دکتر مریم حاجی‌بابایی" /></div></details>}
+            {self && parts.invite && <Sheet className="row" title="دعوت یک نفر" label={<Row name="دعوت یک نفر" side="تصویر و لینک آماده" />}><Invite link={club ? `${ORIGIN}/f/${club.invite}` : ORIGIN} as={as} member={Boolean(club)} thanks={club && rules.friend.giver ? money(rules.friend.giver) : null} /></Sheet>}
+            {parts.gifts && <a className="row" href="/gift"><Row name="هدیه دادن" side="برای یک نفر دیگر" /></a>}
+            {self && parts.family && <details id="ties"><summary><Row name="خانواده" side={keepers.some((k) => !k.asked) || wards.length ? undefined : "نوبت‌های مادر یا همسر"} /></summary><Family keepers={keepers} wards={wards} /></details>}
+            {club && !(self && parts.invite) && <details><summary><Row name="دعوت دوستان" /></summary><div className="stack"><p className="soft">{rules.friend.giver ? `اولین ویزیت هر دوست، ${money(rules.friend.giver)} تومان اعتبار برای شما.` : "با این لینک، مطب می‌داند چه کسی معرف بوده است."}</p><Share url={`${ORIGIN}/f/${club.invite}`} words="مطب دکتر مریم حاجی‌بابایی" /></div></details>}
             {club && <details><summary><Row name="کارت هدیه دارم" /></summary><Act action={giftMine} className="set">{hidden}<input name="card" required inputMode="numeric" dir="ltr" placeholder="شماره‌ی کارت" aria-label="شماره‌ی کارت هدیه" autoComplete="off" /><button className="btn" type="submit">اضافه شود</button></Act></details>}
-            {choices && <details id="told-what"><summary><Row name="چه خبرهایی برایم بیاید" /></summary><div className="stack"><ChoiceList c={{ key: choices.key, on: choices.on, record: true, devices: choices.devices, lang: "fa" }} /><Ring who={who} at="mine" always /></div></details>}
+            {choices && <details id="told-what"><summary><Row name="چه خبرهایی برایم بیاید" /></summary><div className="stack"><ChoiceList c={{ key: choices.key, on: choices.on, record: true, devices: choices.devices, lang: "fa" }} />{self && parts.topics && m.email && <Topics all={topicIds.map((t) => [t, topics[t].name])} on={follows.filter(isTopic)} />}<Ring who={who} at="mine" always /></div></details>}
             {full && (
               <details><summary><Row name="اطلاعات من" /></summary><div className="stack">
                 <Act action={saveMine} className="stack" stay>{hidden}{club && <Born value={club.born} />}<input type="hidden" name="news" value={m.news ? "1" : ""} />{club && <button className="btn ghost" type="submit">ذخیره</button>}</Act>
