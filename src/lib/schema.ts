@@ -155,9 +155,9 @@ export const article = (p: { slug: string; title: string; published_at: Date; up
  */
 export const answerPage = (a: { slug: string; title: string; answer: string; published_at: Date; updated_at: Date }, description: string, about?: Treatment) => ({
   ...webPage({ path: `/ask/${a.slug}`, name: a.title, description, changed: a.updated_at.toISOString() }), "@type": ["MedicalWebPage", "FAQPage"], specialty: DERMATOLOGY, audience: { "@type": "MedicalAudience", audienceType: "Patient" },
-  author: { "@id": personId }, reviewedBy: { "@id": personId }, lastReviewed: a.updated_at.toISOString().slice(0, 10), datePublished: a.published_at.toISOString(),
+  author: { "@id": personId }, datePublished: a.published_at.toISOString(),
   ...(about && { about: { "@type": about.condition ? "MedicalTherapy" : "MedicalProcedure", "@id": treatmentId(about.slug), name: doneName("fa", about), url: url("fa", `/treatments/${about.slug}`) } }),
-  mainEntity: [{ "@type": "Question", "@id": `${ORIGIN}/ask/${a.slug}#question`, name: a.title, answerCount: 1, acceptedAnswer: { "@type": "Answer", text: a.answer, url: `${ORIGIN}/ask/${a.slug}`, inLanguage: "fa-IR", datePublished: a.published_at.toISOString(), dateModified: a.updated_at.toISOString(), author: { "@id": personId } } }],
+  mainEntity: [{ "@type": "Question", "@id": `${ORIGIN}/ask/${a.slug}#question`, name: a.title, acceptedAnswer: { "@type": "Answer", text: a.answer, url: `${ORIGIN}/ask/${a.slug}`, inLanguage: "fa-IR", datePublished: a.published_at.toISOString(), dateModified: a.updated_at.toISOString(), author: { "@id": personId } } }],
   speakable: { "@type": "SpeakableSpecification", cssSelector: ["h1", ".reply-of"] },
 });
 

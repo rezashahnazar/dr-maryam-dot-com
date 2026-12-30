@@ -254,6 +254,27 @@ describe("two who come together", () => {
   });
 });
 
+describe("two at the same moment", () => {
+  it("one invitation is answered once, one gift is paid once, one post goes once, and one question of many is one row", async () => {
+    await open(...ALL);
+    const day = nextOpen("karaj", addDays(today(), 9)), a = await createRequest(db, { office: "karaj", day, clock: "15:00", name: "سارا رستگار", mobile: `0914${1000000 + ++k}`, lang: "fa" }, "web", new Date(), { together: { as: "سارا" } }); if (!a.ok) throw new Error(a.why);
+    const came = await Promise.allSettled(["الهام کیانی", "نسترن پارسا", "مینا صدر"].map((name, i) => acceptPair(db, a.with!, { name, mobile: `0915222000${i}`, email: "", news: false })));
+    expect(came.filter((r) => r.status === "fulfilled")).toHaveLength(1); expect(await many(db, "select 1 from clinic.visits where day = $1 and clock = '15:20'", [day])).toHaveLength(1);
+
+    const { own } = await askGift(db, gift({ for_name: "هم‌زمان", buyer_mobile: "09121119999" }), "race"), g = (await giftsList(db, desk)).find((x) => x.own === own)!;
+    const paid = await Promise.allSettled([1, 2, 3].map(() => payGift(db, desk, g.id, { office: "karaj", method: "pos" })));
+    expect(paid.filter((r) => r.status === "fulfilled")).toHaveLength(1); expect(await many(db, "select 1 from clinic.payments m join clinic.patients p on p.id = m.patient_id where p.mobile = '09121119999'")).toHaveLength(1);
+
+    await db.query("insert into clinic.settings (key, value) values ('channels', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ telegram: "@hers" })]); process.env.TELEGRAM_BOT_TOKEN = "1:t";
+    const q = await signed("آیا کرم ضدآفتاب در روز ابری هم لازم است؟", LONG); await planPost(db, doctor, { about: `question:${q.id}`, to: ["telegram"], words: "متن کوتاه برای کانال", picture: "", at: null });
+    const n = await Promise.all([sendPosts(db), sendPosts(db), sendPosts(db)]); expect(n.reduce((x, y) => x + y, 0)).toBe(1); expect(sent.filter((x) => x.url.includes("telegram"))).toHaveLength(1);
+    delete process.env.TELEGRAM_BOT_TOKEN; await db.query("delete from clinic.settings where key = 'channels'"); await db.query("delete from clinic.posts");
+
+    const many5 = await Promise.allSettled([1, 2, 3, 4, 5].map((i) => ask("روی گردنم زائده‌های ریز دارم. برداشتنشان جا می‌گذارد؟", { visitor: `same-moment-${i}` }))); expect(many5.every((r) => r.status === "fulfilled")).toBe(true);
+    const rows = (await questionsIn(db, doctor)).filter((x) => x.body.includes("زائده‌های ریز")); expect(rows.reduce((x, r) => x + r.asks, 0)).toBe(5); expect(rows).toHaveLength(1);
+  }, 30_000);
+});
+
 describe("an invitation", () => {
   it("says nothing about its owner but the name they put there, and can be taken back", async () => {
     const p = await person("پریسا مهرآیین", { member: true }), code = (await memberOf(db, p))!.invite;

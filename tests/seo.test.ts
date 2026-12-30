@@ -10,7 +10,10 @@ process.env.CLINIC_DEMO = "1"; // invented prices, hours, pictures and an articl
 vi.mock("next/server", async (real) => ({ ...(await real<object>()), after: () => {} }));
 vi.mock("site-fonts", () => ({ fontClass: "", licensed: false }));
 
+import Ask, { metadata as askMeta } from "@/app/(site)/ask/page";
+import Answer, { generateMetadata as answerMeta } from "@/app/(site)/ask/[slug]/page";
 import BeforeAfter, { metadata as beforeAfterMeta } from "@/app/(site)/before-after/page";
+import Gift, { metadata as giftMeta } from "@/app/(site)/gift/page";
 import Piece, { generateMetadata as pieceMeta } from "@/app/(site)/read/[slug]/page";
 import Read, { metadata as readMeta } from "@/app/(site)/read/page";
 import { GET as keyFile } from "@/app/api/indexnow/route";
@@ -44,7 +47,7 @@ type Image = { url: string; width: number; height: number; alt: string };
 type Meta = { title: { absolute: string }; description: string; robots: Record<string, unknown>; alternates: { canonical: string; languages?: Record<string, string> }; openGraph: { title: string; description: string; url: string; locale: string; siteName: string; type: string; images: Image[] }; twitter: { card: string; title: string; images: Image[] } };
 type Node = Record<string, unknown> & { "@type": string; "@id"?: string };
 const html = async (node: ReactNode) => { const s = await renderToReadableStream(node, { onError: (e) => { throw e; } }); await s.allReady; return new Response(s).text(); };
-const ARTICLE = "why-not-day-one", slug = (s: string) => ({ params: Promise.resolve({ slug: s }) });
+const ARTICLE = "why-not-day-one", ANSWERS = ["before-first-injection", "where-to-start-with-spots", "when-to-see-a-doctor-for-hair", "why-laser-results-differ"], slug = (s: string) => ({ params: Promise.resolve({ slug: s }) });
 const both = (path: string, view: (lang: Lang) => ReactNode, meta: (lang: Lang) => unknown) => langs.map((lang) => [at(lang, path), lang, path, () => view(lang), () => meta(lang)] as const);
 /** Every public page there is, by its own address. */
 const PAGES = [
@@ -58,6 +61,9 @@ const PAGES = [
   ["/before-after", "fa", "/before-after", () => createElement(BeforeAfter), () => beforeAfterMeta] as const,
   ["/read", "fa", "/read", () => createElement(Read), () => readMeta] as const,
   [`/read/${ARTICLE}`, "fa", `/read/${ARTICLE}`, () => createElement(Piece, slug(ARTICLE)), () => pieceMeta(slug(ARTICLE))] as const,
+  ["/ask", "fa", "/ask", () => createElement(Ask), () => askMeta] as const,
+  ...ANSWERS.map((a) => [`/ask/${a}`, "fa", `/ask/${a}`, () => createElement(Answer, slug(a)), () => answerMeta(slug(a))] as const),
+  ["/gift", "fa", "/gift", () => createElement(Gift), () => giftMeta] as const,
 ];
 const url = (path: string) => `${ORIGIN}${path}`, same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
 const nodes = (page: string) => [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => (JSON.parse(m[1]!) as { "@graph": Node[] })["@graph"]);
@@ -77,7 +83,7 @@ describe("titles and descriptions", () => {
     expect(m.description.length, m.description).toBeGreaterThanOrEqual(100); expect(m.description.length, m.description).toBeLessThanOrEqual(ROOM.description);
     expect(title).toMatch(lang === "fa" ? /حاجی‌بابایی/ : /Hajibabaei/);
     expect(`${title}${m.description}`).not.toMatch(/[—–]|undefined|null/);
-    if (!/privacy|read|before/.test(path)) expect(title).toMatch(lang === "fa" ? /کرج|تهران/ : /Karaj|Tehran/);
+    if (!/privacy|read|before|\/ask\//.test(path)) expect(title).toMatch(lang === "fa" ? /کرج|تهران/ : /Karaj|Tehran/);
   });
   it("are each used once", async () => {
     const all = (await Promise.all(PAGES.map(([, , , , meta]) => meta()))) as Meta[];
@@ -97,7 +103,7 @@ describe("addresses", () => {
     const m = (await meta()) as Meta, pair = m.alternates.languages;
     expect(m.alternates.canonical).toBe(url(path)); expect(m.openGraph.url).toBe(url(path));
     expect(m.robots).toMatchObject({ index: true, follow: true, "max-image-preview": "large" });
-    if (/^\/(?:read|before)/.test(persian)) return expect(pair).toBeUndefined();
+    if (/^\/(?:read|before|ask|gift)/.test(persian)) return expect(pair).toBeUndefined();
     expect(pair).toEqual({ fa: url(persian), en: url(at("en", persian)), "x-default": url(at("en", persian)) });
     const other = PAGES.find(([, l, p]) => l !== lang && p === persian)!;
     expect(((await other[4]()) as Meta).alternates.languages).toEqual(pair);
@@ -133,12 +139,12 @@ describe("pictures for shared links", () => {
   it.each(PAGES)("%s has its own", async (path, lang, persian, _v, meta) => {
     const m = (await meta()) as Meta, [i] = m.openGraph.images, file = `public${i!.url}`;
     expect(m.twitter).toMatchObject({ card: "summary_large_image", title: m.title.absolute, images: [i] });
-    expect(m.openGraph).toMatchObject({ title: m.title.absolute, description: m.description, locale: lang === "fa" ? "fa_IR" : "en_US", type: persian === `/read/${ARTICLE}` ? "article" : "website" });
+    expect(m.openGraph).toMatchObject({ title: m.title.absolute, description: m.description, locale: lang === "fa" ? "fa_IR" : "en_US", type: persian === `/read/${ARTICLE}` || persian.startsWith("/ask/") ? "article" : "website" });
     expect({ width: i!.width, height: i!.height }).toEqual(SHARE);
     expect(jpegSize(file), file).toEqual(SHARE); expect(statSync(file).size, file).toBeLessThanOrEqual(92_000);
     expect(i!.alt.length).toBeGreaterThan(20);
     if (lang === "en") expect(i!.alt).not.toMatch(/[\u0600-\u06ff]/);
-    const alone = PAGES.filter(([, , p]) => p !== "/privacy" && !p.startsWith("/read/"));
+    const alone = PAGES.filter(([, , p]) => p !== "/privacy" && !p.startsWith("/read/") && !p.startsWith("/ask/"));
     if (alone.some(([p]) => p === path)) expect((await Promise.all(alone.map(async ([, , , , x]) => ((await x()) as Meta).openGraph.images[0]!.url))).filter((u) => u === i!.url)).toHaveLength(1);
   });
   it("keep no font in the repository", () => {
@@ -169,6 +175,12 @@ describe("structured data", () => {
     expect(crumbs.map((c) => c.position)).toEqual(crumbs.map((_, i) => i + 1)); expect(crumbs.at(-1)!.item).toBe(url(path));
     expect([...shown.matchAll(/href="([^"]*)">([^<]*)</g)].map((m) => [url(m[1]!), m[2]])).toEqual(crumbs.slice(0, -1).map((c) => [c.item, c.name]));
 
+    if (persian.startsWith("/ask/")) {
+      // One question with one answer, signed, in the words that are read on the page. Nobody who asked is in it, not even how many they were.
+      const about = all.find((n) => String(n["@type"]) === "MedicalWebPage,FAQPage") as Node, [q] = about.mainEntity as { name: string; acceptedAnswer: { text: string; author: { "@id": string } } }[];
+      expect(text).toContain(q!.name); expect(text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain(q!.acceptedAnswer.text.replace(/\s+/g, " ").slice(0, 60));
+      expect(about.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}/); expect(q!.acceptedAnswer.author["@id"]).toBe(of("Person")[0]!["@id"]); expect(about.mainEntity).toHaveLength(1); expect(JSON.stringify(all)).not.toMatch(/upvoteCount|answerCount|QAPage/);
+    }
     const t = persian.startsWith("/treatments/") ? treatments.find((x) => persian.endsWith(x.slug)) : undefined;
     if (!t) return;
     const said = treatmentIn(lang, t), own = of("MedicalWebPage")[0]!, does = [...of("MedicalProcedure"), ...of("MedicalTherapy")];
@@ -203,9 +215,9 @@ describe("what crawlers may see", () => {
   it("keeps private pages out, by header and in the page", async () => {
     const { default: config } = await import("../next.config"), rules = (await config.headers!()).filter((h) => h.headers.some((x) => x.key === "X-Robots-Tag" && /noindex/.test(x.value)) && !h.has).map((h) => h.source);
     const covered = (p: string) => rules.some((r) => new RegExp(`^${r.replace(/\/:path\*$/, "(?:/.*)?").replace(/:\w+(?=\()/g, "")}$`).test(p));
-    for (const p of ["/clinic", "/clinic/login", "/me", "/me/in", "/my/x", "/how/x", "/visit/x", "/sooner/x", "/en/visit/x", "/en/sooner/x", "/c/x", "/g/x", "/n/x", "/oauth/authorize", "/api/times", "/mcp"]) expect(covered(p), p).toBe(true);
+    for (const p of ["/clinic", "/clinic/login", "/me", "/me/in", "/my/x", "/how/x", "/visit/x", "/sooner/x", "/en/visit/x", "/en/sooner/x", "/c/x", "/g/x", "/n/x", "/oauth/authorize", "/api/times", "/mcp", "/f/x", "/with/x", "/follow/x", "/gift/x"]) expect(covered(p), p).toBe(true);
     for (const [p] of PAGES) expect(covered(p), p).toBe(false);
-    const silent = execFileSync("git", ["ls-files", "src/app"], { encoding: "utf8" }).split("\n").filter((f) => /^src\/app\/(?:my|how|c|n|oauth)\/.*page\.tsx$/.test(f) && !/robots: \{ index: false/.test(readFileSync(f, "utf8")));
+    const silent = execFileSync("git", ["ls-files", "src/app"], { encoding: "utf8" }).split("\n").filter((f) => /^src\/app\/(?:my|how|c|n|oauth|f|with|follow|gift)\/.*page\.tsx$/.test(f) && !/robots: \{ index: false/.test(readFileSync(f, "utf8")));
     expect(silent).toEqual([]);
     for (const f of ["clinic", "me"]) expect(readFileSync(`src/app/${f}/layout.tsx`, "utf8")).toMatch(/robots: \{ index: false, follow: false \}/);
   });

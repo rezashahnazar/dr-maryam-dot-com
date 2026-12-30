@@ -72,7 +72,7 @@ const config: NextConfig = {
     },
     { source: "/en/:private(visit|sooner)/:path*", headers: secret },
     // Asking for a gift is a page for everyone; a gift itself is one person's.
-    { source: "/gift/:key", headers: secret },
+    { source: "/gift/:key([a-z0-9]+)", headers: secret },
     // Doors for programs and for the staff's own agents. They keep their own rules for how long an answer may be held.
     { source: "/:door(oauth|api|mcp)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     // Pictures for shared links and the site's signs keep their address when they are made again, so a day is long enough.

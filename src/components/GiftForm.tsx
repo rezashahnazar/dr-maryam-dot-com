@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { reach } from "@/client/reach";
 import { giftSizes } from "@/content/community";
@@ -9,14 +8,14 @@ import { saidBy } from "./AskDoctor";
 const fa = new Intl.NumberFormat("fa-IR"), latin = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "");
 /** What the other one will see stands beside the form and follows it, so nobody has to imagine it. */
 export function GiftForm({ faces, days }: { faces: { id: string; name: string; face: ReactNode }[]; days: [string, string][] }) {
-  const id = useId(), router = useRouter(), form = useRef<HTMLFormElement>(null), [size, setSize] = useState(String(giftSizes[1])), [other, setOther] = useState(""), [design, setDesign] = useState(faces[0]!.id), [to, setTo] = useState(""), [from, setFrom] = useState(""), [say, setSay] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const id = useId(), form = useRef<HTMLFormElement>(null), [size, setSize] = useState(String(giftSizes[1])), [other, setOther] = useState(""), [design, setDesign] = useState(faces[0]!.id), [to, setTo] = useState(""), [from, setFrom] = useState(""), [say, setSay] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function send(e: FormEvent) {
     e.preventDefault();
     const f = new FormData(form.current!), body = { ...Object.fromEntries(f), toman: size === "other" ? latin(other) : size, design };
     setBusy(true); setError("");
     try {
       const { own } = await reach<{ own: string }>("/api/gift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { wait: 25_000, again: true });
-      if (own) router.push(`/gift/${own}`); else setBusy(false);
+      if (own) location.assign(`/gift/${own}`); else setBusy(false);
     } catch (x) { setError(saidBy(x, "ثبت نشد. دوباره بزنید.")); setBusy(false); }
   }
   const chosen = faces.find((x) => x.id === design)!;

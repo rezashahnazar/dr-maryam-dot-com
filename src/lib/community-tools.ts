@@ -26,7 +26,7 @@ const money = (n: number) => `${n.toLocaleString("fa-IR")} تومان`, question
 const dayOf = (raw: string) => { const t = latinDigits(raw).trim(), d = /^20\d\d-\d\d-\d\d$/.test(t) && !Number.isNaN(Date.parse(t)) ? t : fromPersian(t); if (!d) throw new Refused("The day is not clear. Use 2026-12-29 or a Persian date such as 1405/10/08."); return d; };
 const theQuestion = async (c: Ctx, id: string) => { const x = await questionOf(c.db, c.s, id); if (!x || x.state === "joined") throw missing(); return x; };
 /** What can go to a channel: something published, by the name of its page. */
-const thing = async (c: Ctx, x: { article_id?: string; question_id?: string }) => { const about = x.question_id ? `answer:${x.question_id}` : x.article_id ? `piece:${x.article_id}` : "", p = about ? await publicOf(c.db, about) : undefined; if (!p) throw new Refused("اول آن را در سایت منتشر کنید."); return { about, p }; };
+const thing = async (c: Ctx, x: { article_id?: string; question_id?: string }) => { const about = x.question_id ? `question:${x.question_id}` : x.article_id ? `piece:${x.article_id}` : "", p = about ? await publicOf(c.db, about) : undefined; if (!p) throw new Refused("اول آن را در سایت منتشر کنید."); return { about, p }; };
 type PostIn = { article_id?: string; question_id?: string; to: string; text?: string; day?: string; time?: string };
 const posting = async (c: Ctx, x: PostIn) => {
   const { about, p } = await thing(c, x), to = x.to === "both" ? await openWays(c.db) : [x.to as Way];
