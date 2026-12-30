@@ -25,7 +25,7 @@ export type Token = keyof typeof tokens;
 export type Letter = { subject: string; body: string; choices?: string };
 export type Said = { title: string; line: string; /** When several were joined into one. */ many?: string; letter?: Letter };
 export type Event = {
-  name: string; to: Audience; kind: Kind;
+  name: string; /** Said under its name in the settings. */ note?: string; to: Audience; kind: Kind;
   fa: Said; en?: Said;
   /** For staff only: what a locked phone may show. */
   bell?: string;
@@ -96,6 +96,12 @@ const all = {
     name: "برنامه‌ی بیمار امضا شد", to: "patient", kind: "care", via: ["app", "push"], may: ["email"], first: true, href: "/me#plan", hours: 24 * 14, outbox: "notice",
     fa: { title: "برنامه‌ی شما آماده است", line: "پزشک آن را نوشته و امضا کرده است.", letter: { subject: `یادداشتی از ${pf}`, body: "سلام {نام}،\n\nپزشک یادداشتی برای شما در صفحه‌ی خودتان گذاشته است.\n\nخواندن آن:\n{لینک}" } },
     en: { title: "Your plan is ready", line: "Written and signed by the doctor, in Persian.", letter: { subject: `A note from ${pe}`, body: "Hello {name},\n\nThe doctor has left a note for you on your own page.\n\nTo read it, in Persian:\n{link}" } },
+  },
+  // Switched off until the doctor or the admin wants it. It never says what is over: that stands in the plan.
+  "plan.limit": {
+    name: "زمان یک مورد از برنامه تمام شد", note: "برای برنامه‌هایی که بعد از روشن کردن امضا شوند", to: "patient", kind: "care", via: [], may: ["app", "push"], href: "/me#plan", hours: 24, join: 60 * 12,
+    fa: { title: "زمان یک مورد از برنامه‌تان تمام شد", line: "در برنامه‌تان تیک خورده است." },
+    en: { title: "One thing in your plan is over", line: "It is ticked off in your plan, in Persian." },
   },
   "care.how": {
     name: "احوال‌پرسی بعد از درمان", to: "patient", kind: "care", via: ["app", "push", "email"], href: "/me", hours: 24 * 10, outbox: "followup",

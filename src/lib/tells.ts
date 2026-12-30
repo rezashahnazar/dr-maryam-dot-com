@@ -7,11 +7,12 @@ import { type EventId } from "@/content/notices";
 import { offices, type OfficeId } from "@/content/practice";
 import { officeIn } from "@/content/said";
 import { signs } from "@/content/signs";
+import { courseOf } from "./course";
 import { addDays, dayIn, faDigits, longDay, shortDay, today } from "./days";
 import { isId, many, one, type Q } from "./db";
 import { factsOf } from "./facts";
 import { moment } from "./mail";
-import { notify, settle } from "./notify";
+import { notify, practiceOf, settle, viaOf } from "./notify";
 import { ORIGIN } from "./origin";
 import { sha, type Alert } from "./staff";
 
@@ -104,7 +105,21 @@ export async function tellMessage(q: Q, id: string, by?: string) {
   await notify(q, doctors ? "message.doctor" : "message.new", { office: m.office, about: `message:${id}`, not: by, facts: { from: channel[m.channel] ?? "پیام‌رسان" } });
 }
 export const tellQuestion = (q: Q, checkin: string, office: OfficeId, patient: string) => notify(q, "page.question", { office, about: `checkin:${checkin}`, href: `/clinic/patients/${patient}` });
-export const tellPlan = (q: Q, plan: string, patient: string) => notify(q, "plan.ready", { to: { patient }, about: `plan:${plan}`, href: "/me#plan", facts: { link: `${ORIGIN}/me#plan` } });
+export async function tellPlan(q: Q, plan: string, patient: string) {
+  await notify(q, "plan.ready", { to: { patient }, about: `plan:${plan}`, href: "/me#plan", facts: { link: `${ORIGIN}/me#plan` } });
+  await tellLimits(q, plan, patient);
+}
+/**
+ * When a time limit in the plan is over, once for each moment, read by the same fixed rules as the page itself. All of it is
+ * written down at the signature, so nobody has to look for it later, and a plan that ends or is replaced takes it back.
+ */
+async function tellLimits(q: Q, plan: string, patient: string) {
+  // Off at first. While it is off nothing is kept, so switching it on speaks for the plans signed from then on.
+  if (!viaOf(await practiceOf(q), "plan.limit").length) return;
+  const p = await one<{ body: string; signed_at: Date }>(q, "select body, signed_at from clinic.plans where id = $1 and ended_at is null", [plan]);
+  const ends = new Set((p ? courseOf(p.body, p.signed_at) : []).flatMap((l) => (l.limit && l.limit.end > Date.now() ? [l.limit.end] : [])));
+  for (const end of [...ends].sort((a, b) => a - b).slice(0, 12)) await notify(q, "plan.limit", { to: { patient }, about: `plan:${plan}`, key: `${plan} ${end}`, at: new Date(end) });
+}
 export const tellAnswer = (q: Q, checkin: string, patient: string) => notify(q, "page.answered", { to: { patient }, about: `answer:${checkin}`, href: "/me#told", facts: { link: `${ORIGIN}/me#told` } });
 
 /** Rows that came from the other copy tell whoever works at this one, in one burst after hours apart. What is answered or long gone rings nobody. */
@@ -112,6 +127,7 @@ export async function tellArrived(q: Q, came: readonly { t: string; k: string }[
   const ids = (t: string) => came.filter((r) => r.t === t && isId(r.k)).map((r) => r.k), young = "> now() - interval '3 days'";
   if (ids("visits").length) for (const v of await many<{ id: string; office: OfficeId; day: string; lang: Lang }>(q, `select id, office, day, lang from clinic.visits where id = any($1) and status = 'new' and day >= $2 and created_at ${young} order by created_at limit 40`, [ids("visits"), today()])) await tellOffice(q, v.office, v.day, v.lang, v.id);
   if (ids("messages").length) for (const m of await many<{ id: string }>(q, `select id from clinic.messages where id = any($1) and status = 'open' and created_at ${young} order by created_at limit 40`, [ids("messages")])) await tellMessage(q, m.id);
+  if (ids("plans").length) for (const p of await many<{ id: string; patient_id: string }>(q, `select id, patient_id from clinic.plans where id = any($1) and ended_at is null and signed_at ${young} order by signed_at limit 40`, [ids("plans")])) await tellPlan(q, p.id, p.patient_id);
   if (ids("checkins").length) for (const k of await many<{ id: string; patient_id: string; office: OfficeId; feeling: string }>(q, `select k.id, k.patient_id, k.feeling, p.office from clinic.checkins k join clinic.patients p on p.id = k.patient_id where k.id = any($1) and k.seen_at is null and k.feeling <> 'fine' and k.at ${young} order by k.at limit 40`, [ids("checkins")])) {
     if (k.feeling === "warning") await tellDoctor(q, { about: `checkin:${k.id}`, office: k.office, href: `/clinic/patients/${k.patient_id}` }); else await tellQuestion(q, k.id, k.office, k.patient_id);
   }

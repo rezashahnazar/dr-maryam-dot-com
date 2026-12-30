@@ -3,6 +3,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { asksFor, eventIds, events, patientBell, reasons, wordsOf, wrongWith, type EventId } from "@/content/notices";
 import { TREATMENT } from "@/content/campaigns";
+import { endPlan, signPlan } from "@/lib/ai";
 import { exportAll, importAll } from "@/lib/backup";
 import { addDays, nextOpen, today } from "@/lib/days";
 import { many, one, type Db } from "@/lib/db";
@@ -290,6 +291,25 @@ describe("telling people", () => {
     expect(await many(db, "select distinct n.event, round(extract(epoch from n.at - n.made_at) / 60)::int as wait from clinic.notices n where n.about = 'message:00000000-0000-4000-8000-0000000000aa' order by wait")).toEqual([{ event: "warning.unopened", wait: 0 }, { event: "warning.waits", wait: 10 }]);
   });
 
+  it("says once and quietly that a time limit in the signed plan is over, only where that was switched on", async () => {
+    const p = await person({ email: null }), body = "تا ۴ ساعت دراز نکشید.\nتا فردا ورزش نکنید.\nتا فردا آرایش نکنید.\nکرم را هر شب بزنید.", limits = () => many<{ key: string; at: Date; about: string; title: string; line: string }>(db, "select key, at, about, title, line from clinic.notices where event = 'plan.limit' and patient_id = $1 and settled_at is null order by at", [p]);
+    await keepPush(db, { patient: p }, browser());
+    await signPlan(db, doctor, p, null, body); expect(await limits()).toEqual([]);
+    await db.query("update clinic.settings set value = value || '{\"media\":{\"plan.limit\":[\"app\",\"push\"]}}' where key = 'notices'");
+    try {
+      await signPlan(db, doctor, p, null, body); const [soonest, tomorrow, ...more] = await limits();
+      // Two lines that end at the same midnight are one notice, and a rhythm is no limit.
+      expect(more).toEqual([]); expect(tomorrow!.at).toEqual(moment(addDays(today(), 2), "00:00")); expect(Math.round((soonest!.at.getTime() - Date.now()) / 36e5)).toBe(4);
+      expect(JSON.stringify(await limits())).not.toMatch(/ورزش|آرایش|دراز|ساعت/);
+      sent = []; await deliver(db, new Date(soonest!.at.getTime() - 60_000)); const before = rings().length;
+      await deliver(db, new Date(soonest!.at.getTime() + 60_000)); await deliver(db, new Date(soonest!.at.getTime() + 120_000));
+      expect(rings().length - before).toBe(1); expect(rings().at(-1)!.headers.Urgency).toBe("normal");
+      // A new plan takes the old one's limits back, and one switched off again meanwhile stays silent.
+      await signPlan(db, doctor, p, null, "تا یک هفته سونا نروید."); expect((await limits()).map((x) => x.at)).toEqual([moment(addDays(today(), 8), "00:00")]);
+      await db.query("update clinic.settings set value = value - 'media' where key = 'notices'"); await deliver(db, soon()); sent = []; await deliver(db, moment(addDays(today(), 8), "10:00")); expect(rings()).toEqual([]);
+      await endPlan(db, doctor, p); expect(await limits()).toEqual([]);
+    } finally { await db.query("update clinic.settings set value = value - 'media' where key = 'notices'"); }
+  });
   it("sends news only with a yes, counts all media together, and stops with a no", async () => {
     const p = await person(), q = await person({ news: true }), news = (who: string, key: string) => notify(db, "news.letter", { to: { patient: who }, key, words: { title: "خبر", letter: { subject: "خبر", body: "متن" } } }, soon());
     await news(p, "a");
