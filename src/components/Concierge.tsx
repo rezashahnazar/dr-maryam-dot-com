@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AiMark } from "@/app/clinic/ui/mark";
+import { count } from "@/client/count";
 import { useMoving } from "@/client/motion";
 import { liveTimes, type Live } from "@/client/times";
 import type { Lang } from "@/content/lang";
@@ -68,6 +69,8 @@ export function Concierge({ lang, about, prices = true, sheet = false }: { lang:
     try { k = got ?? (await ready()); } catch { if (mine === turn.current) { setBroken(true); setBusy(false); } return; }
     if (mine !== turn.current) return;
     const alarm = k.alarmIn(words), f = alarm ? null : k.understand(words), own: Shown = { q: words, found: f, ...(alarm && { warning: k.warnIn(lang, alarm) }) };
+    // Which treatment it was about, and not one word of it.
+    if (!alarm) for (const slug of k.aboutOf(words)) count("ask", `/treatments/${slug}`);
     if (alarm || f?.sure) { setShown(own); setBusy(false); return; }
     // Something is already on the screen while the rest is thought about.
     if (f) setShown(own);

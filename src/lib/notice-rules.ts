@@ -22,7 +22,7 @@ export type Case = {
   connected: boolean;
   /** The practice sends this event this way. */
   on: boolean;
-  practice: { quiet: Span; news: Span & { max: number; days: number }; /** Whether an office is open now, and if not, when one opens next. */ opens: Date | null };
+  practice: { quiet: Span; news: Span & { max: number; days: number; off?: boolean }; /** Whether an office is open now, and if not, when one opens next. */ opens: Date | null };
   person: {
     /** Why this medium cannot reach them, or null. */
     reach: Why | null;
@@ -50,6 +50,7 @@ export function decide(c: Case): Verdict {
   const no = (why: Why): Verdict => ({ go: false, why }), { event: e, person: p, practice: r } = c, news = e.kind === "news";
   if (!c.connected) return no("unconnected");
   if (!c.on) return no("event-off");
+  if (news && r.news.off) return no("paused");
   if (news && !p.news) return no("no-consent");
   if (p.choice === "summary") return no("in-summary");
   if (p.choice === false) return no("chose-off");

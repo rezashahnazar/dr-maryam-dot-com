@@ -85,9 +85,9 @@ export async function setLink(db: Db, s: Staff, id: string, active: boolean) {
   const l = isId(id) && (await one<{ slug: string }>(db, "update clinic.links set active = $2 where id = $1 returning slug", [id, active]));
   if (l) await log(db, s.id, active ? "link.on" : "link.off", { detail: { slug: l.slug } });
 }
-/** Where a short link leads. Counts the opening, and nothing about who opened it. */
-export async function openLink(q: Q, slug: string) {
+/** Where a short link leads. Counts the opening, and nothing about who opened it. A program that only looks is not counted. */
+export async function openLink(q: Q, slug: string, person = true) {
   const l = /^[a-z0-9-]{2,40}$/.test(slug) ? await one<{ id: string; target: string }>(q, "select id, target from clinic.links where slug = $1 and active", [slug]) : undefined;
-  if (l) await q.query("insert into clinic.link_days (link_id, day, opens) values ($1, $2, 1) on conflict (link_id, day) do update set opens = clinic.link_days.opens + 1", [l.id, today()]);
+  if (l && person) await q.query("insert into clinic.link_days (link_id, day, opens) values ($1, $2, 1) on conflict (link_id, day) do update set opens = clinic.link_days.opens + 1", [l.id, today()]);
   return l?.target ?? null;
 }

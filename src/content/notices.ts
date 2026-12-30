@@ -127,6 +127,12 @@ const all = {
     name: "اعتبار رو به پایان است", to: "patient", kind: "news", via: ["app", "push", "email"], href: "/me", hours: 24 * 30, outbox: "club",
     fa: { title: "اعتبار شما رو به پایان است", line: "{مبلغ} تا {روز} مهلت دارد.", letter: { subject: "اعتبار شما رو به پایان است", body: `سلام {نام}،\n\n{مبلغ} از اعتبار شما تا {روز} مهلت دارد.\n\nصفحه‌ی شما: {لینک}\nمطب ${pf}` } },
   },
+  // Someone who usually comes at such an hour hears that it is free. They never asked for it, so it is an offer and counts as one.
+  "visit.offer": {
+    name: "پیشنهاد وقت خالی", to: "patient", kind: "news", via: ["app", "push", "email"], href: "/me", hours: 48, outbox: "offer",
+    fa: { title: "یک وقت خالی", line: "{وقت}، {مطب}. به اولین نفری می‌رسد که آن را بگیرد.", letter: { subject: "یک وقت خالی: {روز}", body: "سلام {نام}،\n\nدر {مطب} این وقت خالی است: {وقت}.\n\nبرای گرفتن آن:\n{لینک}\n\nبه اولین نفری می‌رسد که آن را بگیرد. اگر الان وقتش نیست، لازم نیست کاری بکنید." } },
+    en: { title: "A time is free", line: "{when}, {office}. It goes to the first person who takes it.", letter: { subject: "A free time: {day}", body: "Hello {name},\n\nThis time is free at the {office}: {when}.\n\nTo take it:\n{link}\n\nIt goes to the first person who takes it. If it does not suit you, there is nothing you need to do." } },
+  },
   "news.letter": { name: "کمپین و خبر", to: "patient", kind: "news", via: ["app", "push", "email"], given: true, href: "/me", hours: 24 * 14, outbox: "campaign", fa: { title: "خبری از مطب", line: "" }, en: { title: "News from the office", line: "" } },
 
   /* to the people who work here */
@@ -251,6 +257,7 @@ export const reasons = {
   ceiling: "به سقف خبر و پیشنهاد رسیده", late: "دیگر به کار نمی‌آمد", quiet: "برای بعد از ساعت سکوت ماند", closed: "برای ساعت کار مطب ماند", daytime: "برای ساعت مناسب ماند", here: "برنامه جلویش باز است؛ چند لحظه صبر می‌کند",
   first: "اگر راه قبلی نرسد، از این راه می‌رود", joined: "با خبر قبلی یکی شد", handed: "نزد سرویس ایمیل، تا وقتش برسد", again: "یک بار نشد، دوباره می‌فرستد",
   seen: "در برنامه دیده بود", own: "خودش همین حالا این کار را کرد", opened: "یکی از همکاران باز کرد", over: "موضوعش تمام شده بود", moved: "زمان نوبت عوض شد", cancelled: "نوبت لغو شد", handled: "رسیدگی شده بود", answered: "جواب داده شده بود", taken: "وقت را کس دیگری گرفت", stopped: "کمپین بسته شد", restored: "از نسخه‌ی پشتیبان برگشته بود",
+  paused: "همه‌ی خبرها و پیشنهادها متوقف بود", booked: "نوبت گرفت", matter: "کار بازی داشت که اول باید به آن رسیدگی شود",
   refused: "سرویس ایمیل نپذیرفت", gone: "این دستگاه دیگر اعلان نمی‌گیرد", unreachable: "سرویس اعلان جواب نداد", spam: "ایمیل را هرزنامه اعلام کرد", broken: "فرستاده نشد",
 } as const;
 export type Why = keyof typeof reasons;

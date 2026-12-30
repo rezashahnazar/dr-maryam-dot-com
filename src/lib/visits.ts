@@ -1,3 +1,4 @@
+import type { Source as Source_ } from "@/content/found";
 import type { Lang } from "@/content/lang";
 import { afterVisit, inviter } from "./club";
 import { randomInt } from "node:crypto";
@@ -42,7 +43,7 @@ const columns = `v.id, v.code, v.office, v.day, v.clock, v.minutes, v.name, v.mo
 const from = "from clinic.visits v left join clinic.links l on l.id = v.link_id";
 
 export type Created = { ok: true; id: string; code: string; clock: string | null; repeat: boolean } | { ok: false; why: "too_many" | "taken" };
-type More = { id?: string; link?: string | null; /** The invitation of a member who sent them. */ friend?: string | null; patient?: string | null; staff?: string | null };
+type More = { id?: string; link?: string | null; /** The invitation of a member who sent them. */ friend?: string | null; patient?: string | null; staff?: string | null; /** The kind of place that led to it, as the site saw it. */ found?: Source_ | null };
 
 export async function createRequest(db: Db, r: NewRequest, source: Source = "web", now = new Date(), more: More = {}): Promise<Created> {
   for (let attempt = 0; ; attempt++) {
@@ -67,7 +68,9 @@ export async function createRequest(db: Db, r: NewRequest, source: Source = "web
         const friend = more.friend ? await inviter(c, more.friend) : null;
         const code = newCode();
         // A visit the desk writes down keeps the language this person last booked in.
-        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, news, lang) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, coalesce($15, (select lang from clinic.visits where patient_id = $7 order by created_at desc limit 1), 'fa')) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, (await bookingRules(c)).minutes, friend === patient ? null : friend, r.news ?? false, r.lang ?? null]);
+        const made = await one<{ id: string }>(c, "insert into clinic.visits (id, code, office, day, name, mobile, patient_id, source, link_id, clock, email, minutes, friend, news, found, lang) values (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, coalesce($15, (select lang from clinic.visits where patient_id = $7 order by created_at desc limit 1), 'fa')) returning id", [more.id ?? null, code, r.office, r.day, r.name, r.mobile, patient, source, link, r.clock ?? null, r.email ?? null, (await bookingRules(c)).minutes, friend === patient ? null : friend, r.news ?? false, r.lang ?? null,
+          // The link they came by says more than the place it was put in.
+          friend && friend !== patient ? "friend" : link ? "reel" : more.found ?? null]);
         await c.query("insert into clinic.visit_events (visit_id, staff_id, status) values ($1, $2, 'new')", [made!.id, more.staff ?? null]);
         return { ok: true, id: made!.id, code, clock: r.clock ?? null, repeat: false };
       });

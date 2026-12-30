@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useCount } from "@/client/count";
 import { fastLinks, fetchWhole } from "@/client/fast";
 import { glide, useTop } from "@/client/top";
 import type { Lang } from "@/content/lang";
@@ -15,6 +16,7 @@ const PAGE: Record<Lang, RegExp> = {
 export function Fast({ lang }: { lang: Lang }) {
   const router = useRouter(), top = useTop();
   useEffect(glide, []);
+  useCount();
   useEffect(() => {
     const page = PAGE[lang], got = new Set<string>(), ready = (href: string) => { if (!got.has(href)) { got.add(href); fetchWhole(router, href, () => got.delete(href)); } };
     const stop = fastLinks({ inside: (u) => page.test(u.pathname), ready, go: (href) => { top(); router.push(href); } });

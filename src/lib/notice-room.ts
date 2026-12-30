@@ -159,7 +159,7 @@ export async function saveLimits(db: Db, s: Staff, x: { quiet: Span; news: Span 
   if (x.news.from >= x.news.to) throw new Refused("ساعت پایان خبر و پیشنهاد باید بعد از شروع آن باشد.");
   if (!(x.news.max >= 0 && x.news.max <= 20) || !(x.news.days >= 7 && x.news.days <= 90)) throw new Refused("سقف خبر و پیشنهاد باید بین صفر و ۲۰، در ۷ تا ۹۰ روز باشد.");
   if (!(x.climb >= 3 && x.climb <= 120)) throw new Refused("مهلت باز کردن هشدار باید بین ۳ و ۱۲۰ دقیقه باشد.");
-  await keep(db, s, () => ({ quiet: x.quiet, news: x.news, climb: Math.round(x.climb) }), { label: "ساعت‌ها و سقف‌ها" });
+  await keep(db, s, (r) => ({ quiet: x.quiet, news: { ...x.news, off: r.news.off }, climb: Math.round(x.climb) }), { label: "ساعت‌ها و سقف‌ها" });
 }
 /** Whatever a patient will read is the doctor's to word. */
 export async function saveWords(db: Db, s: Staff, id: string, lang: string, w: { title: string; line: string; subject: string; body: string } | null) {
