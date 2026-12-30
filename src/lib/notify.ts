@@ -60,6 +60,8 @@ export async function notify<E extends EventId>(q: Q, event: E, x: Telling<E>, n
   if (!("release" in q)) return transaction(q as Db, work).catch(broke);
   await q.query("savepoint told");
   try { const out = await work(q); await q.query("release savepoint told"); return out; } catch (e) {
+    // Two that waited for each other: the whole piece of work is done once more, and with it the telling.
+    if (["40001", "40P01"].includes((e as { code?: string }).code ?? "")) throw e;
     await q.query("rollback to savepoint told");
     return broke(e);
   }

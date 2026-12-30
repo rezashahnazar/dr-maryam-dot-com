@@ -74,6 +74,8 @@ const keepPrefs = (q: Q, ref: string, v: Prefs) => q.query("insert into clinic.n
 export const hearsOf = (s: Pick<Staff, "role">, alerts: readonly string[]) => eventIds.filter((id) => {
   const e = events[id], to = [e.to, ...(e.also ?? [])];
   if (e.quiet || e.to === "patient" || id === "warning.unopened" || id === "warning.waits") return false;
+  // Nobody answers her: she is the one who answers.
+  if (id === "money.answered" && s.role === "doctor") return false;
   return id === "summary" ? alerts.length > 0 : to.includes("one") || (to.includes("office") && (s.role === "assistant" || (e.ticked && alerts.some((a) => a !== "doctor")))) || (to.includes("doctor") && (s.role === "doctor" || (e.ticked && alerts.includes("doctor")))) || (to.includes("admin") && s.role === "admin");
 });
 export type MyChoice = { id: EventId; name: string; kind: Kind; media: { id: MediumId; name: string; on: boolean; summary: boolean; mayWait: boolean }[] };

@@ -3,7 +3,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextOpen, addDays, today } from "@/lib/days";
-import { many, one, transaction, type Db } from "@/lib/db";
+import { many, one, steady, transaction, type Db } from "@/lib/db";
 import { forgetLines } from "@/lib/line";
 import { digest, letters, moment, tellOffice } from "@/lib/mail";
 import { applyMigrations } from "@/lib/migrate";
@@ -14,19 +14,19 @@ import { createRequest, move } from "@/lib/visits";
 
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("several at once, on a real database", () => {
-  let db: Db & { end(): Promise<void> }, desk: Staff, mails: string[] = [], rings = 0, slow = 0;
+  let pool: pg.Pool, db: Db, desk: Staff, mails: string[] = [], rings = 0, slow = 0;
   /** While the practice is open, because what is only good to know waits for that. Whatever hour the test runs at. */
   const open = moment(nextOpen("karaj", addDays(today(), 1)), "15:00");
   const same = <T,>(n: number, work: (i: number) => Promise<T>) => Promise.all(Array.from({ length: n }, (_, i) => work(i)));
   beforeAll(async () => {
     process.env.CLINICAL_RECORDS = "on";
-    db = new pg.Pool({ connectionString: url, max: 12 }) as unknown as typeof db;
+    pool = new pg.Pool({ connectionString: url, max: 12 }); db = steady(pool);
     await db.query("drop schema if exists clinic cascade");
     const c = await db.connect(); await applyMigrations(c); c.release();
     desk = { id: (await one<{ id: string }>(db, "insert into clinic.staff (name, mobile, role, offices, password, email, email_ok, alerts) values ('دستیار', '09120000002', 'assistant', '{karaj}', 'x', 'desk@example.com', now(), '{karaj}') returning id"))!.id, name: "دستیار", role: "assistant", offices: ["karaj"] };
     await db.query("insert into clinic.notice_prefs (person, value) values ($1, '{\"quiet\":null}')", [`staff:${desk.id}`]);
   }, 60_000);
-  afterAll(async () => { await db?.end(); });
+  afterAll(async () => { await pool?.end(); });
   beforeEach(() => {
     mails = []; rings = 0; slow = 0; forgetLines(); Object.assign(process.env, { RESEND_API_KEY: "k", MAIL_FROM: "clinic@example.com" });
     vi.stubGlobal("fetch", async (u: string, init: RequestInit) => { await new Promise((r) => setTimeout(r, slow)); if (String(u).includes("resend")) { mails.push(JSON.parse(String(init.body)).to[0]); return Response.json({ id: `e${Math.random()}` }); } rings++; return new Response(null, { status: 201 }); });

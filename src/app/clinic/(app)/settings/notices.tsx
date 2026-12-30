@@ -30,7 +30,7 @@ export async function MineView({ s }: { s: Staff }) {
     <div className="two">
       <Panel guide="mine-choices" title="چه خبری، از چه راهی">
         <Act action={noticeMine} className="stack" stay>
-          <div className="ways" style={{ "--ways": ways.length } as React.CSSProperties}>
+          <div className="matrix" style={{ "--ways": ways.length } as React.CSSProperties}>
             <p aria-hidden="true"><span />{ways.map((m) => <b key={m.id}>{m.name}</b>)}</p>
             {c.rows.map((r) => <div key={r.id} role="group" aria-label={r.name}><span>{r.name}</span>{ways.map((w) => { const m = r.media.find((x) => x.id === w.id); return m ? <label key={w.id}><input type="checkbox" className="toggle" name="on" value={`${w.id}.${r.id}`} defaultChecked={m.on || m.summary} aria-label={w.name} /></label> : <i key={w.id} />; })}</div>)}
           </div>
@@ -119,7 +119,7 @@ async function Events({ s }: { s: Staff }) {
   const r = await practiceOf(pool()), list = eventIds.filter((id) => !events[id].quiet), ways = [...media.values()];
   const group = (title: string, parts: [string, (id: EventId) => boolean][]) => (
     <Panel title={title} className="flush">
-      <div className="ways flat" style={{ "--ways": ways.length } as React.CSSProperties}>
+      <div className="matrix flat" style={{ "--ways": ways.length } as React.CSSProperties}>
         {parts.map(([name, mine]) => <Fragment key={name}><p><span>{name}</span>{ways.map((m) => <b key={m.id} aria-hidden="true">{m.id === "app" && title === "به بیماران" ? "صفحه‌اش" : m.name}</b>)}</p>{list.filter(mine).map((id) => {
           const e = events[id], can = new Set([...e.via, ...(e.may ?? []), ...ways.filter((m) => !["app", "push", "email"].includes(m.id)).map((m) => m.id)]);
           const langs = e.given ? [] : (e.en ? ["fa", "en"] as const : ["fa"] as const).map((lang) => { const w = wordsOf(id, lang, r.words), b = wordsOf(id, lang); return { lang, now: { title: w.title, line: w.line, subject: w.letter?.subject ?? "", body: w.letter?.body ?? "" }, base: { title: b.title, line: b.line, subject: b.letter?.subject ?? "", body: b.letter?.body ?? "" }, sample: example(lang) as Record<string, string>, mine: Boolean(r.words[id]?.[lang]) }; });

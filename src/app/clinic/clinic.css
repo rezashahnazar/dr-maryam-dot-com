@@ -1084,24 +1084,24 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 }
 
 /* what people are told: ways as switches, what went and what did not, one person's list, and the words */
-.ways>*{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--ways),58px);align-items:center;justify-items:center;gap:0 6px;min-height:42px}
-.ways.flat>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),58px) 40px;padding-inline:16px}
-.ways>p{min-height:28px}
-.ways.flat>div+p{margin-top:8px}
-.ways>p span{color:var(--soft);font-size:var(--t2)}
+.matrix>*{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--ways),58px);align-items:center;justify-items:center;gap:0 6px;min-height:42px}
+.matrix.flat>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),58px) 40px;padding-inline:16px}
+.matrix>p{min-height:28px}
+.matrix.flat>div+p{margin-top:8px}
+.matrix>p span{color:var(--soft);font-size:var(--t2)}
 /* many switches together are chosen, not green */
-.cl .ways .toggle{width:34px;height:20px}
-.cl .ways .toggle::after{width:14px;height:14px}
-.cl .ways .toggle:checked{background:var(--ink)}
-.cl .ways .toggle:checked::after{transform:translateX(-14px)}
-.ways>p b{color:var(--soft);font-size:var(--t1);font-weight:400;text-align:center}
+.cl .matrix .toggle{width:34px;height:20px}
+.cl .matrix .toggle::after{width:14px;height:14px}
+.cl .matrix .toggle:checked{background:var(--ink)}
+.cl .matrix .toggle:checked::after{transform:translateX(-14px)}
+.matrix>p b{color:var(--soft);font-size:var(--t1);font-weight:400;text-align:center}
 /* only the row itself: its words open in a sheet that lies inside it */
-.ways>*>span{justify-self:start}
-.ways>*>span :is(b,small){display:block}
-.ways>*>span b{font-weight:400}
-.ways>*>label{display:grid;place-items:center;min-height:36px;min-width:48px;cursor:pointer}
-.ways>*>i{color:var(--soft);font-size:var(--t1)}
-.ways>*>.text{justify-self:end}
+.matrix>*>span{justify-self:start}
+.matrix>*>span :is(b,small){display:block}
+.matrix>*>span b{font-weight:400}
+.matrix>*>label{display:grid;place-items:center;min-height:36px;min-width:48px;cursor:pointer}
+.matrix>*>i{color:var(--soft);font-size:var(--t1)}
+.matrix>*>.text{justify-self:end}
 .went{width:100%;border-collapse:collapse}
 .went :is(th,td){padding:7px 4px;text-align:center;font-weight:400}
 .went thead th{color:var(--soft);font-size:var(--t1)}
@@ -1152,9 +1152,9 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 .hours-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;max-width:280px}
 .stack-panels>.tabs{margin:0}
 @media (max-width:900px){
-  .ways>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),50px);gap:0 2px;min-height:48px}
-  .ways.flat>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),48px) 32px;padding-inline:14px}
-  .ways>div>label{min-width:46px;min-height:44px}
+  .matrix>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),50px);gap:0 2px;min-height:48px}
+  .matrix.flat>*{grid-template-columns:minmax(0,1fr) repeat(var(--ways),48px) 32px;padding-inline:14px}
+  .matrix>div>label{min-width:46px;min-height:44px}
   .went :is(th,td){padding-inline:2px}
   .went.wide td{width:44px}
 }
