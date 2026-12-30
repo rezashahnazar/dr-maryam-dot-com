@@ -164,7 +164,7 @@
   .persons li{grid-template-columns:minmax(0,1fr) auto;min-height:56px}
   .persons .habit{display:none}
   .persons li:has(form){grid-template-columns:minmax(0,1fr)}
-  .offers label{min-height:56px}
+  .offers label{min-height:56px;padding-block:7px}
   .offers>fieldset>.btn{display:flex;margin-inline:16px}
   .journeys a{grid-template-columns:7px minmax(0,1fr) auto;gap:0 12px;min-height:58px}
   .journeys .soft{grid-column:2;grid-row:2;white-space:normal}
