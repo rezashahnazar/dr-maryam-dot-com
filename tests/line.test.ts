@@ -89,6 +89,14 @@ describe("the models", () => {
     expect(seen.map((x) => x.path)).toEqual(["/chat/completions", "/decisions", "/rerank"]);
     for (const x of seen) expect(x.body.provider).toEqual({ data_collection: "deny", zdr: true });
   });
+  it("are always asked by a real name, one at a time", async () => {
+    plan = [{ body: { choices: [{ message: { content: "سلام" } }] } }];
+    for (const kind of ["guide", "triage", "visit", "brief", "piece"]) await complete(kind, "s", "u");
+    const { mindName } = await import("@/lib/engine");
+    for (const m of [...seen.flatMap((x) => [x.body.model as string, ...(x.body.models as string[])]), mindName(), mindName(true)]) expect(m).toMatch(/^[a-z0-9-]+\/[a-z0-9.-]+$/);
+    // Work on a record never goes to the quick one.
+    expect(new Set(seen.slice(2).map((x) => x.body.model)).size).toBe(1); expect(seen[0]!.body.model).not.toBe(seen[2]!.body.model);
+  });
   it("give nothing rather than something broken", async () => {
     for (const r of [{ body: "<html>" }, { body: {} }, { body: { choices: [{ finish_reason: "length", message: { content: "نیمه" } }] } }, { status: 400 }]) { forgetLines(); plan = [r]; expect(await complete("guide", "s", "u")).toBeNull(); }
     const ask = { x: { type: "choice" as const, instructions: "?", criteria: { a: "A", b: "B" } } };

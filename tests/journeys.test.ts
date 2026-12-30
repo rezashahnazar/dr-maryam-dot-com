@@ -224,7 +224,7 @@ describe("the journeys", () => {
   it("obeys a switch for each part, and goes on without a model", async () => {
     await refused(setSwitches(db, assistant, []));
     await setSwitches(db, doctor, ["brief", "open"]);
-    expect(await switchedOff(db)).toEqual(["visit", "plan", "triage", "piece", "campaign", "command"]);
+    expect(await switchedOff(db)).toEqual(["visit", "plan", "triage", "piece", "campaign", "assistant"]);
     expect(await may(db, "visit")).toBe(false);
     asked = [];
     await refused(fillVisit(db, doctor, patient, "پیشانی دوازده واحد بوتاکس زدم."));

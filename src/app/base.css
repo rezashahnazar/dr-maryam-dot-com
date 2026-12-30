@@ -27,7 +27,7 @@
 }
 html.font-licensed{--text:var(--font-licensed),Tahoma,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
 body{background:var(--paper);color:var(--ink);font:400 15px/1.9 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
 img{display:block;max-width:100%}
 button,input,select{font:inherit;color:inherit}
@@ -63,6 +63,30 @@ h3{font-size:var(--t4)}
 @keyframes meet{from{transform:translateX(calc(var(--to,2.6px)*-.5))}to{transform:translateX(var(--to,2.6px))}}
 @media (prefers-reduced-motion:reduce){.aim[data-busy] circle{animation:none}}
 
+/* Her logo draws itself, sweeping around its own moon from the crown. */
+@property --sweep{syntax:"<angle>";inherits:false;initial-value:360deg}
+.drawn{display:block;width:calc(var(--s)*.931);height:var(--s);background:var(--wine);-webkit-mask:var(--m) center/contain no-repeat,conic-gradient(from 20deg,#000 var(--sweep),#0000 calc(var(--sweep) + 16deg));mask:var(--m) center/contain no-repeat,conic-gradient(from 20deg,#000 var(--sweep),#0000 calc(var(--sweep) + 16deg));-webkit-mask-composite:source-in;mask-composite:intersect;animation:sweep 1.3s .12s cubic-bezier(.5,0,.15,1) both}
+@keyframes sweep{from{--sweep:-16deg}to{--sweep:360deg}}
+.done-tick{flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18;animation:draw .42s .12s var(--out) both}
+@keyframes draw{from{stroke-dashoffset:18}to{stroke-dashoffset:0}}
+/* only the digits that changed */
+.roll{display:inline-flex;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;overflow:clip;overflow-clip-margin:2px}
+.roll>span{white-space:pre}
+.roll[data-moves]>span{animation:roll var(--slow) var(--out)}
+@keyframes roll{from{opacity:0;transform:translateY(60%)}}
+/* what is chosen slides to its new place, where the browser can hold one thing to another */
+@supports (anchor-scope:--picked){
+  :is(.seg:not(:has([type=checkbox])),.cl .tabs){position:relative;anchor-scope:--picked}
+  :is(.seg:not(:has([type=checkbox])),.cl .tabs)::before{content:"";position:absolute;z-index:0;border-radius:var(--r1);background:var(--ink);inset:anchor(--picked top) anchor(--picked right) anchor(--picked bottom) anchor(--picked left);transition:inset var(--mid) var(--out)}
+  :is(.seg:not(:has([type=checkbox])),.cl .tabs) :is(input:checked+span,[aria-current],[aria-pressed=true],[aria-selected=true]){position:relative;z-index:1;anchor-name:--picked;background:none!important}
+  :is(.seg:not(:has([type=checkbox])),.cl .tabs):not(:has(input:checked,[aria-current],[aria-pressed=true],[aria-selected=true]))::before{display:none}
+}
+/* what is folded opens like a drawer, where the browser can measure it */
+:root{interpolate-size:allow-keywords}
+details::details-content{height:0;overflow:clip;transition:height var(--mid) var(--out),content-visibility var(--mid) allow-discrete}
+details[open]::details-content{height:auto}
+@media (prefers-reduced-motion:reduce){.drawn,.done-tick,.roll>span{animation:none!important}:is(.seg:not(:has([type=checkbox])),.cl .tabs)::before,details::details-content{transition:none!important}}
+
 /* the sheet: one frame everywhere. `clip` and not `hidden`: nothing may scroll this layer, so the browser cannot pull the
    sheet in before it moves, which was a jump and a bounce. How it moves is in client/sheet.ts. */
 .sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:transparent;overflow:clip;color:var(--ink)}
@@ -85,18 +109,18 @@ html.held{overflow:hidden}
 }
 
 /* our own question before the browser's: one line, what will be shown, and two answers. On the site, the visit and the patient's page. */
-.ring{display:grid;gap:12px;margin-top:16px;padding:14px 16px;border-radius:var(--r2);background:var(--fill);font-size:var(--t3);line-height:1.8}
-.ring :is(b,small){display:block}
-.ring b{font-weight:600}
-.ring small{color:var(--soft);font-size:var(--t2)}
-.ring p{margin:0}
-.ring>div{display:flex;align-items:center;gap:4px}
-.ring .btn{min-height:40px;margin:0;background:var(--press);color:var(--ink)}
-.ring .no{min-height:40px;padding:0 14px;color:var(--soft);font-weight:500}
-.ring summary{display:inline-flex;align-items:center;min-height:36px;font-weight:600;cursor:pointer;list-style:none}
-.ring summary::-webkit-details-marker{display:none}
-.ring ol{display:grid;gap:4px;margin-top:6px;padding-inline-start:18px;list-style:decimal;font-size:var(--t2)}
-@media (hover:hover) and (pointer:fine){.ring .btn:hover{background:var(--line)}.ring .no:hover{color:var(--ink)}}
+.ring-me{display:grid;gap:12px;margin-top:16px;padding:14px 16px;border-radius:var(--r2);background:var(--fill);font-size:var(--t3);line-height:1.8}
+.ring-me :is(b,small){display:block}
+.ring-me b{font-weight:600}
+.ring-me small{color:var(--soft);font-size:var(--t2)}
+.ring-me p{margin:0}
+.ring-me>div{display:flex;align-items:center;gap:4px}
+.ring-me .btn{min-height:40px;margin:0;background:var(--press);color:var(--ink)}
+.ring-me .no{min-height:40px;padding:0 14px;color:var(--soft);font-weight:500}
+.ring-me summary{display:inline-flex;align-items:center;min-height:36px;font-weight:600;cursor:pointer;list-style:none}
+.ring-me summary::-webkit-details-marker{display:none}
+.ring-me ol{display:grid;gap:4px;margin-top:6px;padding-inline-start:18px;list-style:decimal;font-size:var(--t2)}
+@media (hover:hover) and (pointer:fine){.ring-me .btn:hover{background:var(--line)}.ring-me .no:hover{color:var(--ink)}}
 /* a switch */
 .toggle{appearance:none;position:relative;flex:none;width:42px;height:25px;border-radius:99px;background:var(--mute);cursor:pointer;transition:background-color var(--fast) ease}
 .toggle::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform var(--mid) var(--out)}

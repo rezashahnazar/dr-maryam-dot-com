@@ -1,27 +1,26 @@
 import type { Metadata } from "next";
 import type { Done, Offered } from "@/components/BookingForm";
 import { BookPanel } from "@/components/BookPanel";
+import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { JsonLd } from "@/components/JsonLd";
 import type { Lang } from "@/content/lang";
 import { doctor, isOfficeId, officeIds } from "@/content/practice";
-import { small } from "@/content/said";
 import { words } from "@/content/words";
 import { DAYS_OFFERED, nextDays } from "@/lib/days";
 import { hasDb, pool } from "@/lib/db";
+import { publicFacts } from "@/lib/facts";
 import { pageMeta } from "@/lib/meta";
+import { changedOn } from "@/lib/pages";
 import { offers as freeOffers } from "@/lib/schedule";
-import { bookingOpen } from "@/lib/site";
+import { base, breadcrumbs, graph, webPage } from "@/lib/schema";
+import { bookingOpen, publicHours } from "@/lib/site";
 
-export async function bookMeta(lang: Lang): Promise<Metadata> {
-  const open = await bookingOpen();
-  return pageMeta({
-    lang, path: "/book",
-    ...(lang === "fa"
-      ? { title: "رزرو نوبت", description: `رزرو نوبت مطب ${doctor.name} در کرج و تهران، ${open ? "آنلاین یا تلفنی" : "تلفنی"}.` }
-      : { title: "Book a dermatologist in Tehran or Karaj", description: `Book a visit with ${doctor.latin}, ${small(doctor.boardEn)}, in Karaj or Tehran, ${open ? "online or by phone" : "by phone"}.` }),
-  });
-}
+const about = (lang: Lang, open: boolean) => (lang === "fa"
+  ? { title: "رزرو نوبت متخصص پوست در کرج و تهران", description: `رزرو ${open ? "آنلاین یا تلفنی" : "تلفنی"} نوبت ${doctor.name}، متخصص پوست و مو. مطب کرج شنبه، یکشنبه و سه‌شنبه؛ مطب تهران (شهرک غرب) دوشنبه و چهارشنبه.` }
+  : { title: "Book a dermatologist in Tehran or Karaj", description: `Book a visit with ${doctor.latin}, dermatologist, ${open ? "online or by phone" : "by phone"}. Karaj on Saturday, Sunday and Tuesday, Tehran on Monday and Wednesday.` });
+export const bookMeta = async (lang: Lang): Promise<Metadata> => pageMeta({ lang, path: "/book", ...about(lang, await bookingOpen()) });
 
 export type Query = Promise<Record<string, string | string[] | undefined>>;
 export async function Book({ lang, query }: { lang: Lang; query: Query }) {
@@ -34,10 +33,14 @@ export async function Book({ lang, query }: { lang: Lang; query: Query }) {
   // Only reached when the form is sent without scripts.
   const done: Done | null = /^[A-Z0-9]{6}$/.test(one("done")) && /^\d{4}-\d{2}-\d{2}$/.test(one("day")) ? { code: one("done"), office, day: one("day"), ...(/^\d{2}:\d{2}$/.test(one("clock")) ? { clock: one("clock") } : {}) } : null;
 
+  const trail = trailTo(lang, [words[lang].book, "/book"]), says = about(lang, open), hours = await publicHours(), facts = await publicFacts();
+
   return (
     <>
+      <JsonLd data={graph(webPage({ lang, path: "/book", name: says.title, description: says.description, changed: await changedOn("/book") }), ...base(lang, facts, hours, { booking: open }), breadcrumbs(trail, lang))} />
       <Header lang={lang} path={path} />
       <main className="page narrow">
+        <Crumbs lang={lang} trail={trail} />
         <h1>{words[lang].book}</h1>
         <BookPanel lang={lang} open={open} offers={offers} office={office} error={one("error")} done={done} />
       </main>

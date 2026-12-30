@@ -33,6 +33,8 @@ const secret = [
   { key: "Referrer-Policy", value: "no-referrer" },
 ];
 
+const DAY = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -69,7 +71,14 @@ const config: NextConfig = {
       headers: secret,
     },
     { source: "/en/:private(visit|sooner)/:path*", headers: secret },
+    // Doors for programs and for the staff's own agents. They keep their own rules for how long an answer may be held.
+    { source: "/:door(oauth|api|mcp)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+    // Pictures for shared links and the site's signs keep their address when they are made again, so a day is long enough.
+    { source: "/og/:path*", headers: DAY },
+    { source: "/:sign(og\\.jpg|og-en\\.jpg|favicon\\.ico|icon\\.svg|icon-192\\.png|icon-512\\.png|icon-maskable\\.png|apple-icon\\.png)", headers: DAY },
   ],
+  // The key file of IndexNow stands at the site's own address, under the key's name.
+  rewrites: async () => { const key = process.env.INDEXNOW_KEY?.trim() ?? ""; return /^[A-Za-z0-9-]{8,128}$/.test(key) ? [{ source: `/${key}.txt`, destination: "/api/indexnow" }] : []; },
   // Addresses from the earlier sites.
   redirects: async () => [
     // An office computer serves the clinic app only.
@@ -78,6 +87,7 @@ const config: NextConfig = {
     { source: "/gallery", destination: "/treatments", permanent: true },
     { source: "/auth/:path*", destination: "/book", permanent: false },
     { source: "/dashboard/:path*", destination: "/book", permanent: false },
+    { source: "/admin/:path*", destination: "/clinic", permanent: false },
   ],
 };
 

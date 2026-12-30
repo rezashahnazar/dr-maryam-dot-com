@@ -46,18 +46,6 @@ export function sample(kind: string, user: string, system: string): string | nul
     if (is(/وقت|نوبت|مشاوره|مطب/)) return answer({ need: "assistant", topic: "booking", line: "وقت مشاوره می‌خواهد", reply: "سلام. مطب تهران دوشنبه و چهارشنبه باز است. می‌توانید وقت خالی را خودتان انتخاب کنید: dr-maryam.com/book" });
     return answer({ need: "assistant", topic: "other", line: "می‌پرسد از کجا شروع کند", reply: "سلام. اول باید علت با معاینه پیدا شود. برای وقت گرفتن: dr-maryam.com/book" });
   }
-  if (kind === "command") {
-    const t = /<sentence>\n([\s\S]*?)\n<\/sentence>/.exec(user)?.[1] ?? "", p = /\[P\d\]/.exec(t)?.[0], v = /\[V\d\]/.exec(user.slice(user.indexOf("</sentence>")))?.[0];
-    const row = (w: string) => new RegExp(`^(\\d{4}-\\d\\d-\\d\\d) = (?:دیروز |امروز |فردا |پس‌فردا )?${w}[^\\n]*?(?:\\((karaj|tehran) is open\\))?$`, "m").exec(user);
-    const word = /پس ?‌?فردا|فردا|امروز|یک ?شنبه|دوشنبه|سه ?‌?شنبه|چهارشنبه|پنج ?‌?شنبه|جمعه|شنبه/.exec(t)?.[0].replace(/ /g, "‌"), hit = word ? (/فردا|امروز/.test(word) ? new RegExp(`^(\\d{4}-\\d\\d-\\d\\d) = ${word}(?: [^\\n]*?)?(?:\\((karaj|tehran) is open\\))?$`, "m").exec(user) : row(word)) : null;
-    const h = Number(/ساعت (\d{1,2})/.exec(t)?.[1] ?? 0), time = h ? `${h < 10 ? h + 12 : h}:${/نیم/.test(t) ? "30" : "00"}` : undefined, office = /کرج/.test(t) ? "karaj" : /تهران/.test(t) ? "tehran" : hit?.[2], m = /(\d+|یک|دو|سه|چهار|پنج) ?(میلیون|هزار)/.exec(t), n = m ? ({ یک: 1, دو: 2, سه: 3, چهار: 4, پنج: 5 }[m[1]!] ?? Number(m[1])) * (m[2] === "هزار" ? 1000 : 1_000_000) : 0;
-    if (/لغو|کنسل/.test(t)) return v ? answer({ tool: "cancel_visit", input: { visit_id: v } }) : answer({ none: "نوبتی برای لغو پیدا نشد." });
-    if (/نوبت|وقت/.test(t) && /ببر|جابجا|جابه‌جا|عوض/.test(t) && v && hit && time) return answer({ tool: "change_visit", input: { visit_id: v, day: hit[1], time } });
-    if (/نوبت|وقت/.test(t)) return p && hit && time && office ? answer({ tool: "book_visit", input: { patient_id: p, office, day: hit[1], time } }) : answer({ none: "نام، روز و ساعت را در همان جمله بنویسید." });
-    if (n && p) return answer({ tool: "add_payment", input: { patient_id: p, office: office ?? "karaj", method: /نقد/.test(t) ? "cash" : /کارت به کارت|واریز/.test(t) ? "card" : "pos", toman: n } });
-    if (/تقویم|برو|نشان/.test(t)) return answer({ open: "calendar", ...(hit && { day: hit[1] }) });
-    return answer({ none: "در نسخه‌ی نمایشی چند جمله را می‌فهمم: نوبت، جابه‌جایی، لغو و پرداخت." });
-  }
   if (kind === "campaign") {
     const line = (k: string) => new RegExp(`^${k}: (.+)$`, "m").exec(user)?.[1]?.trim(), day = line("روز"), where = line("مطب");
     if (day && where) return answer({ subject: `${day}، وقت آزاد داریم`, body: `${day}، مطب ${where} آرام‌تر از روزهای دیگر است و می‌شود بی‌عجله نشست و حرف زد.\n\nاگر کاری را عقب انداخته‌اید، شاید همین روز فرصت خوبی باشد.` });

@@ -370,15 +370,15 @@ describe("telling people", () => {
   it("does not ring someone who has just seen it on the open screen", async () => {
     await keepPush(db, { staff: desk.id }, browser());
     await db.query("update clinic.notice_prefs set here_at = now() where person = $1", [`staff:${desk.id}`]);
-    await notify(db, "work.ready", { staff: desk.id, key: "job", facts: { what: "گزارش" } });
-    expect(await by("work.ready", desk.id)).toMatchObject({ push: "waiting here" });
-    const n = (await one<{ id: string }>(db, "select id from clinic.notices where event = 'work.ready' and staff_id = $1", [desk.id]))!.id;
+    await notify(db, "agent.ask", { staff: desk.id, key: "job", facts: { what: "کار" } });
+    expect(await by("agent.ask", desk.id)).toMatchObject({ push: "waiting here" });
+    const n = (await one<{ id: string }>(db, "select id from clinic.notices where event = 'agent.ask' and staff_id = $1", [desk.id]))!.id;
     await openNotice(db, n, `staff:${other.id}`);
-    expect((await by("work.ready", desk.id)).app).toBe("sent");
+    expect((await by("agent.ask", desk.id)).app).toBe("sent");
     await openNotice(db, n, `staff:${desk.id}`);
     await deliver(db, new Date(Date.now() + 60_000));
     expect(rings()).toHaveLength(0);
-    expect(await by("work.ready", desk.id)).toEqual({ app: "opened", push: "dropped seen", email: "skipped event-off" });
+    expect(await by("agent.ask", desk.id)).toEqual({ app: "opened", push: "dropped seen", email: "skipped event-off" });
     await db.query("update clinic.notice_prefs set here_at = null");
   });
 

@@ -1,3 +1,4 @@
+import { Drawn } from "@/client/drawn";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { at, type Lang } from "@/content/lang";
@@ -9,7 +10,8 @@ export function Lost({ lang = "fa" }: { lang?: Lang }) {
   return (
     <>
       <Header lang={lang} path="/404" />
-      <main className="page narrow">
+      <main className="page narrow lost">
+        <Drawn size={88} />
         <h1>{fa ? "این صفحه پیدا نشد" : "This page was not found"}</h1>
         <p className="lead">{fa ? "شاید نشانی تغییر کرده است." : "The address may have changed."}</p>
         <div className="acts">

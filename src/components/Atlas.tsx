@@ -6,7 +6,9 @@ import { treatmentIn } from "@/content/said";
 import { byScene } from "@/content/treatments";
 import { words } from "@/content/words";
 import { setMoving, useMoving } from "@/client/motion";
+import { byHand } from "@/client/chip.js";
 import { SkinAtlas } from "@/client/skin.js";
+import { tissue } from "@/client/tissue";
 
 const layers = [
   { id: "epi", y: 312 },
@@ -30,6 +32,7 @@ export function Atlas({ lang, scene, className = "", order }: { lang: Lang; scen
 
   useEffect(() => {
     const atlas = SkinAtlas(canvas.current!, {
+      paint: tissue, byHand,
       caption(phase) {
         const el = caption.current;
         if (!el) return;
@@ -76,7 +79,7 @@ export function Atlas({ lang, scene, className = "", order }: { lang: Lang; scen
         <canvas ref={canvas} role="img" aria-label={w.label(about(scene)?.inline ?? "")} />
         <ul className="depth" ref={depth} aria-hidden="true">
           {layers.map((l) => (
-            <li key={l.id} data-layer={l.id} data-y={l.y}>{w.layers[l.id]}</li>
+            <li key={l.id} data-layer={l.id} data-y={l.y} style={{ opacity: 0 }}>{w.layers[l.id]}</li>
           ))}
         </ul>
       </div>

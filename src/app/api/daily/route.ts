@@ -5,11 +5,14 @@ import { hasDb, pool } from "@/lib/db";
 import { sendFollowups } from "@/lib/followups";
 import { renewInstagram, sweepLetters } from "@/lib/inbound";
 import { campaignsMorning } from "@/lib/campaigns";
+import { announceQuietly } from "@/lib/indexnow";
 import { morning } from "@/lib/club";
 import { digest } from "@/lib/mail";
 import { deliver, deliverAll, forgetNotices } from "@/lib/notify";
 import { forgetOnce } from "@/lib/once";
 import { askReviews } from "@/lib/reviews";
+import { forgetRuns } from "@/lib/runs";
+import { forgetOld } from "@/lib/turns";
 
 export const maxDuration = 300;
 
@@ -37,6 +40,10 @@ export async function GET(req: Request) {
   await db.query("delete from clinic.outbox where created_at < now() - interval '120 days' and status <> 'waiting'");
   await forgetNotices(db);
   await forgetOnce(db);
+  await forgetOld(db);
+  await forgetRuns(db);
+  // Words that changed with a new version of the site are told here, once. What is saved in the app is told when it is saved.
+  after(() => announceQuietly(db));
   // Reading records ahead takes longer than the answer has to.
   after(() => readAhead(db).then(() => {}, (e: Error) => console.error("Records were not read ahead", e.message)));
   return Response.json({ ok: true, ...out }, { headers: { "Cache-Control": "no-store" } });

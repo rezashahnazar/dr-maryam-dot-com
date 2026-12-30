@@ -30,7 +30,7 @@ export function Ring({ who, at, lang = "fa", always }: { who: As; at: "booked" |
   const on = async () => { setWas(true); set("busy"); set(await turnOn("patient", who, { lang })); };
   const said = s === "on" ? t.on : s === "blocked" ? t.blocked : s === "unsupported" ? t.unsupported : s === "failed" ? t.failed : s === "none" ? t.none : "";
   return (
-    <div className="ring" role={said ? "status" : undefined}>
+    <div className="ring-me" role={said ? "status" : undefined}>
       {said ? <p>{said}</p> : (
         <>
           <p><b>{t[at]}</b><small>{t.line}</small></p>

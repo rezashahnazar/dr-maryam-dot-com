@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Drawn } from "@/client/drawn";
 import { at, type Lang } from "@/content/lang";
 import { officeIds, type OfficeId } from "@/content/practice";
 import { problem } from "@/content/messages";
@@ -33,7 +34,7 @@ export function Received({ lang, done, onClose }: { lang: Lang; done: Done; onCl
   const office = officeIn(lang, done.office), w = words[lang].form;
   return (
     <div className="done" role="status" tabIndex={-1}>
-      <h3>{w.done}</h3>
+      <Drawn size={64} /><h3>{w.done}</h3>
       <p>{(done.clock ? w.held : w.asked)(office.label)}</p>
       <dl>
         <div><dt>{w.day}</dt><dd>{dayIn.long(lang, done.day)}</dd></div>
@@ -51,12 +52,12 @@ export function Received({ lang, done, onClose }: { lang: Lang; done: Done; onCl
   );
 }
 
-export function BookingForm({ lang, offers: first, office: start = "karaj", error = "", onDone }: { lang: Lang; offers: Offered; office?: OfficeId; error?: string; onDone: (done: Done) => void }) {
+export function BookingForm({ lang, offers: first, office: start = "karaj", day: on, clock: from, error = "", onDone }: { lang: Lang; offers: Offered; office?: OfficeId; /** A time already chosen elsewhere on the page, kept while it is still free. */ day?: string; clock?: string; error?: string; onDone: (done: Done) => void }) {
   const id = useId(), w = words[lang].form;
   const [offers, setOffers] = useState(first);
   const [office, setOffice] = useState<OfficeId>(start);
-  const [day, setDay] = useState(first[start][0]?.day ?? "");
-  const [clock, setClock] = useState("");
+  const [day, setDay] = useState(first[start].some((o) => o.day === on) ? on! : (first[start][0]?.day ?? ""));
+  const [clock, setClock] = useState(from && first[start].find((o) => o.day === on)?.times?.includes(from) ? from : "");
   const [message, setMessage] = useState(error);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);

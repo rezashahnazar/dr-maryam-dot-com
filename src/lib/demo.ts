@@ -114,7 +114,7 @@ export async function demoDb(): Promise<Db> {
   await note(3, null, "کرم روشن‌کننده را مرتب می‌زند. قرار شد دفعه‌ی بعد درباره‌ی لیزر حرف بزنیم.", 41);
   await note(12, null, "ریزش مو کمتر شده. قرار شد جواب آزمایش آهن را بیاورد.", 33);
   // Others who are due back
-  const more: [number, OfficeId, string, string, number, number, number][] = [[2, "tehran", "filler-innofill", tPast[2]!, 1, 14, 270], [3, "karaj", "botox-area", kPast[6]!, 12, 14, 120], [4, "karaj", "mesogel-luxiva", kPast[5]!, 1, 0, 28], [6, "karaj", "prp-scalp", kPast[8]!, 0, 0, 25], [5, "tehran", "botox-face", tPast[3]!, 34, 14, 120], [9, "karaj", "filler-innofill", kPast[3]!, 1, 14, 270]];
+  const more: [number, OfficeId, string, string, number, number, number][] = [[2, "tehran", "filler-innofill", tPast[2]!, 1, 14, 270], [3, "karaj", "botox-area", kPast[6]!, 12, 14, 120], [4, "karaj", "mesogel-luxiva", kPast[5]!, 1, 0, 28], [6, "karaj", "prp-scalp", kPast[8]!, 0, 0, 25], [5, "tehran", "botox-face", tPast[3]!, 34, 14, 120], [9, "karaj", "filler-innofill", kPast[3]!, 1, 14, 270], [6, "karaj", "filler-juvax", kPast[10]!, 1, 14, 270], [5, "tehran", "filler-pluryal", tPast[8]!, 1, 14, 270], [12, "karaj", "botox-area", kPast[1]!, 10, 14, 120], [2, "tehran", "botox-face", tPast[1]!, 32, 14, 120]];
   for (const [n, office, item, day, amount, review, repeat] of more) {
     const vid = await visit(n, office, day, "17:20", "done");
     const batch = item.startsWith("botox") ? (office === "karaj" ? 0 : 1) : item.startsWith("filler") ? (office === "karaj" ? 2 : 3) : item.startsWith("mesogel") ? 4 : null;
@@ -197,7 +197,9 @@ export async function demoDb(): Promise<Db> {
   await q("alter table clinic.credits enable trigger credits_keep");
   const gift = (await many<{ code: string }>(db, "select code from clinic.cards where batch_id = $1 order by number limit 1", [gifts]))[0]!;
   await sellGift(db, assistant, { raw: gift.code, buyer: id(3, 1), toman: 2_000_000, method: "pos", office: "karaj" });
-  await signPlan(db, doctor, id(3, 0), null, "تا فردا ورزش نکنید و روی پیشانی دراز نکشید.\nضدآفتاب را هر دو ساعت تکرار کنید.\nمراجعه‌ی بعدی برای بررسی، دو هفته‌ی دیگر است.");
+  await signPlan(db, doctor, id(3, 0), null, "چهار ساعت دراز نکشید.\nتا فردا ورزش نکنید و روی پیشانی نخوابید.\nتا یک هفته سونا و استخر نروید.\nضدآفتاب را هر دو ساعت تکرار کنید.\nمراجعه‌ی بعدی برای بررسی، دو هفته‌ی دیگر است.");
+  // Signed after yesterday's visit, so one line of it is already over.
+  await q("update clinic.plans set signed_at = now() - interval '16 hours' where patient_id = $1", [id(3, 0)]);
   // Campaigns: one that keeps going, one that is over, and one being written
   for (const [i, k] of [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 16].entries()) await q("update clinic.patients set email = coalesce(email, 'demo' || right(mobile, 3) || '@example.com'), news = news or $2, news_at = now() - interval '50 days' where id = $1", [id(3, k), i % 5 !== 4]);
   const due = await newCampaign(db, doctor, "due", {}), eid = await newCampaign(db, doctor, "season", { season: "winter" });

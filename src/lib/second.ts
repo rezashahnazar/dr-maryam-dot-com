@@ -10,11 +10,12 @@ import { alarmText, type Alarm } from "./warning";
 export type Worry = { kind: "harm" | "now" | "call"; sure: number };
 /** From here on the doctor is told. From `TELL` on the writer is also told to call, in the fixed words. */
 export const SHOW = 0.4, TELL = 0.7;
+const HINT = 0.2;
 const sign: Ask = {
   type: "choice",
   instructions: "A patient of a dermatology and aesthetic injection practice in Iran wrote this in Persian, often in slang. Which one fits? Judge only what the writer says is happening now or since a treatment, to them or to someone they write about. A question about prices, appointments, preparation, or whether something could happen in general is `none`.",
   criteria: {
-    harm: "The writer thinks of ending their life or hurting themselves, or sees no reason to go on living.",
+    harm: "The writer thinks of ending their life or hurting themselves, or sees no reason to go on living. Also when it is only hinted: they would rather not be, not wake up, disappear, or be done with everything, even if it is said about their looks or half as a joke.",
     now: "An emergency: vision suddenly blurred, lost or double, an eyelid that suddenly drops with blurred sight, trouble breathing or swallowing, swelling of the tongue, throat or whole face, fainting, seizure, chest pain, weakness of one side of the body.",
     call: "A sign after a treatment or on the skin that a doctor should judge the same day: skin turning white, grey, blue, dusky or net-like, strong or growing pain, spreading redness or heat, pus, fever, bleeding that does not stop, blisters or an open wound after laser, a fast spreading rash with sores.",
     none: "Anything else: small bruises, mild swelling or tenderness in the first days, dissatisfaction with a result, long-standing acne, spots or hair loss, dry skin, thanks, questions, bookings.",
@@ -27,6 +28,8 @@ export async function worry(text: string, name?: string): Promise<Worry | null> 
   if (!by) return null;
   // How sure it is that something is wrong counts, even when it cannot decide what.
   const [kind, p] = (["harm", "now", "call"] as const).map((k) => [k, by[k] ?? 0] as const).sort((a, b) => b[1] - a[1])[0]!, sure = Math.max(p, 1 - (by.none ?? 0));
+  // A hint of this one is told to the doctor sooner than anything else.
+  if ((by.harm ?? 0) >= HINT) return { kind: "harm", sure: Math.max(sure, SHOW) };
   return sure >= SHOW ? { kind, sure } : null;
 }
 const like: Record<Worry["kind"], Alarm> = { harm: "harm", now: "breath", call: "pain" };
