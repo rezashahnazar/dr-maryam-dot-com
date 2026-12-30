@@ -48,8 +48,8 @@ export class DbError extends Error {
   readonly code: string | undefined;
   readonly constraint: string | undefined;
   constructor(readonly how: "away" | "cut" | "no", from: { code?: string; constraint?: string; table?: string; message?: string } = {}) {
-    // P0001 is raised by our own rules, in our own fixed words.
-    super(how === "no" ? (from.code === "P0001" ? from.message : ["The database said no:", from.code, from.constraint ?? from.table].filter(Boolean).join(" ")) : how === "cut" ? "The database went away in the middle" : "The database cannot be reached");
+    // P0001 is raised by our own rules, in our own fixed words. "Duplicate" stays, for whoever looks for that word.
+    super(how === "no" ? (from.code === "P0001" ? from.message : ["The database said no:", from.code === "23505" ? "23505 duplicate" : from.code, from.constraint ?? from.table].filter(Boolean).join(" ")) : how === "cut" ? "The database went away in the middle" : "The database cannot be reached");
     this.name = "DbError";
     this.code = from.code; this.constraint = from.constraint;
   }

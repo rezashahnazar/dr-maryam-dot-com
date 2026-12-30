@@ -1,3 +1,5 @@
+import { byHand } from './chip.js';
+
 /* Makes a photograph behave like liquid. The photo itself is the texture, so at rest it is pixel-identical.
    "touch": slow movement inside given circles, plus ripples where the pointer goes.
    "flow": a slow swell across the whole frame. */
@@ -5,8 +7,10 @@ export function Liquid(img, opts) {
   const cv = document.createElement('canvas');
   cv.className = 'liquid';
   cv.setAttribute('aria-hidden', 'true');
-  const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
+  const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
+  // Without a graphics chip the browser would compute every pixel by hand and the page would stutter. There the photograph stays a photograph.
   if (!gl) return null;
+  if (byHand(gl)) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
 
   const vert = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
   const frag = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -157,10 +161,14 @@ export function Liquid(img, opts) {
     drops.set([x, y, time, strength], slot * 4);
     slot = (slot + 1) % 8;
   }
+  let slow = 0;
   function step(now) {
     raf = 0;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    const gap = now - last, dt = Math.min(0.05, gap / 1000 || 0.016);
     last = now; time += dt;
+    // A phone that cannot keep up for two seconds on end gets the photograph as it is, and its battery back.
+    slow = time > 3 && gap > 45 && gap < 400 ? slow + 1 : Math.max(0, slow - 2);
+    if (slow > 40) { ready = false; cv.classList.remove('on'); setTimeout(() => api.destroy(), 600); return; }
     const spec = api.spec;
     if (spec?.drops && (idle -= dt) < 0) {
       const d = spec.drops[Math.floor(Math.random() * spec.drops.length)];

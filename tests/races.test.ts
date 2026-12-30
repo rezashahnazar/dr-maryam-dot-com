@@ -1,4 +1,5 @@
 /** Two hands at the same second, on a real Postgres with several lines open. Without one here, these are left out. */
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { START } from "@/content/club";
@@ -16,6 +17,7 @@ import { addPatient } from "@/lib/patients";
 import { saveHours } from "@/lib/schedule";
 import { take, wait } from "@/lib/sooner";
 import type { Staff } from "@/lib/staff";
+import { ask as question } from "@/lib/turns";
 import { createRequest, giveUp, move, reschedule } from "@/lib/visits";
 
 const URL_ = process.env.FAULTS_DATABASE_URL ?? "postgres://postgres@127.0.0.1:55432/dm_faults";
@@ -39,6 +41,20 @@ describe.skipIf(!there)("at the same second", () => {
 
   it("one time goes to one of ten people", async () => {
     const r = await Promise.all(Array.from({ length: 10 }, () => ask("15:00"))); expect(r.filter((x) => x.ok)).toHaveLength(1); expect(r.filter((x) => !x.ok && x.why === "taken")).toHaveLength(9);
+  });
+  it("one conversation asked on four devices gives one answer, and the others are shown it", async () => {
+    process.env.OPENROUTER_API_KEY = "stand-in";
+    try {
+      const say = (id: string, thread: string | null) => question(db, doctor, { id, thread, text: "امروز چند نفر نوبت دارند؟", place: "/clinic" });
+      const one_ = await say(randomUUID(), null) as { thread: string }; await db.query("update clinic.turns set state = 'done'");
+      // Looking is allowed and writing is held, so all four have seen an empty floor before the first may speak.
+      const gate = await raw.connect(); await gate.query("begin"); await gate.query("lock table clinic.turns in share row exclusive mode");
+      const all = settled(Array.from({ length: 4 }, () => say(randomUUID(), one_.thread)));
+      while (Number((await gate.query("select count(*) as n from pg_locks where relation = 'clinic.turns'::regclass and not granted")).rows[0].n) < 4) await new Promise((ok) => setTimeout(ok, 20));
+      await gate.query("commit"); gate.release();
+      const r = await all; expect(r.no).toEqual([]);
+      expect(r.ok.filter((x) => "work" in x)).toHaveLength(1); expect(r.ok.filter((x) => "why" in x && x.why === "other")).toHaveLength(3);
+    } finally { delete process.env.OPENROUTER_API_KEY; }
   });
   it("one person pressing five times has one visit", async () => {
     const m = mobile(), r = await Promise.all(Array.from({ length: 5 }, () => ask("15:20", "یک نفر", m))); expect(new Set(r.map((x) => x.ok && x.code)).size).toBe(1); expect(r.filter((x) => x.ok && !x.repeat)).toHaveLength(1);

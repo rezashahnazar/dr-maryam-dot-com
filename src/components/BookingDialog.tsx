@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { reach } from "@/client/reach";
+import { useCallback, useEffect, useState } from "react";
 import { SheetFrame } from "@/client/sheet-frame";
 import { useSheet } from "@/client/sheet";
+import { forgetTimes, liveTimes } from "@/client/times";
 import type { Lang } from "@/content/lang";
 import { officeIds, isOfficeId, type OfficeId } from "@/content/practice";
 import { words } from "@/content/words";
@@ -12,7 +12,6 @@ import { BookingForm, CallOffices, Received, type Done, type Offered } from "./B
 
 /** If the free times cannot be read, people can still ask for a day. */
 const plain = () => Object.fromEntries(officeIds.map((id) => [id, nextDays(id, DAYS_OFFERED).map((day) => ({ day, times: null }))])) as Offered;
-const read = () => reach<{ offers: Offered | null }>("/api/times", {}, { wait: 7_000 }).then((x) => x.offers ?? plain(), plain);
 const linkOf = (e: Event) => (e.target as Element).closest?.<HTMLAnchorElement>("a[data-book]") ?? null;
 
 /**
@@ -20,10 +19,10 @@ const linkOf = (e: Event) => (e.target as Element).closest?.<HTMLAnchorElement>(
  * stays where it was. The free times are asked for when a hand comes near the link, so they are usually here by the press.
  */
 export function BookingDialog({ lang, open: accepting }: { lang: Lang; open: boolean }) {
-  const sheet = useSheet(), { show } = sheet, w = words[lang], times = useRef<{ at: number; offers: Promise<Offered> } | null>(null);
-  const [visit, setVisit] = useState<{ n: number; office: OfficeId; offers: Offered | null } | null>(null);
+  const sheet = useSheet(), { show } = sheet, w = words[lang];
+  const [visit, setVisit] = useState<{ n: number; office: OfficeId; day?: string; clock?: string; offers: Offered | null } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
-  const ahead = useCallback(() => (times.current && Date.now() - times.current.at < 30_000 ? times.current : (times.current = { at: Date.now(), offers: read() })).offers, []);
+  const ahead = useCallback((): Promise<Offered> => liveTimes().then((x) => x?.offers ?? plain()), []);
 
   useEffect(() => {
     const near = (e: Event) => { if (accepting && linkOf(e)) void ahead(); };
@@ -32,9 +31,9 @@ export function BookingDialog({ lang, open: accepting }: { lang: Lang; open: boo
       const link = linkOf(e);
       if (!link) return;
       e.preventDefault();
-      const wanted = link.dataset.book;
+      const wanted = link.dataset.book, { day, clock } = link.dataset;
       setDone(null);
-      setVisit((v) => ({ n: (v?.n ?? 0) + 1, office: isOfficeId(wanted) ? wanted : (v?.office ?? "karaj"), offers: null }));
+      setVisit((v) => ({ n: (v?.n ?? 0) + 1, office: isOfficeId(wanted) ? wanted : (v?.office ?? "karaj"), day, clock, offers: null }));
       if (accepting) void ahead().then((offers) => setVisit((v) => (v ? { ...v, offers } : v)));
       show();
     };
@@ -50,7 +49,7 @@ export function BookingDialog({ lang, open: accepting }: { lang: Lang; open: boo
       ) : done ? (
         <Received lang={lang} done={done} onClose={sheet.close} />
       ) : visit?.offers ? (
-        <BookingForm lang={lang} key={visit.n} offers={visit.offers} office={visit.office} onDone={(d) => { times.current = null; setDone(d); }} />
+        <BookingForm lang={lang} key={visit.n} offers={visit.offers} office={visit.office} day={visit.day} clock={visit.clock} onDone={(d) => { forgetTimes(); setDone(d); }} />
       ) : <p className="note" role="status">{w.form.reading}</p>}
     </SheetFrame>
   );

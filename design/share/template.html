@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- One picture, 1200 x 630. make.py fills in the font, the logos, the photo and the skin drawing, then calls show() for each picture.
+     The grid: a panel of 560 on one side, a margin of 72 on the other, and one edge that the logo, the title, the line and the foot stand on. -->
+<html><head><meta charset="utf-8"><style>
+@font-face{font-family:Y;src:url(__FONT__);font-weight:100 1000}
+:root{--wine:#651d32;--ink:#21161a;--soft:#695e61;--sand:#f3efea;--paper:#fffdfb;--champagne:#dfbe9b;--hero:#eed5c9}
+*{margin:0;box-sizing:border-box}
+body{position:relative;width:1200px;height:630px;overflow:hidden;background:var(--sand);color:var(--ink);font:400 30px/1.6 Y;-webkit-font-smoothing:antialiased}
+.words{position:absolute;inset-block:72px;inset-inline-start:72px;width:504px;display:flex;flex-direction:column;align-items:flex-start}
+.logo{height:66px;flex:none}
+h1{margin-top:44px;font-weight:700;font-size:66px;line-height:1.27;text-wrap:balance}
+h1.long{font-size:56px}
+.line{margin-top:14px;text-wrap:balance}
+.foot{margin-top:auto;font-size:24px;line-height:34px;color:var(--soft)}
+.foot b{display:block;font-weight:500}
+[dir=ltr] .foot b{text-wrap:balance}
+.home .foot{color:var(--ink)}
+[dir=ltr] body{font-size:29px;line-height:1.45}
+[dir=ltr] h1{margin-top:46px;line-height:1.12;letter-spacing:-.01em}
+[dir=ltr] h1.long{font-size:52px}
+.art{position:absolute;inset-block:0;inset-inline-end:0;width:560px;overflow:hidden}
+.art canvas{position:absolute;inset:0;width:100%;height:100%}
+.all{display:grid;grid-template:repeat(5,1fr)/repeat(3,1fr);gap:8px}
+.all i{position:relative;overflow:hidden}
+.dark{background:var(--wine);color:var(--paper)}
+.list{display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:72px 72px 72px 60px}
+.list div{display:flex;align-items:center;gap:20px;font-size:34px;line-height:48px;font-weight:600}
+.list div::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;background:var(--champagne)}
+.list .off{font-weight:400;opacity:.5}
+.list .off::before{background:none;box-shadow:inset 0 0 0 2px currentColor}
+.nw{white-space:nowrap}
+[dir=ltr] .list{padding-inline:72px 60px}
+[dir=ltr] .list div{font-size:29px}
+.list span{margin-inline-start:auto;font-weight:400;color:var(--champagne)}
+.mark{position:absolute;inset:0;margin:auto;height:366px}
+.half{position:absolute;inset:0;overflow:hidden}
+.cut{position:absolute;inset-block:0;left:278px;width:4px;background:#fff}
+.cut::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;translate:-50% -50%;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23651d32' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 5 3 9l3.5 4M11.5 5 15 9l-3.5 4'/%3E%3C/svg%3E") center/32px no-repeat}
+.home{background:var(--hero)}
+.home .photo{position:absolute;inset:0;background:url(__PHOTO__) -150px 60%/1350px auto no-repeat}
+[dir=ltr] .home .photo{scale:-1 1}
+</style></head><body></body>
+<script>__SKIN__</script>
+<script>
+const LOGO = __LOGOS__, still = { caption() {}, progress() {}, depth() {} };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+/** Words that belong together stay on one line. */
+const KEEP = /((?:متخصص )?پوست،? (?:و )?مو،?|Shahrak-e Gharb,?)/;
+const told = (e, text) => { e.append(...text.split(KEEP).map((x) => (KEEP.test(x) ? el("span", "nw", x) : x))); return e; };
+/** One moment of one scene, drawn by the site's own engine into a box that is already on the page. */
+function skin(box, scene, t) {
+  const c = box.appendChild(el("canvas")), a = SkinAtlas(c, still);
+  a.play(false); a.set(scene); a.see(true); a.seek(t); a.destroy();
+}
+async function show(p, VIEW, TILE) {
+  const fa = p.lang === "fa", html = document.documentElement, body = document.body, k = p.art.kind;
+  html.lang = p.lang; html.dir = fa ? "rtl" : "ltr"; body.replaceChildren(); body.className = k === "discs" ? "home" : "";
+  if (k === "discs") body.append(el("div", "photo"));
+  const words = el("div", "words"), logo = el("img", "logo"), foot = el("p", "foot");
+  logo.src = LOGO[p.lang]; foot.append(...p.foot.map((x) => el("b", "", x)));
+  words.append(logo, told(el("h1", p.title.length > (fa ? 21 : 22) ? "long" : ""), p.title), told(el("p", "line"), p.line), foot);
+  const art = el("div", "art"); body.append(words, art);
+  if (k === "skin") skin(art, p.art.scene, VIEW[p.art.scene][0]);
+  if (k === "all") { art.classList.add("all"); for (const s of p.art.scenes) { const i = art.appendChild(el("i")); skin(i, s, TILE[s][0]); } }
+  if (k === "halves") for (const [t, clip] of [[.06, "inset(0 50% 0 0)"], [.8, "inset(0 0 0 50%)"]]) { const h = art.appendChild(el("div", "half")); h.style.clipPath = clip; skin(h, p.art.scene, t); }
+  if (k === "halves") art.append(el("div", "cut"));
+  if (k === "mark") { art.classList.add("dark"); const m = el("img", "mark"); m.src = LOGO.mark; art.append(m); }
+  if (k === "list") {
+    art.classList.add("dark"); const list = art.appendChild(el("div", "list"));
+    for (const r of p.art.rows) { const d = el("div", r.on ? "" : "off", r.text); if (r.side) d.append(el("span", "", r.side)); list.append(d); }
+  }
+  await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode()));
+}
+/** What a person would otherwise have to look for: words that leave their column, run into the foot, or come near an edge. */
+function faults() {
+  const out = [], w = document.querySelector(".words").getBoundingClientRect(), foot = document.querySelector(".foot").getBoundingClientRect(), line = document.querySelector(".line").getBoundingClientRect();
+  if (line.bottom > foot.top - 24) out.push(`the line ends ${Math.round(line.bottom - foot.top)} from the foot`);
+  const r = document.createRange();
+  for (const e of document.querySelectorAll("h1,.line,.foot b,.list div")) { r.selectNodeContents(e); const b = r.getBoundingClientRect(); if (b.left < 60 || b.right > 1140 || b.top < 60 || b.bottom > 570) out.push(`near an edge: ${e.textContent}`); if (!e.closest(".art") && (b.left < w.left - 1 || b.right > w.right + 1)) out.push(`too wide: ${e.textContent}`); }
+  return out;
+}
+</script></html>

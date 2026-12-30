@@ -194,13 +194,15 @@ export async function useTool(db: Db, a: Agent, name: string, input: unknown): P
   if (!(await allow(db, `agent:${a.id}`, 240, 1))) return { ok: false, why: "Too many calls in one minute. Wait a little." };
   try {
     if (t.kind === "ask") return { ok: true, value: await putAsk(db, a, t, input ?? {}) };
-    return { ok: true, value: await through.run({ agent: a.name }, async () => { const out = await runTool(db, a.s, t, input ?? {}); if (t.kind === "write") await did(db, a.s, t, input); return out; }) };
+    return { ok: true, value: t.kind === "write" ? await doAs(db, a.s, t, input ?? {}, a.name) : await through.run({ agent: a.name }, () => runTool(db, a.s, t, input ?? {})) };
   } catch (e) {
     if (e instanceof Refused) return { ok: false, why: e.message };
     note(`A tool failed: ${t.name}`, e);
     return { ok: false, why: "It did not work. Try again, or do it in the app." };
   }
 }
+/** Does something as this person, and writes in the log through whom. */
+export const doAs = (db: Db, s: Staff, t: Tool, input: unknown, name: string) => through.run({ agent: name }, async () => { const out = await runTool(db, s, t, input); await did(db, s, t, input); return out; });
 const did = (db: Db, s: Staff, t: Tool, input: unknown) => { const p = (input as { patient_id?: unknown } | null)?.patient_id; return log(db, s.id, "agent.did", { patient: isId(p) ? p : undefined, detail: { name: t.title } }); };
 export const runTool = (db: Db, s: Staff, t: Tool, input: unknown) => t.run({ db, s }, input as never);
 
@@ -228,7 +230,7 @@ export async function answerAsk(db: Db, s: Staff, id: string, yes: boolean): Pro
   if (!yes) return { title: t.title, refresh: false };
   try {
     if (JSON.stringify((await t.say?.({ db, s }, r.input as never)) ?? []) !== JSON.stringify(r.lines)) throw new Refused("از وقتی این را دیدید عوض شده است. دستیار باید دوباره بخواهد.");
-    const out = (await through.run({ agent: r.agent }, async () => { const x = await runTool(db, s, t, r.input); await did(db, s, t, r.input); return x; })) as { refresh?: boolean } | undefined;
+    const out = (await doAs(db, s, t, r.input, r.agent)) as { refresh?: boolean } | undefined;
     const { refresh = false, ...rest } = out ?? {};
     await db.query("update clinic.agent_asks set answer = $2 where id = $1", [id, JSON.stringify(rest)]);
     return { title: t.title, refresh };

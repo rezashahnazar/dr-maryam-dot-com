@@ -2,7 +2,6 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { agentBy, agentsOf, answerAsk, asksFor, clientOf, endAgent, exchange, goodRedirect, grant, matchRedirect, mayGive, privateAddress, readAsk, readDocument, register, revokeToken, setRecordOpen, toolsOf, useTool, type Agent, type Asked } from "@/lib/agents";
-import { mask, planFor, runCommand } from "@/lib/command";
 import { addDays, nextOpen, today } from "@/lib/days";
 import { many, one, type Db } from "@/lib/db";
 import { embeddedDb } from "@/lib/embedded";
@@ -150,15 +149,5 @@ describe("agents", () => {
     const use = (n: string, x: unknown = {}) => useSiteTool(db, n, x, "v1", () => {});
     expect(await use("clinic")).toMatchObject({ ok: true, value: { online_booking_open: false } }); expect(await use("treatments", { slug: "filler" })).toMatchObject({ ok: true }); expect(await use("treatments", { slug: "zz" })).toMatchObject({ ok: false });
     expect(await use("request_visit", { office: "karaj", day: "2026-12-29", name: "مینا صدر", mobile: "09120000000" })).toMatchObject({ ok: false, why: expect.stringContaining("Phone the office") });
-  });
-
-  it("hides names and numbers before a sentence leaves, and asks which one when two fit", async () => {
-    const m = await mask(db, desk, "برای سارا رستگار فردا ساعت ۵ کرج نوبت بگذار"); expect(m.text).toBe("برای [P1] فردا ساعت 5 کرج نوبت بگذار"); expect(m.people[0]!.id).toBe(sara);
-    const n = await mask(db, desk, "برای گلناز طاهری ۰۹۱۲۱۲۳۴۵۶۷ شنبه ساعت ۴ نوبت بده"); expect(n.text).toBe("برای [W1] [W2] [M1] شنبه ساعت 4 نوبت بده"); expect(n.words.get("[M1]")).toBe("09121234567");
-    expect((await mask(db, desk, "نوبت سارا را لغو کن")).unsure!.found.length).toBe(2); expect((await mask(db, desk, "نوبت سارا را لغو کن", sara)).text).toBe("نوبت [P1] را لغو کن");
-    expect((await mask(db, desk, "پروین دادگر دو میلیون داد")).people, "someone of the other office is not known here").toEqual([]);
-    await expect(planFor(db, desk, "هر چیزی"), "without a model it says so").rejects.toThrow("خاموش");
-    const out = await runCommand(db, desk, "add_return", { patient_id: sara, office: "karaj", day: addDays(today(), 3), note: "زنگ" }); expect(out).toMatchObject({ go: `/clinic/patients/${sara}` });
-    await expect(runCommand(db, desk, "set_price", {})).rejects.toThrow("نمی‌شود"); await expect(runCommand(db, desk, "add_return", {})).rejects.toThrow("کم است");
   });
 });

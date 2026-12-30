@@ -229,7 +229,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     );
   }
   async function AiView() {
-    const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"], campaign: ["campaign"], command: ["command"] };
+    const [off, use, exam] = await Promise.all([switchedOff(db), tally(db), lastExam(db)]), kindsOf: Record<Feature, string[]> = { brief: ["brief"], visit: ["visit"], plan: ["plan"], open: ["open"], triage: ["triage", "reply"], piece: ["piece"], campaign: ["campaign"], assistant: [] };
     const why: Record<Feature, string> = {
       brief: "وقتی پرونده‌ای را باز می‌کنید، خلاصه‌اش آماده است. کنار هر خط، تاریخ یادداشتی که از آن آمده نوشته شده است.",
       visit: "بگویید چه شد؛ یادداشت، درمان، مقدارها و تاریخ پیگیری پر می‌شود. شما می‌بینید و ثبت می‌کنید.",
@@ -238,7 +238,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       triage: "موضوع هر پیام را می‌گوید و پاسخی آماده می‌کند. می‌تواند پیام را به پزشک بسپارد، ولی از او پس نمی‌گیرد.",
       piece: "از حرف‌های یک ریل، کپشن، اسلاید و صفحه‌ی سایت می‌نویسد و ادعاها را برای تأیید جدا می‌کند.",
       campaign: "متن یک ایمیل کوتاه، از دلیل و روزی که خودتان انتخاب کرده‌اید. به پرونده‌ها کاری ندارد و پزشک امضا می‌کند.",
-      command: "در کادر جست‌وجو یک جمله بنویسید؛ فرم آن کار را پر می‌کند و شما تأیید می‌کنید. نام و شماره فرستاده نمی‌شود.",
+      assistant: "از هر صفحه بپرسید یا بخواهید. از اطلاعات خود مطب جواب می‌دهد و کارها را آماده می‌کند؛ هیچ کاری بدون دکمه‌ی شما انجام نمی‌شود. نام و شماره فرستاده نمی‌شود.",
     };
     const wrong = exam?.sheet.marks.filter((m) => !m.ok) ?? [];
     return (
