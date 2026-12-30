@@ -266,7 +266,7 @@ digit is a check), made as a print file with bleed, a gloss layer and a code on 
 the code. A card opens the club only, never anything about health.
 
 ### Together
-What people can do with the site and with one another. Nine switches in **Settings → پرسش، دعوت و هدیه** (`src/content/community.ts`,
+What people can do with the site and with one another. Nine switches in **Growth → Control**, under the one that stops all news (`src/content/community.ts`,
 `src/lib/community.ts`, migration 0023); all but sharing start off, and a closed part leaves no page, box or button behind.
 
 The rule above everything else: **that someone is a patient is seen by nobody whom that person did not tell.** Nothing names who asked, came,
@@ -280,6 +280,7 @@ gave or invited; no page counts friends or shows members; a review is never rewa
 - **A gift** (`gifts.ts`): asked for on the site, paid at the desk, and only then real, as a gift card of the club. It opens on the day that was chosen. Crossing out its payment ends it.
 - **Family** (`families.ts`): an adult agrees on their own page; a child is linked at the desk and let go at eighteen. Whoever arranges visits sees the visits and nothing else. Asking says the same whether or not the number is known.
 - **Sharing and channels** (`passon.ts`, `poster.ts`, `posts.ts`): pictures are drawn in the browser in the site's own typeface. Each page has one short link that counts what it brought and not who sent it. Her Telegram and Bale channels get a post at the hour she chooses, after her yes, never twice; the hourly clock sends them, so hours are at half past. Instagram is by hand: posting there for her needs Meta's approval of an app.
+- **In the room for growth**: questions and channels stand beside the content calendar, thanks under reviews open from the control page (the desk finds them under messages), gifts stay in the club. A page someone handed on is counted as `share` and never as a reel; questions about a treatment add to what people ask about, as a number; a friend who said no to telling is counted for nobody. Stopping all news takes back the letters of a subject as well, and they are found again when it goes on.
 
 ### Telling people
 Everything the clinic tells anyone, patients and staff, goes through one call: `notify(q, "visit.confirmed", { … })` in

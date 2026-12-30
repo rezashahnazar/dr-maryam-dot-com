@@ -77,16 +77,17 @@ export function FamilyPart({ id, ties, child, offered }: { id: string; ties: Tie
 export async function SiteParts({ stopped }: { stopped: boolean }) {
   const db = pool(), [open, rules, ways, waiting, follows] = await Promise.all([openParts(db), clubRules(db), openWays(db), waitingQuestions(db), followerCounts(db)]), mail = mailOn() || demo(), n = follows.reduce((a, f) => a + f.n, 0);
   const beside: Partial<Record<Part, string>> = {
-    ask: waiting ? `${faDigits(waiting)} پرسش منتظر پاسخ` : clinicalOn() ? undefined : "تا پرونده‌ی پزشکی روشن نشده، ایمیل پرسنده گرفته نمی‌شود",
+    ask: waiting ? `${faDigits(waiting)} پرسش منتظر پاسخ` : clinicalOn() ? "پرسش‌ها" : "ایمیل پرسنده گرفته نمی‌شود تا پرونده‌ی پزشکی روشن شود",
     topics: !mail ? "ایمیل هنوز وصل نیست" : open.topics && stopped ? "با کلید بالا متوقف است" : n ? `${faDigits(n)} دنبال‌کننده` : undefined,
     invite: !rules.on ? "باشگاه بسته است؛ دعوت بدون اعتبار می‌رود" : rules.friend.giver ? `اعتبار معرفی: ${money(rules.friend.giver)} تومان` : "اعتبار معرفی صفر است",
-    gifts: rules.on ? undefined : "اول باشگاه را باز کنید",
+    gifts: rules.on ? "هدیه‌ها" : "اول باشگاه را باز کنید",
+    reviews: "نوشتن یک پاسخ",
     posts: ways.length ? ways.map((w) => wayName[w]).join("، ") : "هنوز کانالی وصل نیست",
   };
   const page: Partial<Record<Part, string>> = { ask: "/clinic/growth?view=questions", posts: "/clinic/growth?view=posts", reviews: "/clinic/growth?view=reviews", gifts: "/clinic/club?view=gifts", invite: "/clinic/club?view=rules" };
   return (
     <Panel guide="community" title="پرسش، دعوت و هدیه" className="flush apart-top">
-      <ul className="part-list">{partIds.map((p) => <li key={p}><span><b>{page[p] ? <a href={page[p]}>{named[p].name}</a> : named[p].name}</b><small>{named[p].line}</small>{beside[p] && <em>{beside[p]}</em>}</span><Flip action="part" on={open[p]} fields={{ part: p }} label={named[p].name} /></li>)}</ul>
+      <ul className="part-list">{partIds.map((p) => <li key={p}><span><b>{named[p].name}</b><small>{named[p].line}</small>{beside[p] && (page[p] ? <a className="text" href={page[p]}>{beside[p]}</a> : <em>{beside[p]}</em>)}</span><Flip action="part" on={open[p]} fields={{ part: p }} label={named[p].name} /></li>)}</ul>
     </Panel>
   );
 }

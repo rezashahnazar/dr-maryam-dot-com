@@ -46,7 +46,8 @@
 .cl .part-list :is(b,small,em){display:block}
 .cl .part-list b{font-weight:600}
 .cl .part-list small{color:var(--soft);font-size:var(--t2);line-height:1.8}
-.cl .part-list em{font-style:normal;font-size:var(--t2);font-weight:500}
+.cl .part-list :is(em,a.text){display:table;min-height:0;font-style:normal;font-size:var(--t2);font-weight:500}
+.cl .part-list a.text{color:var(--wine);font-weight:600}
 @media (max-width:600px){
   .cl .part-list{grid-template-columns:minmax(0,1fr)}
   .cl .post-look{grid-template-columns:1fr}
