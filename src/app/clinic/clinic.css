@@ -142,7 +142,7 @@ form[data-busy]{cursor:progress}
 .sheet .line{display:flex;justify-content:space-between;color:var(--soft)}
 .sheet blockquote{padding:12px 14px;border-radius:var(--r2);background:var(--tint)}
 .said{position:fixed;inset-inline:0;bottom:24px;z-index:60;display:grid;place-items:center;pointer-events:none}
-.said p{max-width:min(460px,calc(100vw - 32px));padding:12px 20px;border-radius:var(--r3);background:var(--ink);color:#fff;font-size:var(--t2);animation:pop .32s var(--out)}
+.said p{display:flex;align-items:center;gap:10px;max-width:min(460px,calc(100vw - 32px));padding:12px 20px;border-radius:var(--r3);background:var(--ink);color:#fff;font-size:var(--t2);animation:pop .32s var(--out)}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
 
 /* the day as a line */
@@ -487,7 +487,7 @@ form[data-busy]{cursor:progress}
 /* before the door, and without internet */
 .door :is(.f input,.f select){background-color:var(--card)}
 .door{max-width:380px;margin:0 auto;padding:13vh 24px 64px}
-.door img{width:228px;height:auto;margin-bottom:32px}
+.door .whose{margin:10px 0 28px;color:var(--wine)}
 .door h1{margin-bottom:6px}
 .door p{color:var(--soft)}
 .door form,.door .btn{margin-top:16px}
@@ -695,17 +695,9 @@ form[data-busy]{cursor:progress}
   .staff li>:last-child{grid-column:2;grid-row:1/3}
 }
 
-/* the box that finds anything */
+/* the one entrance to finding and asking */
 .jump{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin-bottom:10px;padding:0 10px;border-radius:var(--r1);background:var(--card);color:var(--soft);font-size:var(--t2)}
 .jump kbd{margin-inline-start:auto;font:inherit;font-size:var(--t1)}
-.finder{position:fixed;inset:12vh 0 auto;margin-inline:auto;width:min(560px,calc(100vw - 24px));padding:0;border:0;border-radius:var(--r2);background:var(--card);color:inherit;overflow:hidden}
-.finder::backdrop{background:var(--veil)}
-.finder label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--soft)}
-.cl .finder input{min-height:50px;padding:0;background:none!important;box-shadow:none!important;font-size:var(--t4)}
-.finder ul{max-height:min(56vh,440px);overflow-y:auto;padding:0 6px 6px}
-.finder li{display:flex;align-items:baseline;justify-content:space-between;gap:14px;min-height:36px;padding:6px 10px;border-radius:var(--r1);cursor:pointer}
-.finder li b{font-weight:600}
-.finder li[aria-selected=true]{background:var(--press)}
 
 /* help on the part itself */
 .help-at{display:inline-grid;place-items:center;width:18px;height:18px;margin-inline-start:6px;border-radius:50%;background:var(--fill);color:var(--soft);font-size:var(--t1);font-weight:600;line-height:1;vertical-align:1px}
@@ -754,8 +746,6 @@ form[data-busy]{cursor:progress}
   .people li{padding-block:8px}
   .jump{width:auto;margin:0 auto 0 0;background:none;padding:0 8px;min-height:40px}
   .jump :is(span,kbd){display:none}
-  .finder{inset:8px 0 auto;width:calc(100vw - 16px)}
-  .finder li{min-height:46px;align-items:center}
   .line-off p{position:static}
   html:has(.cl){-webkit-touch-callout:none}
 }
@@ -968,10 +958,10 @@ form[data-busy]{cursor:progress}
 .asks-list{display:grid;gap:10px}
 .asks-list li{padding:14px;border-radius:var(--r2);background:var(--fill)}
 .asks-list header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-:is(.asks-list,.understood) dl{display:grid;gap:4px;margin:8px 0 12px}
-:is(.asks-list,.understood) dl>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px}
-:is(.asks-list,.understood) dt{color:var(--soft);font-size:var(--t2)}
-:is(.asks-list,.understood) dd{font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
+.asks-list dl{display:grid;gap:4px;margin:8px 0 12px}
+.asks-list dl>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px}
+.asks-list dt{color:var(--soft);font-size:var(--t2)}
+.asks-list dd{font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
 .folds-in{display:grid;gap:2px;margin-top:8px}
 .how{display:grid;gap:4px;padding:2px 0 8px;color:var(--soft);font-size:var(--t2)}
 ol.how{counter-reset:how}
@@ -987,18 +977,8 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
 .consent li:last-child{border-radius:3px 3px var(--r2) var(--r2)}
 .consent .write{border-radius:var(--r2)}
 .door .consent .btn{margin:0}
-/* a sentence, understood */
-.finder .say-it small{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--ai);font-weight:600}
-.finder .say-it b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.understood{margin:0 8px 8px;padding:14px 16px;border-radius:var(--r1)}
-.understood h2{display:flex;align-items:center;gap:8px;font-size:var(--t3)}
-.understood:not(.ai)>p{margin-bottom:4px}
-.understood .choose{padding:0;max-height:none}
-.understood .choose li{display:block;padding:0;min-height:0}
-.finder input::-webkit-search-cancel-button{display:none}
 .stack-panels{gap:12px}
 .stack-panels>.panel+.panel{margin-top:0}
-.understood dd.bad{color:var(--red)}
 
 /* the first days: one question on the screen */
 .begin{grid-template-columns:216px minmax(0,620px)}
@@ -1069,6 +1049,114 @@ ol.how li::before{content:counter(how,persian);position:absolute;inset-inline-st
   .next-up .text{grid-column:2/-1;justify-self:start;padding-inline:0}
   .q-by-code{grid-template-columns:1fr;justify-items:center}
 }
+
+/* asking: beside the page on a computer, and the page stays as it is; in the sheet on a phone. A ring of the page's own
+   ground parts it from what lies under it. */
+.dock{position:fixed;inset-block:8px;inset-inline-end:8px;z-index:40;width:400px;display:flex;flex-direction:column;border-radius:var(--r3);background:var(--card);box-shadow:0 0 0 8px var(--sand);animation:dock .26s var(--drawer)}
+@keyframes dock{from{transform:translate3d(calc(-100% - 16px),0,0)}}
+.dock>header{flex:none;display:flex;align-items:center;gap:4px;padding:14px 16px 10px}
+:is(.dock,.sheet.tall) header h2{display:flex;align-items:center;gap:8px;margin-inline-end:auto;font-size:var(--t4)}
+:is(.dock,.sheet.tall) header .text{color:var(--soft)}
+.dock .x{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r1);background:var(--fill);color:var(--soft);transition:background-color var(--fast) ease}
+.sheet.tall>div{bottom:var(--keys,0px);height:calc(94dvh - var(--keys,0px));max-height:none}
+.sheet.tall .body{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.talkbox{flex:1;min-height:0;display:flex;flex-direction:column}
+.talk{position:relative;flex:1;min-height:0;padding:4px 16px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;container-type:size;outline:0}
+.hid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* a question stands at the top and its answer grows below it, so nothing moves while it is being read */
+.turn{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;padding-bottom:32px}
+.turn:last-child{min-height:100cqh}
+.talkbox .turn>h3{justify-self:start;max-width:88%;margin:0;padding:7px 14px;border-radius:var(--r2);background:var(--fill);font-size:var(--t3);font-weight:500;line-height:1.75;overflow-wrap:anywhere}
+.words{display:grid;gap:6px;font-size:var(--t4);line-height:1.95}
+.words a{font-weight:600;text-decoration:underline;text-decoration-color:var(--mute);text-decoration-thickness:1px;text-underline-offset:6px}
+.turn:last-child :is(.words span,.words a,.card,.drawn,.way,.alarm){animation:come var(--slow) var(--out)}
+.turn:last-child .card{animation-name:rise}
+@keyframes come{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.turn .told{align-items:center;min-height:24px;animation:come var(--mid) ease var(--fast) both}
+.ended{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;color:var(--soft);font-size:var(--t2);line-height:1.9}
+.ended .text{display:inline-flex;align-items:center;padding-inline:0;color:var(--wine)}
+.alarm{padding:12px 14px;border-radius:var(--r2);background:var(--red-wash);color:var(--red-deep);font-weight:500;line-height:1.9}
+/* what it found: one flat ground for every shape, and under it the way to all of it */
+.drawn{padding-block:6px;border-radius:var(--r2);background:var(--fill);overflow:hidden}
+.drawn figcaption a{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 14px;color:var(--soft);font-size:var(--t2)}
+.folk li>*{display:block;padding:5px 14px;line-height:1.6}
+.folk :is(b,small){display:block;overflow-wrap:anywhere}
+.folk em{color:var(--amber);font-weight:500}
+.sums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:6px 14px}
+.sums:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.sums dt{color:var(--soft);font-size:var(--t1)}
+.sums dd{font-size:var(--t5);font-weight:600;line-height:1.5}
+.sums i{margin-inline-start:5px;color:var(--soft);font-size:var(--t1);font-weight:400}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:5px 14px;font-size:var(--t2);line-height:1.6}
+.rows i{grid-column:1/-1;height:6px;border-start-end-radius:4px;border-end-end-radius:4px;background:var(--soft)}
+.drawn table{width:100%;border-collapse:collapse;font-size:var(--t2);line-height:1.6}
+.drawn :is(th,td){padding:5px 6px;text-align:start;vertical-align:baseline}
+.drawn :is(th,td):first-child{padding-inline-start:14px}
+.drawn :is(th,td):last-child{padding-inline-end:14px}
+.drawn th{color:var(--soft);font-size:var(--t1);font-weight:400}
+.drawn td:first-child{font-weight:600}
+.drawn .whole{white-space:nowrap}
+.way{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 14px;border-radius:var(--r2);background:var(--fill);font-weight:600;text-align:start}
+.way small{display:block;font-weight:400}
+.way svg{flex:none;color:var(--soft)}
+/* what it prepared, until a person presses it */
+.card{outline:0;padding:12px 14px;border-radius:var(--r2);background:var(--ai-wash);transition:background-color var(--mid) ease}
+.card h4{display:flex;align-items:center;gap:8px;font-size:var(--t3);font-weight:600}
+.card dl{display:grid;gap:3px;margin:8px 0 10px}
+.card dl>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px}
+.card dt{color:var(--soft);font-size:var(--t2)}
+.card dd{font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
+.card .care :is(dt,dd){color:var(--amber)}
+.card footer{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-height:36px;font-size:var(--t2)}
+.card footer p{display:flex;align-items:center;gap:8px;font-weight:500;line-height:1.7}
+.card footer p>svg{flex:none}
+.card footer .text{flex:none;display:inline-flex;align-items:center;color:var(--wine)}
+.card[data-state=done]{background:var(--green-wash)}
+.card:is([data-state=gone],[data-state=failed]){background:var(--fill)}
+.card:not([data-state=open],[data-state=doing]) .aim{color:var(--soft)}
+.card[data-state=gone] :is(h4,dd){color:var(--soft)}
+/* before the first question */
+.open-with{min-height:100cqh;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding-bottom:6px}
+.open-with p{max-width:24em;text-wrap:balance;font-size:var(--t5);line-height:1.8}
+.open-with ul{display:grid;gap:6px}
+.open-with button{width:100%;min-height:44px;padding:9px 14px;border-radius:var(--r2);background:var(--fill);line-height:1.7;text-align:start;transition:background-color var(--fast) ease}
+/* the one field */
+.say-line{position:relative;flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px;margin:12px 16px 16px;padding:4px;border-radius:var(--r2);background:var(--fill);transition:box-shadow var(--fast) ease,background-color var(--fast) ease}
+.say-line:focus-within{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--wine)}
+.cl .say-line textarea{min-height:40px;max-height:148px;padding:8px 10px;background:none;box-shadow:none;font-size:var(--t4);line-height:24px}
+.say-line .go,.say-line .mic button{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r1);background:var(--wine);color:var(--paper);transition:background-color var(--fast) ease,transform var(--fast) var(--out)}
+.say-line .go:active{transform:scale(.95)}
+.say-line .go:disabled{background:var(--press);color:var(--mute)}
+.say-line .stop{background:var(--ink)}
+.say-line .mic{width:40px}
+.say-line .mic button{background:var(--ai-tint);color:var(--ai-deep)}
+.say-line .mic button.on{background:var(--ai);color:var(--paper);box-shadow:none}
+.say-line .mic button>span{border-radius:inherit}
+.say-line .mic small{position:absolute;bottom:calc(100% + 8px);inset-inline-end:0;max-width:100%;padding:2px 10px;border-radius:var(--r1);background:var(--card);text-align:start}
+.say-line .mic small:empty{display:none}
+/* what is found while someone types, right above the field */
+.found{position:absolute;inset-inline:0;bottom:calc(100% + 8px);max-height:min(56vh,430px);padding:4px;overflow-y:auto;border-radius:var(--r2);background:var(--sand);box-shadow:0 0 0 8px var(--card)}
+.found li{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:40px;padding:5px 12px;border-radius:var(--r1);cursor:pointer}
+.found b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.found small{flex:none;display:inline-flex;align-items:center;gap:6px}
+.found small:has(.aim){color:var(--ai);font-weight:600}
+.found li[aria-selected=true]{background:var(--card)}
+@media (hover:hover) and (pointer:fine){
+  .dock .x:hover,.open-with button:hover,.way:hover,.folk li>a:hover{background:var(--press)}
+  .drawn figcaption a:hover{color:var(--ink)}
+  .say-line .go:not(:disabled,.stop):hover{background:var(--wine-deep)}
+}
+@media (max-width:900px){
+  .say-line{margin-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .cl .say-line textarea{font-size:var(--t5)}
+  .say-line .go,.say-line .mic button{width:44px;height:44px}
+  .cl .say-line textarea{min-height:44px;padding-block:10px}
+  .say-line .mic{width:44px}
+  .found li,.folk li>*{min-height:44px}
+  .card footer{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){.dock,.turn *{animation:none!important}}
 
 /* ---- the books ---- */
 .cl :is(.lines,.tills,.count,.strip,.sums,.plain) :is(b,dd,td){font-variant-numeric:tabular-nums}

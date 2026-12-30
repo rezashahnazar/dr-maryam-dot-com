@@ -26,8 +26,12 @@ import { Refused } from "@/lib/refused";
 import { csv, readSheet, readSum, risky, xlsx } from "@/lib/sheets";
 import type { Staff } from "@/lib/staff";
 import { receive, addProduct, priceBatch } from "@/lib/stock";
+import { carryOut, prepare } from "@/lib/prepare";
 import { readClock, readDay, toToman } from "@/lib/tables";
+import { toolsHere } from "@/lib/tools";
 import { widthOf, words } from "@/lib/typeset";
+import { Veil } from "@/lib/veil";
+import { canShow, draw, shapes } from "@/lib/views";
 
 const M = 1_000_000, XLSX = readFileSync("tests/files/bank.xlsx");
 let db: Db & { close(): Promise<void> }, doctor: Staff, desk: Staff, other: Staff, admin: Staff, n = 0;
@@ -239,7 +243,7 @@ describe("the books of the clinic", () => {
       const [a, b, c, d, e] = [await person("الف نمونه"), await person("ب نمونه"), await person("پ نمونه"), await person("ت نمونه"), await person("ث نمونه")] as [string, string, string, string, string]; await pay(a, "pos", 1 * M, { ref: "000123456", day: D(-9), s: doctor }); await pay(b, "pos", 1 * M, { day: D(-9), s: doctor }); await pay(c, "pos", 2 * M, { day: D(-8), s: doctor }); await pay(d, "pos", 3 * M, { day: D(-7), s: doctor }); await pay(d, "pos", 4 * M, { day: D(-6), s: doctor }); await pay(e, "pos", 5 * M, { day: D(-6), s: doctor });
       await pay(a, "pos", 6 * M, { day: D(-5), s: doctor }); await pay(b, "pos", 6 * M, { day: D(-5), s: doctor }); await transfer(db, doctor, { from: null, to: (await pos()).id, toman: 8 * M, day: D(-4) }).catch(() => {});
       const r = await load([`${fa(D(-9))},10:00,"10,000,000",123456,خرید`, `${fa(D(-9))},11:00,"10,000,000",555,خرید`, `${fa(D(-8))},,20000000,,`, `${fa(D(-6))},,30000000,,`, `${fa(D(-6))},,90000000,,تسویه روز`, `${fa(D(-5))},,60000000,,`, `${fa(D(-3))},,"-7,200",,کارمزد ماهانه`]);
-      expect(r).toEqual({ made: 7, same: 0, matched: 6, left: 1, fees: 0 }); const [l] = await left(db, await pos()); expect([l!.toman, l!.hints.map((h) => h.name).sort()], "one line and two equal payments: a person says which").toEqual([6 * M, ["الف نمونه", "ب نمونه"]]);
+      expect(r).toEqual({ made: 7, same: 0, matched: 6, left: 1, fees: 720 }); const [l] = await left(db, await pos()); expect([l!.toman, l!.hints.map((h) => h.name).sort()], "one line and two equal payments: a person says which").toEqual([6 * M, ["الف نمونه", "ب نمونه"]]);
       expect(await one(db, "select kind, toman, day from clinic.expenses")).toEqual({ kind: "bank", toman: 720, day: D(-3) }); await matchByHand(db, doctor, l!.id, l!.hints.find((h) => h.name === "ب نمونه")!.payment); expect((await notInBank(db, await pos())).map((x) => x.name)).toEqual(["الف نمونه"]); await expect(importBank(db, desk, { account: (await pos()).id, grid: [], map: { from: 0, cols: { day: 0, toman: 1 }, names: {}, unit: "rial" }, name: "", hash: "" })).rejects.toThrow("پزشک");
     });
     it("can be given the same file, or one that overlaps, as often as one likes", async () => {
@@ -316,6 +320,27 @@ describe("the books of the clinic", () => {
       expect(read({ total: 18_500_005, unit: "unknown", date: "1405/13/40", kind: "x", lines: [90_000_000, 5] })).toMatchObject({ toman: null, day: null, kind: "other", unsure: ["ریال یا تومان", "مبلغ", "تاریخ"] }); expect(read({ total: null })).toBeNull(); expect(readDraft("not json")).toBeNull();
       const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(2000, 7)]), id = await addPaper(db, desk, { width: 10, height: 10, bytes: jpeg }); expect(Buffer.from((await one<{ bytes: Uint8Array }>(db, "select bytes from clinic.papers"))!.bytes).includes(jpeg.subarray(3, 200)), "kept sealed").toBe(false); expect((await readPaper(db, desk, id)).equals(jpeg)).toBe(true); expect((await readPaper(db, doctor, id)).equals(jpeg)).toBe(true); await expect(readPaper(db, other, id)).rejects.toThrow("پیدا نشد"); await expect(addPaper(db, desk, { width: 1, height: 1, bytes: Buffer.from("<svg/>") })).rejects.toThrow("خوانده نشد");
       await expect(draftPaper(db, desk, id)).rejects.toThrow("خوانده نشد"); await addExpense(db, desk, { office: "karaj", day: today(), kind: "supplies", label: "گاز", toman: 5000, paper: id }); await expect(addExpense(db, desk, { office: "karaj", day: today(), kind: "supplies", label: "گاز", toman: 5000, paper: id })).rejects.toThrow("قبلاً");
+    });
+  });
+
+  describe("asked through the assistant", () => {
+    const run = (s: Staff, name: string, x: object = {}) => toolsHere(s).find((t) => t.name === name)!.run({ db, s }, x as never) as Promise<Record<string, unknown>>;
+    it("answers with the same numbers the screens show, and sends no name to a model", async () => {
+      const p = await person("سارا رستگار"); await bill(p, 5 * M); await pay(p, "pos", 2 * M); await pay(p, "cash", 1 * M);
+      expect(await run(desk, "who_owes")).toMatchObject({ patients_in_all: 1, owed_in_all_toman: (await owing(db, desk))[0]!.toman, patients: [{ patient_id: p, owes_toman: 2 * M, due_now_toman: 2 * M }] }); expect(JSON.stringify(await run(desk, "who_owes"))).not.toContain("reminder\""); expect(JSON.stringify(await run(desk, "who_owes", { reminders: true }))).toContain("سلام سارا رستگار");
+      expect(await run(doctor, "income_between", { by: "method" })).toMatchObject({ income_toman: (await home(db, doctor)).month.all, groups: [{ name: "کارت‌خوان", toman: 2 * M }, { name: "نقد", toman: 1 * M }] });
+      const veil = new Veil(db, doctor);
+      for (const [name, x] of [["money_overview", {}], ["money_rows", { what: "in" }], ["money_rows", { what: "bill" }], ["months_report", {}], ["earnings_report", {}], ["worth_a_look", {}], ["who_owes", {}], ["income_between", {}]] as const) {
+        const found = await run(doctor, name, x), hidden = JSON.stringify(await veil.hide(found)); expect(hidden, name).not.toMatch(/سارا|رستگار|0912/); expect(canShow({ name }), `${name} has a picture`).toBe(true); expect(shapes.some((as) => draw(name, found, as)), `${name} can be drawn`).toBe(name !== "worth_a_look");
+      }
+      for (const name of ["money_overview", "money_rows", "earnings_report", "worth_a_look", "bank_left", "close_month"]) expect(toolsHere(desk).some((t) => t.name === name), name).toBe(false);
+    });
+    it("prepares a card in plain words, and the press is held to the same limits as a hand", async () => {
+      const p = await person("سارا رستگار"); await bill(p, 10 * M); const f = { patient_id: p, office: "karaj" }, go = async (s: Staff, name: string, x: object) => { const c = await prepare(db, s, name, x as never); return { lines: c.lines, done: await carryOut(db, s, c, "test") }; };
+      const paid = await go(desk, "take_payment", { ...f, ways: [{ method: "pos", toman: 2 * M, ref: "123456" }, { method: "cash", toman: 1 * M }] }); expect(paid.lines).toEqual([["بیمار", "سارا رستگار"], ["مطب", "کرج"], ["کارت‌خوان", "۲٬۰۰۰٬۰۰۰ تومان، پیگیری 123456"], ["نقد", "۱٬۰۰۰٬۰۰۰ تومان"], ["جمع", "۳٬۰۰۰٬۰۰۰ تومان"]]); expect(paid.done.said).toBe("پرداخت ثبت شد."); expect(await owedBy(db, p)).toBe(7 * M);
+      expect((await go(desk, "give_discount", { ...f, toman: 1 * M, why: "بیمار قدیمی" })).done.said).toBe("تخفیف ثبت شد."); expect((await go(desk, "give_discount", { ...f, toman: 3 * M, why: "همکار" })).done.said, "above her share").toContain("تأیید پزشک"); expect(await owedBy(db, p)).toBe(6 * M); expect(await moneyAsks(db, doctor)).toHaveLength(1);
+      expect((await go(desk, "make_instalments", { ...f, parts: 2, first_day: today() })).lines).toHaveLength(3); await expect(prepare(db, desk, "close_month", {})).rejects.toBeInstanceOf(Refused); await expect(go(other, "take_payment", { ...f, ways: [{ method: "pos", toman: 5 }] })).rejects.toBeInstanceOf(Refused);
+      const c = await prepare(db, desk, "take_payment", { ...f, ways: [{ method: "pos", toman: 2 * M }] }), again = await carryOut(db, desk, c, "test").catch((e: Error) => e); expect(again, "the same amount as a moment ago is not written twice in silence").toBeInstanceOf(Refused); expect(await owedBy(db, p)).toBe(6 * M);
     });
   });
 

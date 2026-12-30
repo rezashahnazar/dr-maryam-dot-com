@@ -120,15 +120,15 @@ export async function autoMatch(c: Q, s: Staff, a: Account, from: string | null 
 
 export type Left = L & { odd: number; hints: Hint[] };
 /** A guess, in the parts a sentence is made of. `other` is the way it was written down, when that is what seems wrong. */
-export type Hint = { payment: string; name: string; toman: number; day: string; clock: string; other: string | null };
+export type Hint = { payment: string; patient: string; name: string; toman: number; day: string; clock: string; other: string | null };
 const leftOf = (q: Q, account: string) => many<L & { odd: number }>(q, "select id, day, clock, toman, odd, ref, about from clinic.bank_lines where account_id = $1 and state = 'open' order by day desc, clock desc nulls last limit 200", [account]);
 /** What the bank has and the books do not, with what it may be. */
 export async function left(q: Q, a: Account): Promise<Left[]> {
   const lines = await leftOf(q, a.id);
   if (!lines.length) return [];
-  const near = await many<{ id: string; name: string; toman: number; day: string; at: Date; method: Method; mine: boolean }>(q, `select m.id, p.name, m.toman, m.day, m.at, m.method, coalesce(m.account_id, clinic.till(m.office, m.method)) = $1 as mine from clinic.payments m join clinic.patients p on p.id = m.patient_id
+  const near = await many<{ id: string; patient_id: string; name: string; toman: number; day: string; at: Date; method: Method; mine: boolean }>(q, `select m.id, m.patient_id, p.name, m.toman, m.day, m.at, m.method, coalesce(m.account_id, clinic.till(m.office, m.method)) = $1 as mine from clinic.payments m join clinic.patients p on p.id = m.patient_id
     where m.void_at is null and m.method <> 'credit' and m.toman = any($2::bigint[]) and m.day between $3::date - 3 and $4::date + 1 and ($5::text is null or m.office = $5) and not exists (select 1 from clinic.matches x where x.payment_id = m.id and x.void_at is null) order by m.at`, [a.id, [...new Set(lines.map((l) => l.toman))], lines.at(-1)!.day, lines[0]!.day, a.office]);
-  return lines.map((l) => ({ ...l, hints: near.filter((m) => m.toman === l.toman && daysBetween(m.day, l.day) >= -1 && daysBetween(m.day, l.day) <= 3 && (m.mine || m.day === l.day)).slice(0, 4).map((m) => ({ payment: m.id, name: m.name, toman: m.toman, day: m.day, clock: clockNow(m.at), other: m.mine ? null : methodName[m.method] })) }));
+  return lines.map((l) => ({ ...l, hints: near.filter((m) => m.toman === l.toman && daysBetween(m.day, l.day) >= -1 && daysBetween(m.day, l.day) <= 3 && (m.mine || m.day === l.day)).slice(0, 4).map((m) => ({ payment: m.id, patient: m.patient_id, name: m.name, toman: m.toman, day: m.day, clock: clockNow(m.at), other: m.mine ? null : methodName[m.method] })) }));
 }
 export type Missing = { id: string; patient_id: string; name: string; toman: number; day: string; ref: string | null };
 /** What the books have and the bank does not, in the days its statements cover. The last two days may still be on their way. */

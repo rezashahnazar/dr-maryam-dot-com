@@ -21,6 +21,7 @@ export async function received(q: Q, offices: Many, from: string, to: string): P
   const rows = await many<{ office: OfficeId; n: number }>(q, `select m.office, sum(m.toman)::bigint as n ${PAID} group by 1`, [offices, from, to]);
   return { all: rows.reduce((n, r) => n + r.n, 0), by: Object.fromEntries(rows.map((r) => [r.office, r.n])) };
 }
+export const receivedByDay = (q: Q, offices: Many, from: string, to: string) => many<{ day: string; toman: number }>(q, `select m.day, sum(m.toman)::bigint as toman ${PAID} group by 1 order by 1`, [offices, from, to]);
 export const spentIn = async (q: Q, offices: Many, from: string, to: string) => (await one<{ n: number }>(q, `select coalesce(sum(e.toman), 0)::bigint as n ${SPENT}`, [offices, from, to, shared(offices)]))!.n;
 
 /* the first look */
@@ -57,7 +58,7 @@ export const ageOf = (days: number) => ages.find(([, , top]) => days <= top)![0]
 export type What = "in" | "bill" | "off" | "back" | "out" | "void" | "credit" | "move";
 export const whatName: Record<What, string> = { in: "دریافتی‌ها", bill: "صورت‌حساب‌ها", off: "تخفیف‌ها", back: "برگشت پول", out: "هزینه‌ها", void: "خط‌خورده‌ها", credit: "پرداخت با اعتبار", move: "جابه‌جایی پول" };
 export type Filter = { what: What; from: string; to: string; office?: OfficeId | null; way?: string | null; kind?: string | null; item?: string | null; link?: string | null; staff?: string | null };
-export type Entry = { id: string; day: string; clock: string; title: string; sub: string; toman: number; href: string | null };
+export type Entry = { id: string; day: string; clock: string; title: string; sub: string; toman: number; href: string | null; /** Whose it is, when it is a patient's. */ patient: string | null };
 export function readFilter(p: Record<string, string | undefined>, s: Staff, now = today()): Filter {
   const what = p.what && Object.hasOwn(whatName, p.what) ? (p.what as What) : "in", from = isDay(p.from) ? p.from : persianMonth(now)[0], to = isDay(p.to) && p.to >= from ? p.to : now;
   return { what, from, to, office: p.office && s.offices.includes(p.office as OfficeId) ? (p.office as OfficeId) : null, way: p.way && isMethod(p.way) ? p.way : null, kind: p.kind && isExpenseKind(p.kind) ? p.kind : null, item: p.item?.slice(0, 60) || null, link: p.link?.slice(0, 60) ?? null, staff: p.staff?.slice(0, 40) || null };
@@ -78,7 +79,7 @@ export async function rowsOf(q: Q, s: Staff, f: Filter): Promise<{ rows: Entry[]
       where x.office = any($1) and x.day between $2 and $3 and x.void_at is ${f.what === "void" ? "not null" : "null"} and x.method ${f.what === "credit" ? "=" : "<>"} 'credit' ${f.what === "back" ? "and x.toman < 0" : ""} ${f.way ? `and x.method = ${bind(f.way)}` : ""} ${f.link !== null && f.link !== undefined ? `and w.status in ('arrived', 'done') and coalesce(l.title, '') = ${bind(f.link)}` : ""} ${f.staff ? `and x.staff_id::text = ${bind(f.staff)}` : ""} ${tail}`;
   const rows = await many<R>(q, sql, v);
   const sub = (r: R) => [f.what === "out" ? expenseKinds[r.sub as ExpenseKind] : r.sub && Object.hasOwn(methodName, r.sub) ? methodName[r.sub as Method] : r.sub, r.by].filter(Boolean).join("، ");
-  return { rows: rows.map((r) => ({ id: r.id, day: r.day, clock: clockNow(r.at), title: r.title, sub: faDigits(sub(r)), toman: r.toman, href: r.patient ? `/clinic/patients/${r.patient}` : null })), n: rows[0]?.n ?? 0, sum: rows[0]?.sum ?? 0 };
+  return { rows: rows.map((r) => ({ id: r.id, day: r.day, clock: clockNow(r.at), title: r.title, sub: faDigits(sub(r)), toman: r.toman, href: r.patient ? `/clinic/patients/${r.patient}` : null, patient: r.patient })), n: rows[0]?.n ?? 0, sum: rows[0]?.sum ?? 0 };
 }
 
 /* month beside month */

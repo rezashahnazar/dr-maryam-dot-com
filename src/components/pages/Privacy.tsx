@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
+import { Crumbs, trailTo } from "@/components/Crumbs";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { JsonLd } from "@/components/JsonLd";
 import type { Lang } from "@/content/lang";
-import { doctor, officeIds } from "@/content/practice";
+import { doctor, officeIds, privacyChanged } from "@/content/practice";
 import { officeIn } from "@/content/said";
 import { words } from "@/content/words";
+import { publicFacts } from "@/lib/facts";
 import { pageMeta } from "@/lib/meta";
+import { base, breadcrumbs, graph, webPage } from "@/lib/schema";
+import { publicHours } from "@/lib/site";
 
-export const privacyMeta = (lang: Lang): Metadata => pageMeta({
-  lang, title: words[lang].privacy, path: "/privacy",
-  description: lang === "fa" ? `آنچه وب‌سایت ${doctor.name} درباره‌ی شما ذخیره می‌کند.` : `What the website of ${doctor.latin} stores about you.`,
-});
+const about = (lang: Lang) => (lang === "fa"
+  ? { title: "حریم خصوصی و اطلاعات شما", description: `وب‌سایت ${doctor.name} هنگام رزرو نوبت چه اطلاعاتی از شما ذخیره می‌کند، چه کسی آن را می‌بیند، کجا نگهداری می‌شود و چطور می‌توانید حذفش را بخواهید.` }
+  : { title: "Privacy and your information", description: `What the website of ${doctor.latin} stores when you ask for a visit, who sees it, where it is kept, and how to have it deleted.` });
+export const privacyMeta = (lang: Lang): Metadata => pageMeta({ lang, path: "/privacy", ...about(lang) });
 
 const Persian = () => (
   <>
@@ -49,11 +54,14 @@ const English = () => (
   </>
 );
 
-export function Privacy({ lang }: { lang: Lang }) {
+export async function Privacy({ lang }: { lang: Lang }) {
+  const trail = trailTo(lang, [words[lang].privacy, "/privacy"]), says = about(lang);
   return (
     <>
+      <JsonLd data={graph(webPage({ lang, path: "/privacy", name: says.title, description: says.description, changed: privacyChanged }), ...base(lang, await publicFacts(), await publicHours()), breadcrumbs(trail, lang))} />
       <Header lang={lang} path="/privacy" />
       <main className="page narrow prose">
+        <Crumbs lang={lang} trail={trail} />
         <h1>{words[lang].privacy}</h1>
         {lang === "fa" ? <Persian /> : <English />}
         <ul>

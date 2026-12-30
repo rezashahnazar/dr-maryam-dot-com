@@ -2,6 +2,8 @@
 export type Lang = "fa" | "en";
 export const langs = ["fa", "en"] as const satisfies readonly Lang[];
 export const isLang = (v: unknown): v is Lang => v === "fa" || v === "en";
+/** Whatever was asked for, one of the two. */
+export const asLang = (v: unknown): Lang => (isLang(v) ? v : "fa");
 export const otherLang = (lang: Lang): Lang => (lang === "fa" ? "en" : "fa");
 
 /** Pages are named by their Persian address. These are the ones that exist in both languages. */

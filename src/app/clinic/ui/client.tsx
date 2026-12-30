@@ -1,5 +1,6 @@
 "use client";
 
+import { Tick } from "@/client/drawn";
 import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from "next/navigation";
 import { createContext, useActionState, useContext, useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { useForm } from "@/client/form";
@@ -23,7 +24,7 @@ export function Said() {
     window.addEventListener("clinic:said", hear);
     return () => { window.removeEventListener("clinic:said", hear); clearTimeout(timer); };
   }, []);
-  return <div className="said" role="status" aria-live="polite">{now && <p key={now.n}>{now.words}</p>}</div>;
+  return <div className="said" role="status" aria-live="polite">{now && <p key={now.n}><Tick />{now.words}</p>}</div>;
 }
 
 export const Close = createContext<(() => void) | null>(null);

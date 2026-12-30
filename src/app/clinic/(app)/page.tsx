@@ -8,6 +8,7 @@ import { closedOn, closuresFrom, openDaysOf } from "@/lib/schedule";
 import { clashes, dayVisits, sameNumber, type Visit } from "@/lib/visits";
 import { need } from "../session";
 import { Sheet } from "../ui/client";
+import { Roll } from "@/client/roll";
 import { nextFor, shownTo } from "@/lib/guides";
 import { clinicalOn, demo } from "@/lib/mode";
 import { FirstSteps } from "../ui/guide";
@@ -40,10 +41,10 @@ function Tiles({ b, list }: { b: Board; list: Visit[] }) {
   return (
     <nav className="strip" data-guide="today-tiles" aria-label="امروز در یک نگاه">
       <Tile href={next ? `#v-${next.id}` : "/clinic/calendar"} name="نفر بعدی" note={next?.name}>{next?.clock ? <bdi dir="ltr">{faDigits(next.clock)}</bdi> : "ندارد"}</Tile>
-      <Tile href="/clinic/calendar" name="انجام‌شده">{faDigits(done)}<i>از {faDigits(real.length)}</i></Tile>
-      <Tile href="/clinic/money" name="دریافتی">{money(b.taken)}</Tile>
-      <Tile href="/clinic/calendar" name="منتظر تماس" hot={b.asks > 0}>{faDigits(b.asks)}</Tile>
-      <Tile href="/clinic/messages" name="پیام بی‌پاسخ" hot={b.msgs > 0}>{faDigits(b.msgs)}</Tile>
+      <Tile href="/clinic/calendar" name="انجام‌شده"><Roll>{faDigits(done)}</Roll><i>از {faDigits(real.length)}</i></Tile>
+      <Tile href="/clinic/money" name="دریافتی"><Roll>{money(b.taken)}</Roll></Tile>
+      <Tile href="/clinic/calendar" name="منتظر تماس" hot={b.asks > 0}><Roll>{faDigits(b.asks)}</Roll></Tile>
+      <Tile href="/clinic/messages" name="پیام بی‌پاسخ" hot={b.msgs > 0}><Roll>{faDigits(b.msgs)}</Roll></Tile>
       <Tile href={b.free ? `/clinic/calendar?day=${b.free.day}` : "/clinic/calendar"} name="پر بودن هفته" note={b.free ? `${dayName(b.free.day)} ${faDigits(b.free.hours)} ساعت خالی است` : undefined}>{b.full === null ? "نامشخص" : `${faDigits(b.full)}٪`}</Tile>
     </nav>
   );
@@ -69,11 +70,11 @@ export default async function Today() {
       <div className="two">
         <Panel guide="today-visits" title="نوبت‌ها" className="flush">
           <Ribbon list={list} now={here ? clockNow() : null} />
-          {list.length ? <ul>{list.map((v) => <VisitRow key={v.id} v={v} mine={mine} clash={clash.has(v.id)} record={record} known={known.get(v.id)} />)}</ul> : <Empty>نوبتی ثبت نشده است.</Empty>}
+          {list.length ? <ul data-glide="">{list.map((v) => <VisitRow key={v.id} v={v} mine={mine} clash={clash.has(v.id)} record={record} known={known.get(v.id)} />)}</ul> : <Empty>نوبتی ثبت نشده است.</Empty>}
         </Panel>
         <Panel guide="today-needs" title="کارهای مانده" className="flush">
           {needs.length ? (
-            <ul className="needs">
+            <ul className="needs" data-glide="">
               {needs.slice(0, SHOWN).map((x) => <li key={x.key} className={x.ai ? `${x.tone} from-ai` : x.tone}><a href={x.href}>{x.ai && <AiMark />}<b>{x.title}</b>{x.detail && <small>{x.detail}</small>}</a></li>)}
             </ul>
           ) : <Empty>چیزی منتظر شما نیست.</Empty>}

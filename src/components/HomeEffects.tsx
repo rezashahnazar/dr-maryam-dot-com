@@ -1,5 +1,6 @@
 "use client";
 
+import { liveTimes } from "@/client/times";
 import { useEffect, useRef } from "react";
 import { useMoving } from "@/client/motion";
 import { Liquid } from "@/client/liquid.js";
@@ -21,7 +22,8 @@ export function HomeEffects({ lang }: { lang: Lang }) {
   useEffect(() => {
     document.querySelector(`.week li[data-day="${weekdayOf(today())}"]`)?.classList.add("today");
     // The strip shows the usual week. A holiday in the coming seven days is marked on it.
-    const quiet = setTimeout(() => void fetch("/api/times").then((r) => r.json()).then(({ closed }: { closed: { day: string; office: string | null }[] }) => {
+    const quiet = setTimeout(() => void liveTimes().then((live) => {
+      const closed = live?.closed ?? [];
       for (const c of closed) {
         const li = document.querySelector<HTMLElement>(`.week li[data-day="${weekdayOf(c.day)}"][data-office]`), b = li?.querySelector("b");
         if (li && b && (!c.office || c.office === li.dataset.office)) { li.classList.add("shut"); b.textContent = words[lang].closed; }

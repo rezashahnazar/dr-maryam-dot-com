@@ -203,3 +203,24 @@
 .paper .sums>div{display:flex;justify-content:space-between;gap:16px;font-size:var(--t3)}
 .paper .sums dt{color:var(--soft)}
 .paper .sums dd{font-weight:600;font-variant-numeric:tabular-nums}
+
+.gate .drawn{margin-bottom:16px}
+/* light crosses the card once when it comes into view, and each time it is turned */
+.turn>span::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.2) 50%,transparent 62%);transform:translateX(-100%);animation:light 1.5s .5s var(--out)}
+.turn[aria-pressed=true]>span+span::after{animation-name:light2}
+@keyframes light{to{transform:translateX(100%)}}
+@keyframes light2{to{transform:translateX(100%)}}
+.me .level em{transform-origin:right;animation:grow .9s .25s var(--out) both}
+@keyframes grow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.turn>span::after,.me .level em{animation:none}}
+
+/* her plan: a line with a time limit shows how much of it has passed */
+.course{display:grid;gap:4px;margin-top:8px}
+.course li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:6px 0;font-size:var(--t4);line-height:1.8}
+.course li>:first-child{justify-self:center;margin-top:5px}
+.course .dot{width:6px;height:6px;margin-top:11px;border-radius:50%;background:var(--mute)}
+.course .ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--wine) calc(var(--p)*1turn),var(--press) 0);-webkit-mask:radial-gradient(circle at center,#0000 5.4px,#000 6px);mask:radial-gradient(circle at center,#0000 5.4px,#000 6px)}
+.course small{display:block;font-size:var(--t2);line-height:1.6;color:var(--wine)}
+.course .over{color:var(--soft)}
+.course .over small{color:var(--green)}
+.course .done-tick{color:var(--green)}
