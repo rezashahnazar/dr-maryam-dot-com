@@ -5,6 +5,7 @@ import { doctor, officeOn, offices } from "@/content/practice";
 import { replies } from "@/content/replies";
 import { treatments } from "@/content/treatments";
 import { words } from "@/content/words";
+import { likeliest } from "@/lib/chosen";
 import { topics, understand, type Topic } from "@/lib/concierge";
 import { addDays, weekdayOf } from "@/lib/days";
 import { offer, ready } from "@/lib/ready";
@@ -16,7 +17,7 @@ const said: Partial<Record<Topic, string[]>> = {
   "doctor.studied": ["دکتر حاجی بابایی کجا درس خونده؟", "دکتر حاجی‌بابایی کجا درس خوندن", "خانم دکتر از کدوم دانشگاه فارغ‌التحصیل شدن؟", "دکتر مدرکش رو از کجا گرفته", "تخصصشون رو کجا گرفتن؟", "تحصیلات دکتر", "دانشگاه تهران خونده؟", "where did the doctor study?", "Where did Dr Hajibabaei go to medical school", "doctor koja dars khoonde", "فارغ التحصیل کجا هستن", "دکتر از کجا مدرک گرفته؟", "کدوم دانشگاه درس خونده", "سوابق تحصیلی دکتر"],
   "doctor.board": ["دکتر بورد داره؟", "متخصص پوست هستن یا پزشک عمومی؟", "مدرک دکتر چیه", "is she board certified?", "دکتر پوست خوب در کرج", "متخصص پوست شهرک غرب", "خانم دکتر متخصص هستن؟", "تخصصش چیه"],
   "doctor.who": ["دکتر حاجی بابایی کیه؟", "دکتر حاجی بابایی", "درباره دکتر", "who is dr maryam", "رزومه دکتر"],
-  "doctor.years": ["چند سال سابقه دارن؟", "سابقه کار دکتر چقدره", "how many years of experience does she have", "سن دکتر چنده"],
+  "doctor.years": ["چند وقته مطب داره خانم دکتر", "چند سال سابقه دارن؟", "سابقه کار دکتر چقدره", "how many years of experience does she have", "سن دکتر چنده"],
   "doctor.number": ["شماره نظام پزشکی دکتر"],
   "doctor.insta": ["اینستاگرام دکتر چیه", "آیدی اینستا", "پیج اینستاگرامتون"],
   "doctor.woman": ["دکتر خانم هستن؟", "دکتر خانومه یا آقا", "is the doctor female"],
@@ -116,6 +117,12 @@ describe("the field on the public site", () => {
   it("tells rows apart only by words that tell them apart", () => {
     const rows = site.prices!.rows;
     expect(namedRows("قیمت بوتاکس", rows.slice(0, 2))).toEqual([]); expect(namedRows("زیر بغل بوتاکس چند", rows.slice(0, 2)).map((r) => r.id)).toEqual(["arm"]); expect(namedRows("قیمت طلا", rows)).toEqual([]);
+  });
+  it("counts a model's vote by subject, then by side", () => {
+    expect(likeliest({ choice: "pay", sure: 0.34, by: { pay: 0.34, "price.visit": 0.3, price: 0.22, none: 0.14 } })).toBe("price.visit");
+    expect(likeliest({ choice: "none", sure: 0.6, by: { none: 0.6, "place.address": 0.4 } })).toBeNull(); expect(likeliest({ choice: "time", sure: 0.9 })).toBe("time"); expect(likeliest({ choice: "made up", sure: 0.9 })).toBeNull();
+    // Kinds of "the site does not say" are different things, and none of them wins by adding up.
+    expect(likeliest({ choice: "none", sure: 0.5, by: { none: 0.5, "other.parking": 0.25, "other.kids": 0.25 } })).toBeNull();
   });
   it("knows when an office has closed for the day", () => {
     expect(isOver("ساعت ۱۳ تا ۲۰", "19:59")).toBe(false); expect(isOver("ساعت ۱۳ تا ۲۰", "20:00")).toBe(true); expect(isOver("13:00 to 19:30", "19:29")).toBe(false); expect(isOver("13:00 to 19:30", "19:30")).toBe(true);

@@ -2,8 +2,8 @@
 import type { Slug } from "@/content/lexicon";
 import { treatments } from "@/content/treatments";
 import { anonymous } from "./ai";
-import { understand, type Found, type Topic } from "./concierge";
-import { decide } from "./model";
+import { subject, understand, type Found, type Topic } from "./concierge";
+import { decide, type Decided } from "./model";
 
 /** The same subjects the browser knows, each in words a model can choose by. */
 const SUBJECTS = {
@@ -19,6 +19,15 @@ const SUBJECTS = {
 } satisfies Partial<Record<Topic, string>>;
 /** What a sentence is about, chosen by a model from what this practice does. Below this it is a guess, and a person should answer. */
 const ENOUGH = 0.45;
+/** The likeliest side of the likeliest subject. A vote split between "what a visit costs" and "what it costs" is still about money. What the site does not say is counted one by one: parking and children have nothing in common. */
+export function likeliest(got: Decided): Topic | null {
+  const by = Object.entries(got.by ?? { [got.choice ?? ""]: got.sure }).filter(([k]) => Object.hasOwn(SUBJECTS, k)) as [Topic, number][], sum = new Map<string, number>();
+  const group = (k: Topic) => (k.startsWith("other") ? k : subject(k));
+  for (const [k, n] of by) sum.set(group(k), (sum.get(group(k)) ?? 0) + n);
+  const [first] = [...sum].sort((a, b) => b[1] - a[1]);
+  if (!first || first[1] < ENOUGH || first[1] <= (got.by?.none ?? 0)) return null;
+  return by.filter(([k]) => group(k) === first[0]).sort((a, b) => b[1] - a[1])[0]![0];
+}
 /** Null when it is about nothing here, and undefined when no answer came at all. */
 export async function chosen(text: string): Promise<Found | null | undefined> {
   const got = await decide("find", anonymous(text), {
@@ -26,7 +35,7 @@ export async function chosen(text: string): Promise<Found | null | undefined> {
     about: { type: "choice", instructions: "Which of the treatments or concerns of this practice is the sentence about? Choose none when it names or describes none of them.", criteria: { ...Object.fromEntries(treatments.map((t) => [t.slug, `${t.english}. ${t.name}. ${t.line}`])), none: "None of these, or it cannot be told." } },
   });
   if (!got) return undefined;
-  const topic = got.topic.sure >= ENOUGH && Object.hasOwn(SUBJECTS, got.topic.choice ?? "") ? (got.topic.choice as Topic) : null, about = got.about.sure >= ENOUGH && got.about.choice !== "none" ? [got.about.choice as Slug] : [];
+  const topic = likeliest(got.topic), about = got.about.sure >= ENOUGH && got.about.choice !== "none" ? [got.about.choice as Slug] : [];
   if (!topic && !about.length) return null;
   const near = understand(text);
   return { topic: topic ?? "treatment", about: about.length ? about : (near?.about ?? []), ...(near?.office && { office: near.office }), ...(near?.day && { day: near.day }), sure: true };
